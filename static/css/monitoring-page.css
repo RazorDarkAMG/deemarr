@@ -589,6 +589,24 @@
   border-radius: 12px;
 }
 
+.override-result-cover-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  flex-shrink: 0;
+  cursor: pointer;
+  text-decoration: none;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.override-result-cover-link:hover,
+.override-result-cover-link:focus-visible {
+  transform: scale(1.08);
+  box-shadow: 0 0 0 2px var(--dw-primary, #dc2626);
+  outline: none;
+}
+
 .override-result-item img {
   width: 44px;
   height: 44px;
@@ -596,6 +614,7 @@
   object-fit: cover;
   background: #27272a;
   flex-shrink: 0;
+  display: block;
 }
 
 .override-result-info {

@@ -266,7 +266,13 @@
       }
       overrideResults.innerHTML = items.map(a => `
         <div class="override-result-item">
-          <img src="${escHtml(a.picture_small || '')}" alt="${escHtml(a.name)}" onerror="this.style.visibility='hidden'">
+          <a class="override-result-cover-link"
+             href="/artist/${encodeURIComponent(a.id)}"
+             target="_blank"
+             rel="noopener noreferrer"
+             title="Ouvrir la fiche artiste dans un nouvel onglet">
+            <img src="${escHtml(a.picture_small || '')}" alt="${escHtml(a.name)}" onerror="this.style.visibility='hidden'">
+          </a>
           <div class="override-result-info">
             <div class="override-result-name">${escHtml(a.name)}</div>
             <div class="override-result-meta">
