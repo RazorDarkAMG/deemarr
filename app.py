@@ -90,15 +90,32 @@ csrf = CSRFProtect(app)
 app.jinja_env.globals['csrf_token'] = lambda: generate_csrf()
 
 
+def get_app_version():
+    """Return application version from APP_VERSION env var or root VERSION file."""
+    env_ver = (os.environ.get("APP_VERSION") or "").strip()
+    if env_ver and env_ver.lower() != "dev":
+        return env_ver.lstrip("vV")
+    version_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "VERSION")
+    try:
+        with open(version_path, "r", encoding="utf-8") as f:
+            ver = f.read().strip()
+            if ver:
+                return ver.lstrip("vV")
+    except Exception:
+        pass
+    return env_ver.lstrip("vV") if env_ver else "1.0.0"
+
+
 @app.context_processor
 def inject_i18n():
-    """Expose UI-only translation helper and active language to all Jinja2 templates."""
+    """Expose UI-only translation helper, active language, and app version to all Jinja2 templates."""
     lang = get_current_language()
     return {
         "t": lambda key, **kwargs: translate(key, lang=lang, **kwargs),
         "current_lang": lang,
         "supported_languages": SUPPORTED_LANGUAGES,
         "i18n_js": get_js_translations(lang=lang),
+        "app_version": get_app_version(),
     }
 
 # ---------------------------------------------------------------------------------

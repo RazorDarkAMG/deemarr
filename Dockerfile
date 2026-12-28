@@ -19,8 +19,11 @@ RUN python -m pip install --no-cache-dir --upgrade pip "setuptools>=84.1.0" whee
 
 FROM python:3.11-slim AS runtime
 
+ARG APP_VERSION=dev
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
+    APP_VERSION=${APP_VERSION} \
     HOME=/home/appuser \
     XDG_CONFIG_HOME=/app/.xdg \
     PATH="/opt/venv/bin:$PATH"

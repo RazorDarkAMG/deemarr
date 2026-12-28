@@ -1,20 +1,159 @@
-name: Build and Push Docker Image
+name: Release and Build Docker Image
 
 on:
   push:
     branches:
       - main
+  workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 jobs:
+  release:
+    # Prevent infinite loops on automated release commits (double guard alongside [skip ci])
+    if: "!contains(github.event.head_commit.message, '[skip ci]') && !startsWith(github.event.head_commit.message, 'chore(release):')"
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.semver.outputs.version }}
+      released: ${{ steps.semver.outputs.released }}
+      ref: ${{ steps.semver.outputs.ref }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Calculate SemVer bump from Conventional Commits
+        id: semver
+        shell: python3 {0}
+        run: |
+          import os
+          import re
+          import subprocess
+
+          def git(*args):
+              return subprocess.check_output(["git", *args], text=True).strip()
+
+          # 1. Determine current version from latest vX.Y.Z tag (fallback to VERSION file, then 1.0.0)
+          tags = [t for t in git("tag", "-l", "v[0-9]*.[0-9]*.[0-9]*", "--sort=-v:refname").splitlines() if t]
+          last_tag = tags[0] if tags else ""
+          if last_tag:
+              current_ver = last_tag.lstrip("v")
+              log_range = f"{last_tag}..HEAD"
+          else:
+              current_ver = open("VERSION", encoding="utf-8").read().strip().lstrip("v") if os.path.exists("VERSION") else "1.0.0"
+              log_range = "HEAD"
+
+          major, minor, patch = (int(x) for x in current_ver.split(".")[:3])
+
+          # 2. Collect commits since last tag
+          # Format: hash<US>subject<US>body<RS>
+          raw = git("log", log_range, "--no-merges", "--format=%H%x1f%s%x1f%b%x1e")
+          commits = []
+          for entry in raw.split("\x1e"):
+              entry = entry.strip()
+              if not entry:
+                  continue
+              parts = entry.split("\x1f")
+              sha = parts[0].strip()
+              subject = parts[1].strip() if len(parts) > 1 else ""
+              body = parts[2].strip() if len(parts) > 2 else ""
+              if subject.startswith("chore(release):"):
+                  continue
+              commits.append((sha, subject, body))
+
+          # 3. Determine SemVer bump:
+          #    - feat!: / <type>!: / BREAKING CHANGE -> major
+          #    - feat: -> minor
+          #    - fix: / perf: / refactor: -> patch
+          #    - chore: / docs: / ci: / style: / test: -> no release (image still builds :latest)
+          bump = "none"
+          breaking_list, feat_list, fix_list, other_list = [], [], [], []
+          cc_re = re.compile(r"^([a-zA-Z]+)(?:\(([^)]+)\))?(!)?:\s*(.+)$")
+
+          for sha, subject, body in commits:
+              short_sha = sha[:7]
+              m = cc_re.match(subject)
+              ctype = m.group(1).lower() if m else ""
+              bang = bool(m and m.group(3))
+              has_breaking = bang or ("BREAKING CHANGE" in body)
+
+              line = f"- {subject} (`{short_sha}`)"
+              if has_breaking:
+                  bump = "major"
+                  breaking_list.append(line)
+              elif ctype == "feat":
+                  if bump != "major":
+                      bump = "minor"
+                  feat_list.append(line)
+              elif ctype in ("fix", "perf", "refactor"):
+                  if bump not in ("major", "minor"):
+                      bump = "patch"
+                  fix_list.append(line)
+              else:
+                  other_list.append(line)
+
+          if bump == "major":
+              new_ver = f"{major + 1}.0.0"
+          elif bump == "minor":
+              new_ver = f"{major}.{minor + 1}.0"
+          elif bump == "patch":
+              new_ver = f"{major}.{minor}.{patch + 1}"
+          else:
+              new_ver = current_ver
+
+          released = "true" if bump != "none" else "false"
+          print(f"Last tag: {last_tag or '(none)'} | Current: {current_ver} | Bump: {bump} | Next: {new_ver}")
+
+          # 4. Generate release notes if releasing
+          if released == "true":
+              sections = []
+              if breaking_list:
+                  sections.append("### Breaking Changes\n" + "\n".join(breaking_list))
+              if feat_list:
+                  sections.append("### Features\n" + "\n".join(feat_list))
+              if fix_list:
+                  sections.append("### Fixes & Improvements\n" + "\n".join(fix_list))
+              if other_list:
+                  sections.append("### Other Changes\n" + "\n".join(other_list))
+              notes = "\n\n".join(sections) or f"Release v{new_ver}"
+              with open("/tmp/release_notes.md", "w", encoding="utf-8") as f:
+                  f.write(notes + "\n")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"version={new_ver}\n")
+              out.write(f"released={released}\n")
+              out.write(f"ref={git('rev-parse', 'HEAD')}\n")
+
+      - name: Update VERSION file, tag, and create GitHub Release
+        if: steps.semver.outputs.released == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEW_VERSION: ${{ steps.semver.outputs.version }}
+        run: |
+          echo "${NEW_VERSION}" > VERSION
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add VERSION
+          git commit -m "chore(release): v${NEW_VERSION} [skip ci]"
+          git tag -a "v${NEW_VERSION}" -m "Release v${NEW_VERSION}"
+          git push origin HEAD:main
+          git push origin "v${NEW_VERSION}"
+          gh release create "v${NEW_VERSION}" \
+            --title "Deemarr v${NEW_VERSION}" \
+            --notes-file /tmp/release_notes.md
+
   build-and-push:
+    needs: release
+    if: "!contains(github.event.head_commit.message, '[skip ci]') && !startsWith(github.event.head_commit.message, 'chore(release):')"
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release.outputs.released == 'true' && format('v{0}', needs.release.outputs.version) || needs.release.outputs.ref }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -33,6 +172,7 @@ jobs:
           images: ghcr.io/razordarkamg/deemarr
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
+            type=raw,value=${{ needs.release.outputs.version }},enable=${{ needs.release.outputs.released == 'true' }}
             type=sha,prefix=sha-
 
       - name: Build and push Docker image
@@ -42,12 +182,14 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            APP_VERSION=${{ needs.release.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Smoke test deemon CLI in final image
+      - name: Smoke test deemon CLI and APP_VERSION in final image
         run: |
-          docker run --rm --user 1000:1000 --entrypoint sh ghcr.io/razordarkamg/deemarr:latest -c 'which deemon && deemon --version'
+          docker run --rm --user 1000:1000 --entrypoint sh ghcr.io/razordarkamg/deemarr:latest -c 'which deemon && deemon --version && echo "APP_VERSION=${APP_VERSION}" && cat /app/VERSION'
 
       - name: Verify image with Trivy
         run: |
