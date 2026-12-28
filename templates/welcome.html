@@ -91,7 +91,7 @@
               <li>Find the "arl" cookie and copy its value</li>
             </ol>
             <div class="help-note">
-              <strong>Note:</strong> This token is required for downloading music from Deezer
+              <strong>Note:</strong> This token is required for downloading music from Deezer and is stored encrypted in <code>/config</code>.
             </div>
           </div>
         </div>
@@ -133,39 +133,10 @@
         </div>
       </div>
 
-      <!-- Step 4: Deemon Paths -->
+      <!-- Step 4: Security -->
       <div class="step" data-step="4">
         <div class="step-header">
           <div class="step-number">4</div>
-          <h2>Deemon Configuration</h2>
-          <p>Set up paths for Deemon integration</p>
-        </div>
-        
-        <div class="form-group">
-          <label for="deemon_workdir">
-            <span class="label-icon">📁</span>
-            Deemon Working Directory
-          </label>
-          <input type="text" name="deemon_workdir" id="deemon_workdir" class="form-control animated-input" 
-                 placeholder="e.g., /path/to/deemon or C:\Users\You\deemon">
-          <small class="form-help">Directory where Deemon stores its configuration</small>
-        </div>
-
-        <div class="form-group">
-          <label for="deemon_log">
-            <span class="label-icon">📄</span>
-            Deemon Log File
-          </label>
-          <input type="text" name="deemon_log" id="deemon_log" class="form-control animated-input" 
-                 placeholder="e.g., /path/to/deemon.log or C:\Users\You\AppData\Roaming\deemon\logs\deemon.log">
-          <small class="form-help">Path to Deemon's log file for tracking downloads</small>
-        </div>
-      </div>
-
-      <!-- Step 5: Security -->
-      <div class="step" data-step="5">
-        <div class="step-header">
-          <div class="step-number">5</div>
           <h2>Security Setup</h2>
           <p>Create your admin account</p>
         </div>
@@ -222,7 +193,7 @@
           <div class="progress-bar">
             <div class="progress-fill" id="progressFill"></div>
           </div>
-          <span class="progress-text" id="progressText">Step 1 of 5</span>
+          <span class="progress-text" id="progressText">Step 1 of 4</span>
         </div>
         <button type="button" class="btn btn-primary" id="nextBtn">
           Next →
@@ -951,8 +922,8 @@ document.addEventListener('DOMContentLoaded', function() {
       }
     }
 
-    // Validate password confirmation on step 5
-    if (currentStep === 5) {
+    // Validate password confirmation on final step
+    if (currentStep === totalSteps) {
       const password = document.getElementById('admin_password').value;
       const confirmPassword = document.getElementById('confirm_password').value;
       

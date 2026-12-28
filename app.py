@@ -23,6 +23,7 @@ from werkzeug.utils import secure_filename
 from app_data import (
     # Config
     load_cfg, save_cfg, config_exists, create_initial_config, ensure_security_defaults,
+    ensure_deemon_paths, get_or_create_secret_key,
     # Cache
     load_cache, save_cache, prewarm_cache, cached_home_context, refresh_home_cache_background,
     # Deezer
@@ -60,7 +61,8 @@ from app_data.utils import sanitize_filename
 # ---------------------------------------------------------------------------------
 # Flask App Setup
 app = Flask(__name__)
-app.config['SECRET_KEY'] = os.environ.get('APP_SECRET_KEY', 'dev-secret-change-me')
+ensure_deemon_paths()
+app.config['SECRET_KEY'] = get_or_create_secret_key()
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax')
 
 # Upload optimizations for batch processing

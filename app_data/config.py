@@ -3,15 +3,114 @@ Configuration management for Deemon Remote application.
 """
 import os
 import json
+import base64
+import hashlib
+import secrets
 from datetime import datetime
+from cryptography.fernet import Fernet, InvalidToken
 from werkzeug.security import generate_password_hash
 from .constants import (
     CONFIG_PATH,
     DATA_DIR,
+    DEEMON_CONFIG_DIR,
+    DEEMON_LOG_DIR,
+    DEEMON_LOG_PATH,
+    SECRET_KEY_PATH,
+    ENCRYPTED_ARL_PATH,
     DEFAULT_MUSIC_DIR,
     DEFAULT_TEMP_DIR,
     DEFAULT_UPLOADS_DIR,
 )
+
+_PLACEHOLDER_SECRETS = {"", "dev-secret-change-me", "change-me-in-production"}
+
+
+def ensure_deemon_paths():
+    """Ensure Deemon config and logs directories exist and return default paths."""
+    try:
+        os.makedirs(DEEMON_LOG_DIR, exist_ok=True)
+    except OSError:
+        pass
+    return DEEMON_CONFIG_DIR, DEEMON_LOG_PATH
+
+
+def get_or_create_secret_key():
+    """Return APP_SECRET_KEY from env, or auto-generate and persist in /config/.secret_key (0600)."""
+    env_key = (os.environ.get("APP_SECRET_KEY") or "").strip()
+    if env_key and env_key not in _PLACEHOLDER_SECRETS:
+        return env_key
+
+    for key_path in (SECRET_KEY_PATH, os.path.join(DATA_DIR, ".secret_key")):
+        try:
+            if os.path.exists(key_path):
+                with open(key_path, "r", encoding="utf-8") as f:
+                    stored = f.read().strip()
+                if stored:
+                    return stored
+            os.makedirs(os.path.dirname(key_path), exist_ok=True)
+            generated = secrets.token_urlsafe(32)
+            fd = os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(generated + "\n")
+            try:
+                os.chmod(key_path, 0o600)
+            except OSError:
+                pass
+            return generated
+        except OSError:
+            continue
+
+    return secrets.token_urlsafe(32)
+
+
+def _get_fernet():
+    secret = get_or_create_secret_key()
+    key = base64.urlsafe_b64encode(hashlib.sha256(secret.encode("utf-8")).digest())
+    return Fernet(key)
+
+
+def encrypt_arl(arl):
+    """Encrypt Deezer ARL token and persist encrypted copy in /config/.deezer_arl.enc (0600)."""
+    value = (arl or "").strip()
+    if not value:
+        return ""
+    if value.startswith("enc:"):
+        token = value
+    else:
+        token = "enc:" + _get_fernet().encrypt(value.encode("utf-8")).decode("utf-8")
+
+    try:
+        os.makedirs(os.path.dirname(ENCRYPTED_ARL_PATH), exist_ok=True)
+        fd = os.open(ENCRYPTED_ARL_PATH, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(token + "\n")
+        try:
+            os.chmod(ENCRYPTED_ARL_PATH, 0o600)
+        except OSError:
+            pass
+    except OSError:
+        pass
+
+    return token
+
+
+def decrypt_arl(value):
+    """Decrypt Deezer ARL token from config or /config/.deezer_arl.enc."""
+    raw = (value or "").strip()
+    if not raw and os.path.exists(ENCRYPTED_ARL_PATH):
+        try:
+            with open(ENCRYPTED_ARL_PATH, "r", encoding="utf-8") as f:
+                raw = f.read().strip()
+        except OSError:
+            raw = ""
+    if not raw:
+        return ""
+    if raw.startswith("enc:"):
+        try:
+            return _get_fernet().decrypt(raw[4:].encode("utf-8")).decode("utf-8")
+        except (InvalidToken, ValueError):
+            return ""
+    return raw
 
 
 def config_exists():
@@ -22,17 +121,24 @@ def config_exists():
 def load_cfg():
     """Load configuration from JSON file"""
     with open(CONFIG_PATH, "r", encoding="utf-8") as f:
-        return json.load(f)
+        cfg = json.load(f)
+    if "deezer_arl" in cfg:
+        cfg["deezer_arl"] = decrypt_arl(cfg.get("deezer_arl", ""))
+    return cfg
 
 
 def save_cfg(cfg):
     """Save configuration to JSON file"""
+    to_save = dict(cfg)
+    if "deezer_arl" in to_save:
+        to_save["deezer_arl"] = encrypt_arl(to_save.get("deezer_arl", ""))
     with open(CONFIG_PATH, "w", encoding="utf-8") as f:
-        json.dump(cfg, f, indent=2)
+        json.dump(to_save, f, indent=2)
 
 
 def create_initial_config(form_data):
     """Create initial config from welcome form data"""
+    deemon_workdir, deemon_log = ensure_deemon_paths()
     config = {
         "port": int(form_data.get("port", 9444)),
         "host": "0.0.0.0",
@@ -40,7 +146,7 @@ def create_initial_config(form_data):
         "artist_theme": "standard",
         "playlist_theme": "standard",
         "album_theme": "standard",
-        "deezer_arl": form_data.get("deezer_arl", ""),
+        "deezer_arl": (form_data.get("deezer_arl") or "").strip(),
         "integrations": {
             "lastfm_api_key": form_data.get("lastfm_api_key", ""),
             "lastfm_shared_secret": form_data.get("lastfm_shared_secret", ""),
@@ -56,9 +162,9 @@ def create_initial_config(form_data):
         ],
         "auto_new_releases": True,
         "paths": {
-            "deemon_log": form_data.get("deemon_log", ""),
+            "deemon_log": deemon_log,
             "deemix_cmd": "",
-            "deemon_workdir": form_data.get("deemon_workdir", ""),
+            "deemon_workdir": deemon_workdir,
             "temp_download_folder": DEFAULT_TEMP_DIR
         },
         "youtube": {
@@ -131,10 +237,13 @@ def ensure_security_defaults(cfg):
     youtube.setdefault("audio_quality", "192")
     youtube.setdefault("audio_format", "mp3")
     
+    deemon_workdir, deemon_log = ensure_deemon_paths()
     paths = cfg.setdefault("paths", {})
-    paths.setdefault("deemon_log", "")
+    if not paths.get("deemon_log"):
+        paths["deemon_log"] = deemon_log
     paths.setdefault("deemix_cmd", "")
-    paths.setdefault("deemon_workdir", "")
+    if not paths.get("deemon_workdir"):
+        paths["deemon_workdir"] = deemon_workdir
     paths.setdefault("temp_download_folder", DEFAULT_TEMP_DIR)
     
     upload_cfg = cfg.setdefault("upload", {})

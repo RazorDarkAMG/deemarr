@@ -7,7 +7,15 @@ __version__ = "2.0.0"
 __author__ = "Deemon Remote Team"
 
 # Import key functions for easy access
-from .config import load_cfg, save_cfg, config_exists, create_initial_config, ensure_security_defaults
+from .config import (
+    load_cfg,
+    save_cfg,
+    config_exists,
+    create_initial_config,
+    ensure_security_defaults,
+    ensure_deemon_paths,
+    get_or_create_secret_key,
+)
 from .cache import load_cache, save_cache, prewarm_cache, cached_home_context, refresh_home_cache_background
 from .deezer import (
     deezer_get_playlist, 
@@ -58,6 +66,8 @@ __all__ = [
     'config_exists',
     'create_initial_config',
     'ensure_security_defaults',
+    'ensure_deemon_paths',
+    'get_or_create_secret_key',
     
     # Cache
     'load_cache',
