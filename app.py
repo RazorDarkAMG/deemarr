@@ -47,8 +47,10 @@ from app_data import (
     # Deemix
     deemix_download, monitor_artist, monitor_playlist, parse_recent_tracks,
     # Monitoring
-    MONITOR_CACHE, initialize_monitor_cache, refresh_monitors_cache, refresh_monitors_job,
+    MONITOR_CACHE, CRON_PRESETS, initialize_monitor_cache, refresh_monitors_cache, refresh_monitors_job,
     load_monitored, save_monitored, get_monitored_sets,
+    normalize_cron_config, validate_cron_expression,
+    apply_deemon_cron_schedule, get_cron_status, start_deemon_refresh_async,
     # Auth
     User, verify_user_credentials, client_ip, check_ip_access,
     # Upload
@@ -220,6 +222,9 @@ def start_scheduler():
     )
     print(f"[scheduler] Added background cache refresh job (every {homepage_refresh_mins} minutes)")
     
+    # Restore persistent Deemon cron schedule from /data/config.json
+    apply_deemon_cron_schedule(scheduler, cfg)
+
     scheduler.start()
 
 # ---------------------------------------------------------------------------------
@@ -1028,6 +1033,10 @@ def monitoring_dashboard():
     monitored_names_norm = {normalize_name(a.get("name", "")) for a in artists if a.get("name")}
 
     library_artists = []
+    unified_artists = []
+    seen_deezer_ids = set()
+    seen_norm_names = set()
+
     for norm_name, entry in sorted(
         (lib_idx.get("artists") or {}).items(),
         key=lambda kv: (kv[1].get("name") or kv[0]).lower(),
@@ -1038,23 +1047,109 @@ def monitoring_dashboard():
         deezer_id = override_id or str(entry.get("deezer_id") or "").strip()
         manual_override = bool(override_id)
         is_mon = (bool(deezer_id) and deezer_id in monitored_ids) or (not deezer_id and norm_name in monitored_names_norm)
-        library_artists.append({
+        item = {
             "norm_name": norm_name,
             "name": display_name,
             "albums_count": len(albums_dict),
+            "in_library": True,
             "deezer_id": deezer_id,
             "is_monitored": is_mon,
             "monitored": is_mon,
             "manual_override": manual_override,
+        }
+        library_artists.append(item)
+        unified_artists.append(item)
+        seen_norm_names.add(norm_name)
+        if deezer_id:
+            seen_deezer_ids.add(deezer_id)
+
+    # Also include manually monitored artists not yet present in the local library scan
+    for artist_obj in artists:
+        aid = str(artist_obj.get("id") or "").strip()
+        aname = (artist_obj.get("name") or f"Artist {aid}").strip()
+        anorm = normalize_name(aname) or f"id_{aid}"
+        if (aid and aid in seen_deezer_ids) or (anorm in seen_norm_names):
+            continue
+        override_id = str(overrides.get(anorm) or "").strip()
+        unified_artists.append({
+            "norm_name": anorm,
+            "name": aname,
+            "albums_count": 0,
+            "in_library": False,
+            "deezer_id": override_id or aid,
+            "is_monitored": True,
+            "monitored": True,
+            "manual_override": bool(override_id),
         })
+        if aid:
+            seen_deezer_ids.add(aid)
+        seen_norm_names.add(anorm)
+
+    cfg = load_cfg()
+    cron_status = get_cron_status(scheduler, cfg)
 
     return render_template(
         "monitoring.html",
         artists=artists,
         playlists=playlists or [{"id": str(p)} for p in monitored_playlists_raw],
         library_artists=library_artists,
+        unified_artists=unified_artists,
         library_scanned=bool(lib_idx.get("last_scan")),
+        cron_status=cron_status,
     )
+
+
+@app.route("/api/monitoring/cron", methods=["GET", "POST"])
+@login_required
+def api_monitoring_cron():
+    """Get or update the persistent Deemon cron schedule in /data/config.json."""
+    cfg = load_cfg()
+    if request.method == "GET":
+        return jsonify({"ok": True, "cron": get_cron_status(scheduler, cfg)})
+
+    data = request.json or {}
+    preset = str(data.get("preset") or "disabled").strip().lower()
+    raw_expr = str(data.get("expression") or "").strip()
+
+    if preset not in CRON_PRESETS and preset != "custom":
+        return jsonify({"ok": False, "error": f"Unknown preset: {preset}"}), 400
+
+    if preset == "disabled":
+        enabled = False
+        expression = raw_expr or normalize_cron_config(cfg.get("deemon_cron"))["expression"]
+    elif preset == "custom":
+        ok, err = validate_cron_expression(raw_expr)
+        if not ok:
+            return jsonify({"ok": False, "error": err or "Invalid cron expression"}), 400
+        enabled = True
+        expression = raw_expr
+    else:
+        enabled = True
+        expression = CRON_PRESETS[preset]
+
+    existing = normalize_cron_config(cfg.get("deemon_cron"))
+    cfg["deemon_cron"] = {
+        "enabled": enabled,
+        "preset": preset,
+        "expression": expression,
+        "last_run": existing.get("last_run"),
+        "last_status": existing.get("last_status"),
+    }
+    save_cfg(cfg)
+    apply_deemon_cron_schedule(scheduler, cfg)
+    return jsonify({"ok": True, "cron": get_cron_status(scheduler, cfg)})
+
+
+@app.route("/api/monitoring/run-now", methods=["POST"])
+@login_required
+def api_monitoring_run_now():
+    """Trigger an immediate manual Deemon refresh/download check in the background."""
+    started = start_deemon_refresh_async()
+    cfg = load_cfg()
+    status = get_cron_status(scheduler, cfg)
+    if not started:
+        return jsonify({"ok": False, "already_running": True, "cron": status}), 409
+    return jsonify({"ok": True, "started": True, "cron": status})
 
 @app.route("/genres")
 def genres_home():

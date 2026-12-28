@@ -3,12 +3,217 @@ Artist and playlist monitoring management for Deemon Remote application.
 """
 import os
 import json
-from datetime import datetime
+import threading
+from datetime import datetime, timezone
 from .constants import MONITORED_PATH, DATA_DIR
 from .deemix import run_cmd
 
 # Module-level monitor cache
 MONITOR_CACHE = {"artists": set(), "playlists": set()}
+
+# Cron presets for automatic Deemon refresh/download checks
+CRON_PRESETS = {
+    "disabled": "",
+    "every_6h": "0 */6 * * *",
+    "every_12h": "0 */12 * * *",
+    "daily": "0 4 * * *",
+    "weekly": "0 4 * * 0",
+}
+DEEMON_CRON_JOB_ID = "deemon_cron_refresh"
+
+_REFRESH_LOCK = threading.Lock()
+_REFRESH_STATE = {
+    "running": False,
+    "started_at": None,
+    "finished_at": None,
+    "last_code": None,
+    "last_error": None,
+}
+
+
+def get_default_cron_config():
+    """Return default Deemon cron configuration."""
+    return {
+        "enabled": False,
+        "preset": "disabled",
+        "expression": "0 */12 * * *",
+        "last_run": None,
+        "last_status": None,
+    }
+
+
+def normalize_cron_config(raw):
+    """Normalize cron configuration dict with safe defaults."""
+    base = get_default_cron_config()
+    if isinstance(raw, dict):
+        preset = str(raw.get("preset") or base["preset"]).strip().lower()
+        if preset not in CRON_PRESETS and preset != "custom":
+            preset = "disabled"
+        expr = str(raw.get("expression") or "").strip()
+        if preset in CRON_PRESETS and preset != "disabled":
+            expr = CRON_PRESETS[preset]
+        enabled = bool(raw.get("enabled")) and preset != "disabled" and bool(expr)
+        base.update({
+            "enabled": enabled,
+            "preset": preset,
+            "expression": expr or "0 */12 * * *",
+            "last_run": raw.get("last_run"),
+            "last_status": raw.get("last_status"),
+        })
+    return base
+
+
+def validate_cron_expression(expression):
+    """
+    Validate a standard 5-field cron expression (minute hour day month day_of_week).
+    Returns (is_valid, error_message).
+    """
+    expr = str(expression or "").strip()
+    parts = expr.split()
+    if len(parts) != 5:
+        return False, "Cron expression must have exactly 5 fields (e.g. 0 */12 * * *)"
+    try:
+        from apscheduler.triggers.cron import CronTrigger
+        CronTrigger.from_crontab(expr)
+        return True, ""
+    except ImportError:
+        # Fallback basic validation when apscheduler isn't installed (e.g. bare test env)
+        import re
+        field_re = re.compile(r"^[\d\*\/,\-]+$")
+        if all(field_re.match(p) for p in parts):
+            return True, ""
+        return False, "Invalid cron field syntax"
+    except Exception as e:
+        return False, str(e)
+
+
+def run_deemon_refresh_job(cfg=None):
+    """Execute 'deemon refresh' to check & download new/missing releases (serialized)."""
+    from .config import load_cfg, save_cfg, config_exists
+
+    with _REFRESH_LOCK:
+        if _REFRESH_STATE["running"]:
+            return False, "already_running"
+        _REFRESH_STATE["running"] = True
+        _REFRESH_STATE["started_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        _REFRESH_STATE["last_error"] = None
+
+    try:
+        if cfg is None and config_exists():
+            cfg = load_cfg()
+        cfg = cfg or {}
+        workdir = (cfg.get("paths", {}).get("deemon_workdir") or "").strip() or DATA_DIR
+        os.makedirs(workdir, exist_ok=True)
+
+        code, out, err = run_cmd("deemon refresh", live_echo=True, cwd=workdir)
+        status = "ok" if code == 0 else "error"
+        finished_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        try:
+            refresh_monitors_cache(cfg)
+        except Exception as e:
+            print(f"[cron] refresh_monitors_cache warning: {e}")
+
+        with _REFRESH_LOCK:
+            _REFRESH_STATE["running"] = False
+            _REFRESH_STATE["finished_at"] = finished_at
+            _REFRESH_STATE["last_code"] = code
+            _REFRESH_STATE["last_error"] = None if code == 0 else ((err or out or f"exit {code}")[-300:])
+
+        if config_exists():
+            try:
+                latest_cfg = load_cfg()
+                cron_cfg = normalize_cron_config(latest_cfg.get("deemon_cron"))
+                cron_cfg["last_run"] = finished_at
+                cron_cfg["last_status"] = status
+                latest_cfg["deemon_cron"] = cron_cfg
+                save_cfg(latest_cfg)
+            except Exception as e:
+                print(f"[cron] Failed to persist last_run status: {e}")
+
+        return code == 0, status
+    except Exception as e:
+        finished_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with _REFRESH_LOCK:
+            _REFRESH_STATE["running"] = False
+            _REFRESH_STATE["finished_at"] = finished_at
+            _REFRESH_STATE["last_code"] = 1
+            _REFRESH_STATE["last_error"] = str(e)
+        print(f"[cron] run_deemon_refresh_job exception: {e}")
+        return False, str(e)
+
+
+def start_deemon_refresh_async():
+    """Start a manual 'deemon refresh' in a background daemon thread."""
+    with _REFRESH_LOCK:
+        if _REFRESH_STATE["running"]:
+            return False
+    t = threading.Thread(target=run_deemon_refresh_job, name="deemon-manual-refresh", daemon=True)
+    t.start()
+    return True
+
+
+def apply_deemon_cron_schedule(scheduler, cfg):
+    """Register or remove the persistent Deemon cron job on APScheduler."""
+    cron_cfg = normalize_cron_config((cfg or {}).get("deemon_cron"))
+    try:
+        if scheduler.get_job(DEEMON_CRON_JOB_ID) is not None:
+            scheduler.remove_job(DEEMON_CRON_JOB_ID)
+    except Exception:
+        pass
+
+    if not cron_cfg["enabled"]:
+        print("[scheduler] Deemon cron job disabled")
+        return cron_cfg
+
+    ok, err = validate_cron_expression(cron_cfg["expression"])
+    if not ok:
+        print(f"[scheduler] Invalid Deemon cron expression '{cron_cfg['expression']}': {err}")
+        return cron_cfg
+
+    try:
+        from apscheduler.triggers.cron import CronTrigger
+        trigger = CronTrigger.from_crontab(cron_cfg["expression"])
+        scheduler.add_job(
+            run_deemon_refresh_job,
+            trigger=trigger,
+            id=DEEMON_CRON_JOB_ID,
+            replace_existing=True,
+            max_instances=1,
+            coalesce=True,
+        )
+        print(f"[scheduler] Scheduled Deemon cron job: '{cron_cfg['expression']}' (preset={cron_cfg['preset']})")
+    except Exception as e:
+        print(f"[scheduler] Failed to schedule Deemon cron job: {e}")
+    return cron_cfg
+
+
+def get_cron_status(scheduler, cfg):
+    """Return live Deemon cron config, next scheduled run time, and running state."""
+    cron_cfg = normalize_cron_config((cfg or {}).get("deemon_cron"))
+    next_run = None
+    if cron_cfg["enabled"] and scheduler is not None:
+        try:
+            job = scheduler.get_job(DEEMON_CRON_JOB_ID)
+            if job is not None and getattr(job, "next_run_time", None):
+                next_run = job.next_run_time.isoformat()
+        except Exception:
+            next_run = None
+
+    with _REFRESH_LOCK:
+        running = bool(_REFRESH_STATE["running"])
+        last_error = _REFRESH_STATE["last_error"]
+
+    return {
+        "enabled": cron_cfg["enabled"],
+        "preset": cron_cfg["preset"],
+        "expression": cron_cfg["expression"],
+        "next_run": next_run,
+        "last_run": cron_cfg.get("last_run"),
+        "last_status": cron_cfg.get("last_status"),
+        "running": running,
+        "last_error": last_error,
+    }
 
 
 def load_monitored():

@@ -61,6 +61,16 @@ JS_KEYS = (
     "monitoring.override_no_results",
     "monitoring.override_saved",
     "monitoring.override_fans",
+    "monitoring.not_in_library",
+    "monitoring.cron_active",
+    "monitoring.cron_inactive",
+    "monitoring.cron_next_run",
+    "monitoring.cron_run_now",
+    "monitoring.cron_running",
+    "monitoring.cron_saved",
+    "monitoring.cron_started",
+    "monitoring.cron_already_running",
+    "monitoring.cron_invalid",
 )
 
 

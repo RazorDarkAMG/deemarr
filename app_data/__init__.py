@@ -67,12 +67,18 @@ from .deemix import deemix_download, monitor_artist, monitor_playlist, parse_rec
 from .log_parser import get_recent_downloads, parse_deemon_log  # NEW: Log parser for recent downloads
 from .monitoring import (
     MONITOR_CACHE, 
+    CRON_PRESETS,
     initialize_monitor_cache, 
     refresh_monitors_cache, 
     refresh_monitors_job,
     load_monitored,
     save_monitored,
-    get_monitored_sets
+    get_monitored_sets,
+    normalize_cron_config,
+    validate_cron_expression,
+    apply_deemon_cron_schedule,
+    get_cron_status,
+    start_deemon_refresh_async,
 )
 from .auth import User, verify_user_credentials, client_ip, check_ip_access
 from .upload import (
@@ -163,12 +169,18 @@ __all__ = [
     
     # Monitoring
     'MONITOR_CACHE',
+    'CRON_PRESETS',
     'initialize_monitor_cache',
     'refresh_monitors_cache',
     'refresh_monitors_job',
     'load_monitored',
     'save_monitored',
     'get_monitored_sets',
+    'normalize_cron_config',
+    'validate_cron_expression',
+    'apply_deemon_cron_schedule',
+    'get_cron_status',
+    'start_deemon_refresh_async',
     
     # Auth
     'User',
