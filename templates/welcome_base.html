@@ -36,22 +36,25 @@
     .setup-header {
       background: #1a1a1a;
       border-bottom: 1px solid #2a2a2a;
-      padding: 15px 0;
+      padding: 12px 0;
       margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .setup-header .brand {
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: #dc2626;
-      text-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
-    .setup-header .subtitle {
-      text-align: center;
-      color: #888;
-      font-size: 0.9rem;
-      margin-top: 5px;
+    .setup-header .brand img {
+      height: 68px;
+      width: auto;
+      max-width: 100%;
+      object-fit: contain;
+      display: block;
     }
 
     main {
@@ -74,10 +77,9 @@
 <body>
   <header class="setup-header">
     <div class="container">
-      <div class="brand" style="display:flex;align-items:center;justify-content:center;">
-        <img src="{{ url_for('static', filename='images/logo-banner.png') }}" alt="DeemonWeb" style="height:40px;width:auto;object-fit:contain;"/>
+      <div class="brand">
+        <img src="{{ url_for('static', filename='images/logo-banner.png') }}" alt="DeemonWeb"/>
       </div>
-      <div class="subtitle">Initial Setup Wizard</div>
     </div>
   </header>
 
