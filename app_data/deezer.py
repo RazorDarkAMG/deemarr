@@ -8,6 +8,7 @@ from .constants import DEEZER_API
 
 DEEZER_GW_API = "https://www.deezer.com/ajax/gw-light.php"
 DEEZER_ARTIST_CDN = "https://e-cdns-images.dzcdn.net/images/artist"
+DEEZER_COVER_CDN = "https://e-cdns-images.dzcdn.net/images/cover"
 
 # Map UI language (Settings > General) to default ISO-3166-1 alpha-2 country code
 LANGUAGE_TO_COUNTRY = {
@@ -557,6 +558,329 @@ def deezer_trending_artists(cfg=None, limit=24):
 
     print("[deezer] Falling back to default public /chart/0/artists")
     return deezer_chart_artists(limit=limit)
+
+
+def _normalize_album_item(raw, fallback_artist=None):
+    """
+    Normalize a public Deezer API or gw-light.php album dict into the standard
+    shape used by templates. Never translates album titles or artist names.
+    """
+    if not isinstance(raw, dict):
+        return None
+
+    aid = raw.get("id") if raw.get("id") is not None else raw.get("ALB_ID")
+    title = raw.get("title") if raw.get("title") is not None else raw.get("ALB_TITLE")
+    if aid is None or not str(aid).strip() or not title or not str(title).strip():
+        return None
+
+    try:
+        aid_int = int(aid)
+        if aid_int <= 0:
+            return None
+    except (TypeError, ValueError):
+        return None
+
+    clean_title = str(title).strip()
+
+    pic_hash = str(raw.get("ALB_PICTURE") or "").strip()
+    cover = raw.get("cover") or ""
+    cover_small = raw.get("cover_small") or ""
+    cover_medium = raw.get("cover_medium") or ""
+    cover_big = raw.get("cover_big") or ""
+    cover_xl = raw.get("cover_xl") or ""
+
+    if pic_hash and not cover_big:
+        cover = f"{DEEZER_COVER_CDN}/{pic_hash}/250x250-000000-80-0-0.jpg"
+        cover_small = f"{DEEZER_COVER_CDN}/{pic_hash}/56x56-000000-80-0-0.jpg"
+        cover_medium = f"{DEEZER_COVER_CDN}/{pic_hash}/250x250-000000-80-0-0.jpg"
+        cover_big = f"{DEEZER_COVER_CDN}/{pic_hash}/500x500-000000-80-0-0.jpg"
+        cover_xl = f"{DEEZER_COVER_CDN}/{pic_hash}/1000x1000-000000-80-0-0.jpg"
+
+    if not (cover_big or cover_medium or cover):
+        fallback_img = f"{DEEZER_API}/album/{aid_int}/image?size=big"
+        cover = fallback_img
+        cover_medium = fallback_img
+        cover_big = fallback_img
+
+    release_date = str(
+        raw.get("release_date")
+        or raw.get("PHYSICAL_RELEASE_DATE")
+        or raw.get("DIGITAL_RELEASE_DATE")
+        or ""
+    ).strip()
+
+    artist_obj = None
+    raw_artist = raw.get("artist") if isinstance(raw.get("artist"), dict) else None
+    if raw_artist and raw_artist.get("name"):
+        artist_obj = {
+            "id": raw_artist.get("id"),
+            "name": str(raw_artist.get("name")).strip(),
+        }
+    elif raw.get("ART_NAME"):
+        artist_obj = {
+            "id": raw.get("ART_ID"),
+            "name": str(raw.get("ART_NAME")).strip(),
+        }
+    elif isinstance(fallback_artist, dict) and fallback_artist.get("name"):
+        artist_obj = {
+            "id": fallback_artist.get("id"),
+            "name": str(fallback_artist.get("name")).strip(),
+        }
+
+    item = {
+        "id": aid_int,
+        "title": clean_title,
+        "cover": cover or cover_medium or cover_big,
+        "cover_small": cover_small or cover or cover_medium,
+        "cover_medium": cover_medium or cover_big or cover,
+        "cover_big": cover_big or cover_medium or cover,
+        "cover_xl": cover_xl or cover_big or cover_medium or cover,
+    }
+    if release_date:
+        item["release_date"] = release_date
+    if artist_obj:
+        item["artist"] = artist_obj
+    return item
+
+
+def _extract_gw_albums(node, out, seen, limit):
+    """Recursively extract album objects from a Deezer gw-light.php payload."""
+    if len(out) >= limit:
+        return
+    if isinstance(node, list):
+        for entry in node:
+            _extract_gw_albums(entry, out, seen, limit)
+            if len(out) >= limit:
+                return
+    elif isinstance(node, dict):
+        obj_type = str(node.get("__TYPE__") or node.get("type") or "").lower()
+        if ("ALB_ID" in node and "ALB_TITLE" in node) and (not obj_type or obj_type == "album"):
+            norm = _normalize_album_item(node)
+            if norm and norm["id"] not in seen:
+                seen.add(norm["id"])
+                out.append(norm)
+                if len(out) >= limit:
+                    return
+        for val in node.values():
+            if isinstance(val, (dict, list)):
+                _extract_gw_albums(val, out, seen, limit)
+                if len(out) >= limit:
+                    return
+
+
+def deezer_country_chart_albums(country_code, limit=30):
+    """
+    Fetch trending albums for a specific country using Deezer's official
+    country chart playlist (independent of VPN/server IP geolocation).
+    """
+    code = (country_code or "US").strip().upper()
+    playlist_id, country_name = _find_country_chart_playlist_id(code)
+
+    tracks = []
+    if playlist_id:
+        try:
+            j = deezer_get(f"/playlist/{playlist_id}/tracks", params={"limit": 100})
+            tracks = j.get("data") or []
+        except Exception as e:
+            print(f"[deezer] Failed to fetch country chart playlist {playlist_id} ({code}) for albums: {e}")
+
+    if not tracks and country_name:
+        try:
+            j = deezer_get("/search/playlist", params={"q": f"Top {country_name}", "limit": 10})
+            for pl in (j.get("data") or []):
+                creator = ((pl.get("user") or {}).get("name") or "").lower()
+                title = (pl.get("title") or "").lower()
+                if "deezer" in creator and "top" in title:
+                    pl_tracks = deezer_get(f"/playlist/{pl['id']}/tracks", params={"limit": 100})
+                    tracks = pl_tracks.get("data") or []
+                    if tracks:
+                        break
+        except Exception as e:
+            print(f"[deezer] Dynamic country chart album lookup failed for {country_name}: {e}")
+
+    if not tracks:
+        return []
+
+    albums = []
+    seen = set()
+    for tr in tracks:
+        if not isinstance(tr, dict):
+            continue
+        raw_album = tr.get("album")
+        if not isinstance(raw_album, dict):
+            continue
+        norm = _normalize_album_item(raw_album, fallback_artist=tr.get("artist"))
+        if norm and norm["id"] not in seen:
+            seen.add(norm["id"])
+            albums.append(norm)
+            if len(albums) >= limit:
+                break
+
+    return albums
+
+
+def deezer_account_trending_albums(arl, limit=30, timeout=10):
+    """
+    Fetch albums aligned with the authenticated Deezer account (ARL):
+      1. Personalized album recommendations from Deezer home feed (gw-light.php deezer.pageHome)
+      2. Favorite albums from authenticated profile (gw-light.php deezer.pageProfile / public /user/{id}/albums)
+      3. Latest releases from the account's favorite artists
+      4. Account's registered country chart (license_country) if needed to fill up to limit
+    Returns (albums_list, source_label).
+    """
+    gw = _deezer_gw_session(arl, timeout=timeout)
+    if not gw:
+        return [], "arl_invalid"
+
+    sess, user_id, api_token, account_country = gw
+    albums = []
+    seen = set()
+
+    # 1. Personalized recommendations from authenticated home feed
+    if api_token:
+        try:
+            resp = sess.post(
+                DEEZER_GW_API,
+                params={
+                    "method": "deezer.pageHome",
+                    "input": "3",
+                    "api_version": "1.0",
+                    "api_token": api_token,
+                },
+                json={},
+                timeout=timeout,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            _extract_gw_albums(data.get("results"), albums, seen, limit)
+        except Exception as e:
+            print(f"[deezer] Authenticated home album recommendations failed: {e}")
+
+    # 2. Favorite albums from authenticated profile
+    if len(albums) < limit and api_token:
+        try:
+            resp = sess.post(
+                DEEZER_GW_API,
+                params={
+                    "method": "deezer.pageProfile",
+                    "input": "3",
+                    "api_version": "1.0",
+                    "api_token": api_token,
+                },
+                json={"user_id": user_id, "tab": "albums", "nb": max(24, limit)},
+                timeout=timeout,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            tab_albums = (((data.get("results") or {}).get("TAB") or {}).get("albums") or {}).get("data") or []
+            _extract_gw_albums(tab_albums, albums, seen, limit)
+        except Exception as e:
+            print(f"[deezer] Authenticated favorite albums fetch failed: {e}")
+
+    if len(albums) < limit:
+        try:
+            j = deezer_get(f"/user/{user_id}/albums", params={"limit": limit}, timeout=timeout)
+            for raw in (j.get("data") or []):
+                norm = _normalize_album_item(raw)
+                if norm and norm["id"] not in seen:
+                    seen.add(norm["id"])
+                    albums.append(norm)
+                    if len(albums) >= limit:
+                        break
+        except Exception:
+            pass
+
+    # 3. Recent releases from the account's favorite artists if still short
+    if len(albums) < limit and api_token:
+        fav_artists = []
+        fav_seen = set()
+        try:
+            resp = sess.post(
+                DEEZER_GW_API,
+                params={
+                    "method": "deezer.pageProfile",
+                    "input": "3",
+                    "api_version": "1.0",
+                    "api_token": api_token,
+                },
+                json={"user_id": user_id, "tab": "artists", "nb": 12},
+                timeout=timeout,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            tab_artists = (((data.get("results") or {}).get("TAB") or {}).get("artists") or {}).get("data") or []
+            _extract_gw_artists(tab_artists, fav_artists, fav_seen, 10)
+        except Exception:
+            pass
+
+        for art in fav_artists:
+            if len(albums) >= limit:
+                break
+            try:
+                aj = deezer_get(f"/artist/{art['id']}/albums", params={"limit": 5}, timeout=6)
+                artist_albums = aj.get("data") or []
+                artist_albums.sort(key=lambda x: str(x.get("release_date") or ""), reverse=True)
+                for raw in artist_albums:
+                    norm = _normalize_album_item(raw, fallback_artist=art)
+                    if norm and norm["id"] not in seen:
+                        seen.add(norm["id"])
+                        albums.append(norm)
+                        break
+            except Exception:
+                continue
+
+    source = "deezer_account"
+
+    # 4. Top up or fallback with the account's registered country chart (not VPN IP)
+    if len(albums) < limit and account_country:
+        country_albums = deezer_country_chart_albums(account_country, limit=limit)
+        if not albums and country_albums:
+            source = f"deezer_account_country:{account_country}"
+        for item in country_albums:
+            if item["id"] not in seen:
+                seen.add(item["id"])
+                albums.append(item)
+                if len(albums) >= limit:
+                    break
+
+    return albums[:limit], source
+
+
+def deezer_trending_albums(cfg=None, limit=30):
+    """
+    Fetch trending albums for the dashboard without relying on VPN IP geolocation:
+      1. If a valid Deezer ARL is available (env, UI config, or Deemix login.json),
+         prioritize Deezer account recommendations / favorite albums / followed artist
+         releases / account country chart.
+      2. Otherwise (or if authenticated calls fail), use the public country chart
+         matching the UI language in Settings > General (e.g. fr -> FR).
+      3. Last-resort fallback: public /chart/0/albums.
+    """
+    from .config import get_effective_deezer_arl
+    from .i18n import get_current_language
+
+    arl = get_effective_deezer_arl(cfg)
+    if arl:
+        try:
+            albums, source = deezer_account_trending_albums(arl, limit=limit)
+            if albums:
+                print(f"[deezer] Loaded {len(albums)} trending albums from {source}")
+                return albums
+        except Exception as e:
+            print(f"[deezer] Account trending albums failed, falling back to locale chart: {e}")
+
+    lang = get_current_language(cfg)
+    country_code = LANGUAGE_TO_COUNTRY.get(lang, "US")
+    try:
+        albums = deezer_country_chart_albums(country_code, limit=limit)
+        if albums:
+            print(f"[deezer] Loaded {len(albums)} trending albums from locale chart ({lang} -> {country_code})")
+            return albums
+    except Exception as e:
+        print(f"[deezer] Locale country album chart ({country_code}) failed: {e}")
+
+    print("[deezer] Falling back to default public /chart/0/albums")
+    return deezer_chart_albums(limit=limit)
 
 
 def deezer_chart_playlists(limit=60):

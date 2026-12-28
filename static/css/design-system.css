@@ -352,6 +352,7 @@ button.pill-btn:hover,
 .playlist-card,
 .tile {
   padding: 12px !important;
+  overflow: hidden;
 }
 
 .album-card:hover,

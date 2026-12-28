@@ -78,7 +78,7 @@ def build_featured_rows(cfg):
 
 def cached_home_context(cfg, cache):
     """Rebuild homepage context synchronously and memoize for 30 minutes."""
-    from .deezer import deezer_chart_albums, deezer_trending_artists, deezer_chart_playlists, deezer_get_playlist, deezer_get
+    from .deezer import deezer_trending_albums, deezer_trending_artists, deezer_chart_playlists, deezer_get_playlist, deezer_get
     from .deemix import parse_recent_tracks
     from .log_parser import get_recent_downloads  # NEW: Import log parser
     
@@ -103,13 +103,16 @@ def cached_home_context(cfg, cache):
     quick_links = subs[:7]
 
     try:
-        chart_albums = deezer_chart_albums(limit=30)
-        print(f"[cache] Successfully fetched {len(chart_albums)} chart albums")
+        chart_albums = deezer_trending_albums(cfg=cfg, limit=30)
+        print(f"[cache] Successfully fetched {len(chart_albums)} trending albums")
     except Exception as e:
-        print(f"[cache] Failed to fetch chart albums: {e}")
-        chart_albums = (cache or {}).get("chart_albums", [])
+        print(f"[cache] Failed to fetch trending albums: {e}")
+        if (cache or {}).get("chart_albums_key") == cache_key:
+            chart_albums = (cache or {}).get("chart_albums", [])
+        else:
+            chart_albums = []
         if chart_albums:
-            print(f"[cache] Using cached chart albums: {len(chart_albums)} items")
+            print(f"[cache] Using cached trending albums: {len(chart_albums)} items")
     
     try:
         chart_artists = deezer_trending_artists(cfg=cfg, limit=24)
@@ -205,6 +208,7 @@ def cached_home_context(cfg, cache):
     try:
         disk = load_cache()
         disk["chart_albums"] = chart_albums
+        disk["chart_albums_key"] = cache_key
         disk["chart_artists"] = chart_artists
         disk["chart_artists_key"] = cache_key
         disk["community_playlists"] = community_playlists

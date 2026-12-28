@@ -235,7 +235,9 @@
    === ARTIST AVATARS ===
    ================================ */
 .avatar-row .avatar-card{ 
-  width:110px; 
+  width:124px; 
+  flex: 0 0 auto;
+  overflow: hidden;
   text-align:center; 
   text-decoration:none; 
   color:#fff;
@@ -243,25 +245,28 @@
 }
 
 .avatar-row .avatar{ 
-  width:100px; 
-  height:100px; 
+  width:100%; 
+  height:auto; 
+  aspect-ratio:1/1;
+  display:block;
+  margin:0 auto;
   border-radius:999px; 
   object-fit:cover; 
-  box-shadow:0 12px 28px rgba(0,0,0,.45); 
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow:0 10px 24px rgba(0,0,0,.45); 
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s ease, border-color 0.3s ease;
   border: 2px solid transparent;
 }
 
 .avatar-row .name{ 
-  margin-top:6px; 
+  margin-top:8px; 
   font-size:12px;
   transition: color 0.2s ease;
 }
 
 .avatar-row .avatar-card:hover .avatar{ 
-  transform: translateY(-6px) scale(1.05);
-  box-shadow: 0 16px 36px rgba(0,0,0,.6);
-  border-color: rgba(255,255,255,0.1);
+  transform: scale(1.03);
+  box-shadow: 0 12px 28px rgba(0,0,0,.55);
+  border-color: rgba(255,255,255,0.14);
 }
 
 .avatar-row .avatar-card:hover .name {
@@ -272,7 +277,9 @@
    === ALBUMS ===
    ============================ */
 .album-row .album-card{ 
-  width:160px; 
+  width:176px; 
+  flex: 0 0 auto;
+  overflow: hidden;
   text-decoration:none; 
   color:#fff;
   transition: transform 0.3s ease;
@@ -281,20 +288,22 @@
 }
 
 .album-row .thumb{ 
-  width:160px; 
-  height:160px; 
-  border-radius:14px; 
+  width:100%; 
+  height:auto; 
+  aspect-ratio:1/1;
+  display:block;
+  border-radius:12px; 
   object-fit:cover; 
-  box-shadow:0 12px 28px rgba(0,0,0,.45); 
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow:0 10px 24px rgba(0,0,0,.45); 
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s ease, border-color 0.3s ease;
   border: 1px solid transparent;
   flex-shrink: 0;
 }
 
 .album-row .album-card:hover .thumb{ 
-  transform: translateY(-8px) scale(1.02);
-  box-shadow: 0 20px 40px rgba(0,0,0,.6);
-  border-color: rgba(255,255,255,0.1);
+  transform: scale(1.03);
+  box-shadow: 0 14px 30px rgba(0,0,0,.55);
+  border-color: rgba(255,255,255,0.14);
 }
 
 .album-row .title{ 
@@ -407,6 +416,7 @@
    ============================== */
 .playlist-row .playlist-card{ 
   width:200px; 
+  overflow: hidden;
   text-decoration:none; 
   color:#fff; 
   display:flex; 
@@ -417,20 +427,22 @@
 }
 
 .playlist-row .thumb{ 
-  width:200px; 
-  height:200px; 
-  border-radius:14px; 
+  width:100%; 
+  height:auto; 
+  aspect-ratio:1/1;
+  display:block;
+  border-radius:12px; 
   object-fit:cover;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  box-shadow: 0 12px 28px rgba(0,0,0,.45);
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s ease, border-color 0.3s ease;
+  box-shadow: 0 10px 24px rgba(0,0,0,.45);
   border: 1px solid transparent;
   flex-shrink: 0;
 }
 
 .playlist-row .playlist-card:hover .thumb {
-  transform: scale(1.05) rotate(2deg);
-  box-shadow: 0 16px 36px rgba(0,0,0,.6);
-  border-color: rgba(255,255,255,0.1);
+  transform: scale(1.03);
+  box-shadow: 0 14px 30px rgba(0,0,0,.55);
+  border-color: rgba(255,255,255,0.14);
 }
 
 .playlist-row .title{ 
@@ -519,12 +531,12 @@
   }
   
   .avatar-row .avatar-card {
-    width: 100px;
+    width: 112px;
   }
   
   .avatar-row .avatar {
-    width: 90px;
-    height: 90px;
+    width: 100%;
+    height: auto;
   }
   
   .avatar-row .name {
@@ -534,12 +546,12 @@
   }
   
   .album-row .album-card {
-    width: 150px;
+    width: 156px;
   }
   
   .album-row .thumb {
-    width: 150px;
-    height: 150px;
+    width: 100%;
+    height: auto;
   }
   
   .album-row .title,
@@ -558,8 +570,8 @@
   }
   
   .playlist-row .thumb {
-    width: 170px;
-    height: 170px;
+    width: 100%;
+    height: auto;
   }
   
   .playlist-row .title {
@@ -600,21 +612,21 @@
   }
   
   .album-row .album-card {
-    width: 140px;
+    width: 144px;
   }
   
   .album-row .thumb {
-    width: 140px;
-    height: 140px;
+    width: 100%;
+    height: auto;
   }
   
   .playlist-row .playlist-card {
-    width: 150px;
+    width: 156px;
   }
   
   .playlist-row .thumb {
-    width: 150px;
-    height: 150px;
+    width: 100%;
+    height: auto;
   }
   
   /* Ensure all text content is visible on small screens */
