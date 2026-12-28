@@ -18,6 +18,9 @@ WTForms==3.1.1
 pyotp==2.9.0
 cryptography>=44.0.0
 
+# Deemon CLI (artist/playlist release monitoring)
+deemon>=2.16.0
+
 # YouTube download functionality
 yt-dlp>=2023.12.30
 mutagen==1.47.0
