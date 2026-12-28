@@ -1379,11 +1379,11 @@ def artist_page(aid):
     bio_text = (meta or {}).get("bio", "")
     
     try:
-        if not MONITOR_CACHE['artists'] and not MONITOR_CACHE['playlists']:
-            monitored_artists, monitored_playlists = load_monitored()
-            MONITOR_CACHE['artists'] = set(monitored_artists)
-            MONITOR_CACHE['playlists'] = set(monitored_playlists)
-            
+        monitored_artists, monitored_playlists = load_monitored()
+        MONITOR_CACHE['artists'].update(str(a) for a in monitored_artists)
+        MONITOR_CACHE['playlists'].update(str(p) for p in monitored_playlists)
+        if not MONITOR_CACHE['artists'] and shutil.which("deemon"):
+            refresh_monitors_cache(cfg)
         is_monitored = str(aid) in MONITOR_CACHE['artists']
     except Exception as e:
         print(f"[artist_page] Error checking monitor state: {e}")

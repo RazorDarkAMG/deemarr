@@ -71,11 +71,7 @@
           data-entity-id="{{ meta.id }}"
           data-entity-name="{{ meta.name }}"
           aria-pressed="{{ 'true' if is_monitored else 'false' }}">
-          {{ 'Monitoring' if is_monitored else 'Monitor' }}
-        </button>
-
-        <button class="btn" type="button" onclick="monitor('artist','{{ meta.id }}','remove')">
-          Unmonitor
+          {{ 'Monitored' if is_monitored else 'Monitor' }}
         </button>
       </div>
 
@@ -210,8 +206,7 @@
     <img class="thumb" src="{{ meta.picture_small or meta.picture }}" alt="{{ meta.name }}" style="width:24px;height:24px;border-radius:6px;object-fit:cover;">
     <div class="name" style="font-weight:800">{{ meta.name }}</div>
     <div class="spacer" style="flex:1"></div>
-    <button class="btn pill-btn {{ 'monitoring' if is_monitored else '' }}" data-monitor-button data-type="artist" data-entity-id="{{ meta.id }}" data-entity-name="{{ meta.name }}" aria-pressed="{{ 'true' if is_monitored else 'false' }}">{{ 'Monitoring' if is_monitored else 'Monitor' }}</button>
-    <button class="btn" onclick="monitor('artist','{{ meta.id }}','remove')">Unmonitor</button>
+    <button class="btn pill-btn {{ 'monitoring' if is_monitored else '' }}" data-monitor-button data-type="artist" data-entity-id="{{ meta.id }}" data-entity-name="{{ meta.name }}" aria-pressed="{{ 'true' if is_monitored else 'false' }}">{{ 'Monitored' if is_monitored else 'Monitor' }}</button>
   </div>
 </div>
 

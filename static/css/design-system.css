@@ -396,6 +396,38 @@ button.pill-btn:hover,
   100% { background-position: -200% 0; }
 }
 
+/* Monitor Toggle Button States */
+[data-monitor-button].monitoring {
+  background: rgba(16, 185, 129, 0.18) !important;
+  border-color: rgba(16, 185, 129, 0.52) !important;
+  color: #6ee7b7 !important;
+}
+
+[data-monitor-button].monitoring:hover {
+  background: rgba(220, 38, 38, 0.18) !important;
+  border-color: rgba(220, 38, 38, 0.55) !important;
+  color: #fca5a5 !important;
+}
+
+/* Artist Header Spacing (prevent FOLLOWERS label from clipping under actions) */
+.artist-hero .actions,
+.artist-hero .artist-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px !important;
+}
+
+.artist-hero .info-grid {
+  margin-top: 20px !important;
+  padding-top: 4px;
+  gap: 16px;
+}
+
+.artist-hero .info-item {
+  overflow: visible !important;
+}
+
 /* Compact Empty State Card (avoids large black voids) */
 .empty-section-card {
   background: var(--dw-bg-card);

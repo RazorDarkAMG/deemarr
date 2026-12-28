@@ -691,11 +691,8 @@ body {
               data-type="artist"
               data-entity-id="{{ meta.id }}"
               data-entity-name="{{ meta.name }}"
-              onclick="monitor('artist','{{ meta.id }}','add')">
-        {{ 'Monitoring' if is_monitored else 'Monitor' }}
-      </button>
-      <button class="btn btn-unmonitor" onclick="monitor('artist','{{ meta.id }}','remove')">
-        Unmonitor
+              aria-pressed="{{ 'true' if is_monitored else 'false' }}">
+        {{ 'Monitored' if is_monitored else 'Monitor' }}
       </button>
     </div>
   </div>

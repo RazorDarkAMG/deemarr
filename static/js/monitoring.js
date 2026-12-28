@@ -106,15 +106,15 @@
     }
   }
 
-  // React to monitor API changes to keep buttons in sync
+  // React to monitor API changes to keep all buttons (hero + sticky) in sync
   window.addEventListener('monitor:changed', (ev) => {
     const { kind, target, action } = ev.detail || {};
-    if(!kind || !target || !action) return;
+    if (!kind || !target || !action) return;
     document.querySelectorAll(`[data-monitor-button][data-type="${kind}"][data-entity-id="${target}"]`).forEach(btn => {
       btn.classList.add('pill-btn');
-      if(action === 'add'){
+      if (action === 'add') {
         btn.classList.add('monitoring');
-        btn.textContent = 'Monitoring';
+        btn.textContent = 'Monitored';
         btn.setAttribute('aria-pressed', 'true');
       } else {
         btn.classList.remove('monitoring');
@@ -133,23 +133,42 @@
       btn.classList.add("pill-btn");
       if (monitored) {
         btn.classList.add("monitoring");
-        if (!/monitoring/i.test(btn.textContent)) btn.textContent = "Monitoring";
+        btn.textContent = "Monitored";
         btn.setAttribute("aria-pressed", "true");
       } else {
         btn.classList.remove("monitoring");
-        if (!/monitor(ing)?/i.test(btn.textContent)) btn.textContent = "Monitor";
+        btn.textContent = "Monitor";
         btn.setAttribute("aria-pressed", "false");
       }
     });
   }
 
   function wireMonitorButtons() {
+    // Hover label preview: "Monitored" -> "Unmonitor" on hover
+    document.addEventListener("mouseenter", (ev) => {
+      const btn = ev.target && ev.target.closest ? ev.target.closest("[data-monitor-button]") : null;
+      if (!btn || btn.disabled) return;
+      if (btn.classList.contains("monitoring")) {
+        btn.textContent = "Unmonitor";
+      }
+    }, true);
+
+    document.addEventListener("mouseleave", (ev) => {
+      const btn = ev.target && ev.target.closest ? ev.target.closest("[data-monitor-button]") : null;
+      if (!btn || btn.disabled) return;
+      if (btn.classList.contains("monitoring")) {
+        btn.textContent = "Monitored";
+      }
+    }, true);
+
     document.addEventListener("click", async (ev) => {
       const btn = ev.target.closest("[data-monitor-button]");
       if (!btn) return;
       
       ev.preventDefault();
       ev.stopPropagation();
+
+      if (btn.disabled) return;
 
       const type = (btn.dataset.type || "").toLowerCase();
       const id = (btn.dataset.entityId || "").trim();
@@ -160,53 +179,55 @@
         return;
       }
 
-      // If already monitoring, show discreet notification and return
-      if (btn.classList.contains("monitoring")) {
-        showNotice(`Already monitoring ${name}`, "info", 2200);
-        return;
-      }
+      const wasMonitored = btn.classList.contains("monitoring");
+      const action = wasMonitored ? "remove" : "add";
 
-      // Set button to loading state
-      const originalText = btn.textContent;
-      btn.textContent = "Adding...";
+      // Set button to updating state
+      btn.textContent = "Updating...";
       btn.disabled = true;
       btn.setAttribute("aria-busy", "true");
 
       try {
-        const result = await callMonitorAPI(type, id, "add");
+        const result = await callMonitorAPI(type, id, action);
         
         if (result && result.ok) {
-          // Update button state
-          btn.classList.add("monitoring");
-          btn.textContent = "Monitoring";
-          btn.setAttribute("aria-pressed", "true");
+          if (action === "add") {
+            btn.classList.add("monitoring");
+            btn.textContent = "Monitored";
+            btn.setAttribute("aria-pressed", "true");
+          } else {
+            btn.classList.remove("monitoring");
+            btn.textContent = "Monitor";
+            btn.setAttribute("aria-pressed", "false");
+          }
           
-          // Dispatch event for other UI components
+          // Dispatch event for other UI components (e.g., sticky header button)
           window.dispatchEvent(new CustomEvent('monitor:changed', {
-            detail: { kind: type, target: id, action: 'add' }
+            detail: { kind: type, target: id, action }
           }));
           
-          // Show appropriate notification
-          if (result.already_monitored) {
-            showNotice(`Already monitoring ${name}`, "info", 2400);
+          if (action === "add") {
+            if (result.already_monitored) {
+              showNotice(`Already monitoring ${name}`, "info", 2400);
+            } else {
+              showNotice(`Now monitoring ${name} for new releases`, "success", 2400);
+            }
           } else {
-            showNotice(`Now monitoring ${name} for new releases`, "success", 2400);
+            showNotice(`Stopped monitoring ${name}`, "info", 2400);
           }
         } else {
-          // Surface real backend error via discreet toast (never native alert)
+          // Restore previous state and surface real backend error via toast
+          btn.textContent = wasMonitored ? "Monitored" : "Monitor";
           const rawDetail = (result && (result.error || result.stderr || result.stdout)) || "";
-          const errorMsg = String(rawDetail).trim() || "Failed to add monitor";
+          const errorMsg = String(rawDetail).trim() || `Failed to ${action} monitor`;
           showNotice(errorMsg, "error", 4500);
-          console.error("[monitoring] Add failed:", result);
+          console.error("[monitoring] Toggle failed:", result);
         }
       } catch (e) {
-        console.error("[monitoring] Add error:", e);
-        showNotice(e && e.message ? e.message : "Error adding monitor", "error", 4500);
+        btn.textContent = wasMonitored ? "Monitored" : "Monitor";
+        console.error("[monitoring] Toggle error:", e);
+        showNotice(e && e.message ? e.message : "Error updating monitor", "error", 4500);
       } finally {
-        // Always reset button state if not monitoring
-        if (!btn.classList.contains("monitoring")) {
-          btn.textContent = originalText;
-        }
         btn.disabled = false;
         btn.removeAttribute("aria-busy");
       }
