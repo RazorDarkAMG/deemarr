@@ -277,16 +277,16 @@
           <div class="form-group">
             <label for="deemon_workdir">Deemon Working Directory</label>
             <input type="text" name="deemon_workdir" id="deemon_workdir" class="form-control" 
-                   value="{{ cfg.get('paths', {}).get('deemon_workdir', '') }}"
-                   placeholder="/path/to/deemon/workdir">
+                   value="{{ cfg.get('paths', {}).get('deemon_workdir', '/data') }}"
+                   placeholder="/data">
             <small class="form-help">Directory where Deemon stores its configuration and data</small>
           </div>
 
           <div class="form-group">
             <label for="deemon_log">Deemon Log File</label>
             <input type="text" name="deemon_log" id="deemon_log" class="form-control" 
-                   value="{{ cfg.get('paths', {}).get('deemon_log', '') }}"
-                   placeholder="/path/to/deemon.log">
+                   value="{{ cfg.get('paths', {}).get('deemon_log', '/logs/deemon.log') }}"
+                   placeholder="/logs/deemon.log">
             <small class="form-help">Path to the Deemon log file for parsing recent downloads</small>
           </div>
 

@@ -26,41 +26,39 @@ _PLACEHOLDER_SECRETS = {"", "dev-secret-change-me", "change-me-in-production"}
 
 
 def ensure_deemon_paths():
-    """Ensure Deemon config and logs directories exist and return default paths."""
-    try:
-        os.makedirs(DEEMON_LOG_DIR, exist_ok=True)
-    except OSError:
-        pass
+    """Ensure Deemon data, temp, uploads, and logs directories exist and return default paths."""
+    for directory in (DATA_DIR, DEFAULT_TEMP_DIR, DEFAULT_UPLOADS_DIR, DEEMON_CONFIG_DIR, DEEMON_LOG_DIR):
+        try:
+            os.makedirs(directory, exist_ok=True)
+        except OSError:
+            pass
     return DEEMON_CONFIG_DIR, DEEMON_LOG_PATH
 
 
 def get_or_create_secret_key():
-    """Return APP_SECRET_KEY from env, or auto-generate and persist in /config/.secret_key (0600)."""
+    """Return APP_SECRET_KEY from env, or auto-generate and persist in /data/.secret_key (0600)."""
     env_key = (os.environ.get("APP_SECRET_KEY") or "").strip()
     if env_key and env_key not in _PLACEHOLDER_SECRETS:
         return env_key
 
-    for key_path in (SECRET_KEY_PATH, os.path.join(DEEMON_CONFIG_DIR, ".secret_key")):
+    try:
+        if os.path.exists(SECRET_KEY_PATH):
+            with open(SECRET_KEY_PATH, "r", encoding="utf-8") as f:
+                stored = f.read().strip()
+            if stored:
+                return stored
+        os.makedirs(os.path.dirname(SECRET_KEY_PATH), exist_ok=True)
+        generated = secrets.token_urlsafe(32)
+        fd = os.open(SECRET_KEY_PATH, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(generated + "\n")
         try:
-            if os.path.exists(key_path):
-                with open(key_path, "r", encoding="utf-8") as f:
-                    stored = f.read().strip()
-                if stored:
-                    return stored
-            os.makedirs(os.path.dirname(key_path), exist_ok=True)
-            generated = secrets.token_urlsafe(32)
-            fd = os.open(key_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-            with os.fdopen(fd, "w", encoding="utf-8") as f:
-                f.write(generated + "\n")
-            try:
-                os.chmod(key_path, 0o600)
-            except OSError:
-                pass
-            return generated
+            os.chmod(SECRET_KEY_PATH, 0o600)
         except OSError:
-            continue
-
-    return secrets.token_urlsafe(32)
+            pass
+        return generated
+    except OSError:
+        return secrets.token_urlsafe(32)
 
 
 def _get_fernet():
@@ -70,7 +68,7 @@ def _get_fernet():
 
 
 def encrypt_arl(arl):
-    """Encrypt Deezer ARL token and persist encrypted copy in /config/.deezer_arl.enc (0600)."""
+    """Encrypt Deezer ARL token and persist encrypted copy in /data/.deezer_arl.enc (0600)."""
     value = (arl or "").strip()
     if not value:
         return ""
@@ -95,7 +93,7 @@ def encrypt_arl(arl):
 
 
 def decrypt_arl(value):
-    """Decrypt Deezer ARL token from config or /config/.deezer_arl.enc."""
+    """Decrypt Deezer ARL token from config or /data/.deezer_arl.enc."""
     raw = (value or "").strip()
     if not raw and os.path.exists(ENCRYPTED_ARL_PATH):
         try:
@@ -236,10 +234,10 @@ def ensure_security_defaults(cfg):
     
     deemon_workdir, deemon_log = ensure_deemon_paths()
     paths = cfg.setdefault("paths", {})
-    if not paths.get("deemon_log"):
+    if not paths.get("deemon_log") or paths.get("deemon_log") == "/config/logs/deemon.log":
         paths["deemon_log"] = deemon_log
     paths.setdefault("deemix_cmd", "")
-    if not paths.get("deemon_workdir"):
+    if not paths.get("deemon_workdir") or paths.get("deemon_workdir") == "/config":
         paths["deemon_workdir"] = deemon_workdir
     paths.setdefault("temp_download_folder", DEFAULT_TEMP_DIR)
     

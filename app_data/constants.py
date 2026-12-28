@@ -9,12 +9,12 @@ DATA_DIR = os.environ.get("DATA_DIR", "/data")
 DEEMON_CONFIG_DIR = (
     os.environ.get("DEEMON_CONFIG_DIR")
     or os.environ.get("CONFIG_DIR")
-    or "/config"
+    or DATA_DIR
 )
 DEEMON_LOG_DIR = os.environ.get("LOGS_DIR", "/logs")
 DEEMON_LOG_PATH = os.path.join(DEEMON_LOG_DIR, "deemon.log")
 SECRET_KEY_PATH = os.path.join(DATA_DIR, ".secret_key")
-ENCRYPTED_ARL_PATH = os.path.join(DEEMON_CONFIG_DIR, ".deezer_arl.enc")
+ENCRYPTED_ARL_PATH = os.path.join(DATA_DIR, ".deezer_arl.enc")
 CONFIG_PATH = os.path.join(DATA_DIR, "config.json")
 CACHE_PATH = os.path.join(DATA_DIR, "cache.json")
 MONITORED_PATH = os.path.join(DATA_DIR, "monitored.json")

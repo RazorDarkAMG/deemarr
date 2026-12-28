@@ -79,7 +79,7 @@ services:
 ### First Launch
 
 1. Deploy the stack from **Arcane** (or run `docker compose up -d`).
-2. Make sure the host directories mounted to `/data`, `/logs`, `/config`, and `/music` are owned by `1000:1000` (or writable by that UID:GID).
+2. Make sure the host directories mounted to `/data`, `/logs`, and `/music` are owned by `1000:1000` (or writable by that UID:GID).
 3. Open your browser and navigate to:
 
 ```text

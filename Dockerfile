@@ -44,8 +44,8 @@ RUN python -c "import setuptools; v = tuple(int(x) for x in setuptools.__version
     && sh -c 'if grep -rn "70\.3\.0" /usr/local/lib/python3.11/ /opt/venv/ /usr/lib/python3/ 2>/dev/null; then echo "Stale 70.3.0 reference found!"; exit 1; fi' \
     && (getent group 100 >/dev/null || groupadd -g 100 users) \
     && useradd -m -u 1000 -g 100 -s /bin/bash appuser \
-    && mkdir -p /data /data/uploads /data/temp /logs /app/logs /music /config /config/logs \
-    && chown -R 1000:100 /app /data /logs /music /config
+    && mkdir -p /data /data/uploads /data/temp /logs /app/logs /music \
+    && chown -R 1000:100 /app /data /logs /music
 
 USER 1000:100
 
