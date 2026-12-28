@@ -175,6 +175,7 @@
             <h3 class="album-title">{{ album.title }}</h3>
             <p class="album-year">{{ album.release_date[:4] if album.release_date else "Unknown" }}</p>
             <p class="album-tracks">{{ album.nb_tracks or "0" }} tracks</p>
+            {% if album.in_library %}<span class="in-library-badge">In library</span>{% endif %}
           </div>
         </div>
         {% endfor %}
@@ -196,6 +197,7 @@
             <h3 class="album-title">{{ album.title }}</h3>
             <p class="album-year">{{ album.release_date[:4] if album.release_date else "Unknown" }}</p>
             <p class="album-tracks">{{ album.nb_tracks or "0" }} tracks</p>
+            {% if album.in_library %}<span class="in-library-badge">In library</span>{% endif %}
           </div>
         </div>
         {% endfor %}

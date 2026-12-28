@@ -541,6 +541,7 @@ section:nth-child(4) { animation-delay: 0.6s; }
         <img class="album-cover-img" src="{{ r.cover_xl or r.cover_big or r.cover }}" alt="{{ r.title }}"/>
       </div>
       <div class="album-title">{{ r.title }}</div>
+      {% if r.in_library %}<span class="in-library-badge">In library</span>{% endif %}
       <div class="album-date">{{ r.release_date }}</div>
     </a>
     {% else %}

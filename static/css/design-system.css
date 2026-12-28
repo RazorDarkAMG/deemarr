@@ -407,6 +407,50 @@ button.pill-btn:hover,
   font-size: 0.95rem;
 }
 
+/* "In library" Badge on Artist Album Cards */
+.in-library-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(16, 185, 129, 0.42);
+}
+
+/* Library Scan Stats Grid in Settings */
+.library-scan-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  margin: 18px 0 22px;
+}
+
+.library-stat-card {
+  background: var(--dw-bg-input);
+  border: 1px solid var(--dw-border);
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+
+.library-stat-value {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--dw-text);
+  line-height: 1.2;
+}
+
+.library-stat-label {
+  font-size: 0.82rem;
+  color: var(--dw-text-muted);
+  margin-top: 4px;
+}
+
 /* ==========================================================================
    Footer
    ========================================================================== */

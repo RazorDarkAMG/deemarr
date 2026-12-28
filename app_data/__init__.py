@@ -31,6 +31,13 @@ from .deezer import (
 )
 from .youtube import get_youtube_metadata, download_youtube_with_tags, download_youtube_playlist
 from .download_history import get_recent_youtube_downloads, clear_download_history
+from .library_scanner import (
+    scan_library,
+    load_library_index,
+    get_library_status,
+    is_album_in_library,
+    annotate_albums_with_library,
+)
 from .deemix import deemix_download, monitor_artist, monitor_playlist, parse_recent_tracks
 from .log_parser import get_recent_downloads, parse_deemon_log  # NEW: Log parser for recent downloads
 from .monitoring import (
@@ -91,8 +98,15 @@ __all__ = [
     'get_youtube_metadata',
     'download_youtube_with_tags',
     'download_youtube_playlist',
+    # Download History
     'get_recent_youtube_downloads',
     'clear_download_history',
+    # Library Scanner
+    'scan_library',
+    'load_library_index',
+    'get_library_status',
+    'is_album_in_library',
+    'annotate_albums_with_library',
     
     # Deemix
     'deemix_download',

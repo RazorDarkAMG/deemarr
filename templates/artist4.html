@@ -570,6 +570,7 @@ section:nth-child(4) { animation-delay: 0.6s; }
       <div class="album-info">
         <div class="album-title">{{ r.title }}</div>
         <div class="album-date">{{ r.release_date }}</div>
+        {% if r.in_library %}<span class="in-library-badge">In library</span>{% endif %}
         <button class="album-download" onclick="event.preventDefault(); downloadUrl('https://www.deezer.com/album/{{ r.id }}')">
           Download
         </button>

@@ -27,6 +27,7 @@
       <button class="tab-btn" data-tab="youtube">YouTube</button>
       <button class="tab-btn" data-tab="upload">Upload</button>
       <button class="tab-btn" data-tab="paths">Paths</button>
+      <button class="tab-btn" data-tab="library">Library</button>
       <button class="tab-btn" data-tab="integrations">Integrations</button>
       <button class="tab-btn" data-tab="cache">Cache</button>
       <button class="tab-btn" data-tab="security">Security</button>
@@ -300,6 +301,39 @@
 
           <button type="submit" class="btn btn-primary">Save Path Settings</button>
         </form>
+      </div>
+    </div>
+
+    <!-- Library Scan Settings -->
+    <div class="tab-content" id="library">
+      <div class="settings-section">
+        <h2>Library Scan</h2>
+        <p class="form-help" style="margin-bottom: 16px;">
+          Scan <code>/music</code> in read-only mode to index local artists and albums into <code>/data/library_index.json</code> and avoid duplicate downloads.
+        </p>
+
+        <div class="library-scan-stats" id="libraryScanStats">
+          <div class="library-stat-card">
+            <div class="library-stat-value" id="libStatArtists">—</div>
+            <div class="library-stat-label">Artists</div>
+          </div>
+          <div class="library-stat-card">
+            <div class="library-stat-value" id="libStatAlbums">—</div>
+            <div class="library-stat-label">Albums</div>
+          </div>
+          <div class="library-stat-card">
+            <div class="library-stat-value" id="libStatTracks">—</div>
+            <div class="library-stat-label">Audio Files</div>
+          </div>
+        </div>
+
+        <p class="form-help" id="libLastScanText" style="margin-bottom: 18px;">
+          Last scan: checking status…
+        </p>
+
+        <button type="button" id="scanLibraryBtn" class="btn btn-primary">
+          Scan Library
+        </button>
       </div>
     </div>
 
@@ -1228,6 +1262,80 @@ document.addEventListener('DOMContentLoaded', function() {
     // Update volume display when slider changes
     volumeSlider.addEventListener('input', function() {
       volumeDisplay.textContent = `${parseFloat(this.value).toFixed(1)} dB`;
+    });
+  }
+
+  // Library Scan Controls
+  const scanLibraryBtn = document.getElementById('scanLibraryBtn');
+  const libStatArtists = document.getElementById('libStatArtists');
+  const libStatAlbums = document.getElementById('libStatAlbums');
+  const libStatTracks = document.getElementById('libStatTracks');
+  const libLastScanText = document.getElementById('libLastScanText');
+
+  function renderLibraryStatus(status) {
+    if (!status) return;
+    const counts = status.counts || {};
+    if (libStatArtists) libStatArtists.textContent = counts.artists ?? 0;
+    if (libStatAlbums) libStatAlbums.textContent = counts.albums ?? 0;
+    if (libStatTracks) libStatTracks.textContent = counts.tracks ?? 0;
+    if (libLastScanText) {
+      if (status.scanned && status.last_scan) {
+        const dt = new Date(status.last_scan);
+        const formatted = isNaN(dt.getTime()) ? status.last_scan : dt.toLocaleString();
+        libLastScanText.textContent = `Last scan: ${formatted} (${status.duration_ms || 0} ms — ${status.music_dir || '/music'})`;
+      } else {
+        libLastScanText.textContent = `Not scanned yet (target directory: ${status.music_dir || '/music'})`;
+      }
+    }
+  }
+
+  function loadLibraryStatus() {
+    fetch('/api/library/status', { credentials: 'same-origin' })
+      .then(r => r.json())
+      .then(data => {
+        if (data && data.ok) renderLibraryStatus(data.status);
+      })
+      .catch(() => {
+        if (libLastScanText) libLastScanText.textContent = 'Unable to load library scan status.';
+      });
+  }
+
+  if (scanLibraryBtn) {
+    loadLibraryStatus();
+    scanLibraryBtn.addEventListener('click', async function() {
+      const originalText = scanLibraryBtn.textContent;
+      scanLibraryBtn.disabled = true;
+      scanLibraryBtn.textContent = 'Scanning…';
+      try {
+        const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+        const res = await fetch('/api/library/scan', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'X-CSRFToken': csrfMeta ? csrfMeta.content : ''
+          }
+        });
+        const data = await res.json();
+        if (data && data.ok) {
+          renderLibraryStatus(data.status);
+          const c = (data.status && data.status.counts) || {};
+          if (window.toast && typeof window.toast.success === 'function') {
+            window.toast.success(`Library scanned: ${c.artists || 0} artists, ${c.albums || 0} albums`);
+          }
+        } else {
+          const msg = (data && data.error) || 'Library scan failed';
+          if (window.toast && typeof window.toast.error === 'function') {
+            window.toast.error(msg);
+          }
+        }
+      } catch (err) {
+        if (window.toast && typeof window.toast.error === 'function') {
+          window.toast.error('Library scan error: ' + err.message);
+        }
+      } finally {
+        scanLibraryBtn.disabled = false;
+        scanLibraryBtn.textContent = originalText;
+      }
     });
   }
 

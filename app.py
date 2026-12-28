@@ -34,6 +34,9 @@ from app_data import (
     # YouTube
     get_youtube_metadata, download_youtube_with_tags, download_youtube_playlist,
     get_recent_youtube_downloads, clear_download_history,
+    # Library Scanner
+    scan_library, load_library_index, get_library_status,
+    is_album_in_library, annotate_albums_with_library,
     # Deemix
     deemix_download, monitor_artist, monitor_playlist, parse_recent_tracks,
     # Monitoring
@@ -1372,6 +1375,7 @@ def artist_page(aid):
     template_name = theme_templates.get(artist_theme, "artist.html")
     
     meta, albums, top, similar = deezer_get_artist(aid)
+    annotate_albums_with_library((meta or {}).get("name", ""), albums)
     bio_text = (meta or {}).get("bio", "")
     
     try:
@@ -1750,15 +1754,61 @@ def api_artist_image(artist_id):
 
     return Response("Image not found", status=404)
 
+@app.route("/api/library/status", methods=["GET"])
+@login_required
+def api_library_status():
+    """Return status and counts of the last local music library scan."""
+    return jsonify({"ok": True, "status": get_library_status()})
+
+
+@app.route("/api/library/scan", methods=["POST"])
+@login_required
+def api_library_scan():
+    """Trigger a read-only local music library scan."""
+    try:
+        cfg = load_cfg()
+        music_dir = (
+            cfg.get("upload", {}).get("music_library_path")
+            or cfg.get("youtube", {}).get("base_music_dir")
+            or DEFAULT_MUSIC_DIR
+        )
+        scan_library(music_dir=music_dir)
+        return jsonify({"ok": True, "status": get_library_status()})
+    except Exception as e:
+        print(f"[api_library_scan] Error: {e}")
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
 @app.route("/api/download", methods=["POST"])
 def api_download():
     data = request.json or {}
     url = (data.get("url") or "").strip()
-    if not url: 
+    force = bool(data.get("force", False))
+    if not url:
         return jsonify({"ok": False, "error": "Missing url"}), 400
+
+    # Anti-duplicate check for Deezer albums against local library index
+    if not force:
+        m = re.search(r"deezer\.com/(?:[a-z]{2}/)?album/(\d+)", url)
+        if m:
+            try:
+                album_meta = deezer_get_album(m.group(1))
+                artist_name = ((album_meta or {}).get("artist") or {}).get("name", "")
+                album_title = (album_meta or {}).get("title", "")
+                if is_album_in_library(artist_name, album_title):
+                    print(f"[api_download] Skipping album already in library: {artist_name} - {album_title}")
+                    return jsonify({
+                        "ok": True,
+                        "skipped": True,
+                        "in_library": True,
+                        "message": f"Album '{album_title}' by {artist_name} is already in your local library."
+                    })
+            except Exception as e:
+                print(f"[api_download] Library check warning: {e}")
+
     cfg = load_cfg()
-    code, out, err = deemix_download(url, cfg.get("deezer_arl",""), cfg)
-    return jsonify({"ok": code==0, "stdout": out[-2000:], "stderr": err[-2000:]})
+    code, out, err = deemix_download(url, cfg.get("deezer_arl", ""), cfg)
+    return jsonify({"ok": code == 0, "stdout": out[-2000:], "stderr": err[-2000:]})
 
 @app.route("/api/download-playlist-as-album", methods=["POST"])
 def api_download_playlist_as_album():

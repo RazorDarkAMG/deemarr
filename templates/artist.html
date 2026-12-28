@@ -187,6 +187,7 @@
         <img class="thumb" loading="lazy" src="{{ r.cover_xl or r.cover_big or r.cover }}" alt="{{ r.title }}"/>
       </div>
       <div class="title ellipsis">{{ r.title }}</div>
+      {% if r.in_library %}<span class="in-library-badge">In library</span>{% endif %}
       <div class="sub muted">{{ r.release_date }}</div>
     </a>
     {% else %}

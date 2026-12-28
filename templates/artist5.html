@@ -750,6 +750,7 @@ body {
         <div class="album-info">
           <div class="album-title">{{ album.title }}</div>
           <div class="album-year">{{ album.release_date[:4] if album.release_date else '' }}</div>
+          {% if album.in_library %}<span class="in-library-badge">In library</span>{% endif %}
         </div>
       </a>
       {% endfor %}

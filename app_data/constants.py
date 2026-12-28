@@ -20,6 +20,7 @@ CACHE_PATH = os.path.join(DATA_DIR, "cache.json")
 MONITORED_PATH = os.path.join(DATA_DIR, "monitored.json")
 ARTISTS_CSV_PATH = os.path.join(DATA_DIR, "artists.csv")
 DOWNLOAD_HISTORY_PATH = os.path.join(DATA_DIR, "download_history.json")
+LIBRARY_INDEX_PATH = os.path.join(DATA_DIR, "library_index.json")
 DEFAULT_UPLOADS_DIR = os.path.join(DATA_DIR, "uploads")
 DEFAULT_TEMP_DIR = os.path.join(DATA_DIR, "temp")
 DEFAULT_MUSIC_DIR = "/music"
