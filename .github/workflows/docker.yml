@@ -48,6 +48,8 @@ jobs:
       - name: Verify image with Trivy
         run: |
           docker run --rm aquasec/trivy:latest image \
-            --severity CRITICAL,HIGH,MEDIUM \
+            --scanners vuln \
+            --severity CRITICAL,HIGH,MEDIUM,LOW \
             --ignore-unfixed \
+            --exit-code 1 \
             ghcr.io/razordarkamg/deemonweb:latest
