@@ -1,28 +1,28 @@
 {
-  "name": "Deemon Remote",
-  "short_name": "Deemon",
+  "name": "DeemonWeb",
+  "short_name": "DeemonWeb",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#000000",
   "theme_color": "#ff2d55",
   "icons": [
     {
-      "src": "/static/icons/icon-192.png",
+      "src": "/static/css/icons/icon-192.png",
       "sizes": "192x192",
       "type": "image/png"
     },
     {
-      "src": "/static/icons/icon-256.png",
+      "src": "/static/css/icons/icon-256.png",
       "sizes": "256x256",
       "type": "image/png"
     },
     {
-      "src": "/static/icons/icon-384.png",
+      "src": "/static/css/icons/icon-384.png",
       "sizes": "384x384",
       "type": "image/png"
     },
     {
-      "src": "/static/icons/icon-512.png",
+      "src": "/static/css/icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png"
     }

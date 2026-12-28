@@ -1,8 +1,6 @@
 <p align="center">
-  <img src="static/css/icons/icon-256.png" width="96" alt="DeemonWeb Logo" />
+  <img src="static/images/logo-banner.png" width="420" alt="DeemonWeb" />
 </p>
-
-<h1 align="center">DeemonWeb</h1>
 
 <p align="center">
   <a href="https://github.com/RazorDarkAMG/deemonweb/actions/workflows/docker.yml">

@@ -7,9 +7,9 @@
   <title>Deemon Remote</title>
 
   <!-- Favicon -->
-  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}"/>
-  <link rel="shortcut icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}"/>
-  <link rel="apple-touch-icon" href="{{ url_for('static', filename='favicon.png') }}"/>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='css/icons/icon-256.png') }}"/>
+  <link rel="shortcut icon" type="image/png" href="{{ url_for('static', filename='css/icons/icon-256.png') }}"/>
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='css/icons/icon-256.png') }}"/>
 
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
   
@@ -59,7 +59,10 @@
           <span></span><span></span><span></span>
         </div>
       </div>
-      <h2 class="nav-brand">Menu</h2>
+      <h2 class="nav-brand" style="display:flex;align-items:center;gap:10px;">
+        <img src="{{ url_for('static', filename='css/icons/icon-256.png') }}" alt="DeemonWeb" style="width:28px;height:28px;object-fit:contain;"/>
+        <span>DeemonWeb</span>
+      </h2>
     </div>
     
     {% if request.endpoint != 'welcome' %}
