@@ -142,8 +142,9 @@
     <h2 class="section-title">Recently Downloaded</h2>
     <div class="hint">Auto-updates after downloads</div>
   </div>
+  {% if recent_downloads %}
   <div class="grid" data-skeleton-imgs>
-    {% for t in (recent_downloads or [])[:12] %}
+    {% for t in recent_downloads[:12] %}
       <div class="tile" {% if t.preview %}data-preview="{{ t.preview }}"{% endif %}
            data-cover="{{ t.album.cover_medium or t.album.cover }}"
            data-title="{{ t.title }}" data-sub="{{ t.artist.name }}">
@@ -151,15 +152,11 @@
         <div class="tile-title">{{ t.title }}</div>
         <div class="tile-sub">{{ t.artist.name }}</div>
       </div>
-    {% else %}
-      {% for i in range(8) %}
-      <div class="tile skeleton">
-        <div class="thumb"></div>
-        <div class="line"></div><div class="line short"></div>
-      </div>
-      {% endfor %}
     {% endfor %}
   </div>
+  {% else %}
+  <div class="empty-section-card">No recent downloads yet — search for an artist or album to start downloading.</div>
+  {% endif %}
 </section>
 
 <section class="section">
@@ -167,22 +164,19 @@
     <h2 class="section-title">Discover</h2>
     <div class="hint">Hand-picked playlists</div>
   </div>
+  {% if featured_playlists %}
   <div class="playlist-row scroll-x">
-    {% for p in (featured_playlists or [])[:12] %}
+    {% for p in featured_playlists[:12] %}
       <a class="playlist-card" href="{{ url_for('playlist_page', pid=p.id) }}">
         <img loading="lazy" class="thumb" sizes="(max-width: 600px) 45vw, 250px" src="{{ p.picture_medium or p.picture or p.picture_big }}" alt="{{ p.title }}">
         <div class="title">{{ p.title }}</div>
         <button class="mini pill-btn" type="button" onclick="downloadUrl('https://www.deezer.com/playlist/{{ p.id }}')">Download</button>
       </a>
-    {% else %}
-      {% for i in range(10) %}
-      <div class="playlist-card skeleton">
-        <div class="thumb"></div>
-        <div class="line"></div>
-      </div>
-      {% endfor %}
     {% endfor %}
   </div>
+  {% else %}
+  <div class="empty-section-card">No featured playlists configured yet — add playlists in Settings to populate Discover.</div>
+  {% endif %}
 </section>
 
 <script src="{{ url_for('static', filename='js/home.js') }}"></script>

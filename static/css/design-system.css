@@ -1,0 +1,461 @@
+/* ==========================================================================
+   DeemonWeb Unified Design System (matching /welcome and /login)
+   ========================================================================== */
+
+:root {
+  --dw-primary: #dc2626;
+  --dw-primary-light: #fca5a5;
+  --dw-accent-violet: #8b5cf6;
+  --dw-secondary: #3b82f6;
+  --dw-success: #10b981;
+  --dw-warning: #f59e0b;
+
+  --dw-bg: #0a0a0a;
+  --dw-bg-card: rgba(26, 26, 26, 0.86);
+  --dw-bg-card-hover: rgba(34, 34, 38, 0.94);
+  --dw-bg-surface: rgba(18, 18, 22, 0.82);
+  --dw-bg-input: #0f0f12;
+
+  --dw-text: #ffffff;
+  --dw-text-muted: #9ca3af;
+  --dw-border: rgba(255, 255, 255, 0.08);
+  --dw-border-hover: rgba(220, 38, 38, 0.45);
+  --dw-shadow: 0 16px 40px rgba(0, 0, 0, 0.48);
+  --dw-radius: 16px;
+  --dw-radius-lg: 20px;
+
+  /* Map legacy CSS custom properties */
+  --bg: var(--dw-bg);
+  --fg: var(--dw-text);
+  --muted: var(--dw-text-muted);
+  --accent: var(--dw-primary);
+  --card: var(--dw-bg-card);
+  --card2: var(--dw-bg-input);
+  --ring: var(--dw-border-hover);
+}
+
+/* Global Background & Typography */
+html,
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
+  color: var(--dw-text);
+  background-color: var(--dw-bg);
+  line-height: 1.55;
+  min-height: 100vh;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(220, 38, 38, 0.09), transparent 40%),
+    radial-gradient(circle at 86% 14%, rgba(139, 92, 246, 0.08), transparent 42%),
+    radial-gradient(circle at 50% 92%, rgba(59, 130, 246, 0.06), transparent 45%);
+  background-attachment: fixed;
+}
+
+main.content {
+  flex: 1 0 auto;
+  width: 100%;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 24px 24px 40px;
+}
+
+/* ==========================================================================
+   Header / Topbar & Integrated Hamburger Button
+   ========================================================================== */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 24px;
+  background: var(--dw-bg-surface);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid var(--dw-border);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+}
+
+.topbar .brand {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.topbar .brand-logo {
+  height: 44px;
+  width: auto;
+  max-width: 220px;
+  object-fit: contain;
+  display: block;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.topbar .brand:hover .brand-logo {
+  transform: scale(1.02);
+  opacity: 0.95;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+}
+
+/* Search Bar */
+.searchbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 0;
+}
+
+.searchbar input {
+  width: 32vw;
+  max-width: 440px;
+  min-width: 200px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 1.5px solid var(--dw-border);
+  background: var(--dw-bg-input);
+  color: var(--dw-text);
+  font-size: 0.95rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.searchbar input:focus {
+  outline: none;
+  border-color: var(--dw-primary);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16);
+}
+
+.searchbar input::placeholder {
+  color: var(--dw-text-muted);
+}
+
+.searchbar button {
+  border: none;
+  border-radius: 12px;
+  padding: 10px 18px;
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: #ffffff;
+  background: linear-gradient(135deg, var(--dw-primary), #e11d48 55%, var(--dw-accent-violet));
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.searchbar button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(220, 38, 38, 0.35);
+}
+
+/* Keep hamburger toggle cleanly aligned inside the topbar (never overlapping content) */
+.topbar .hamburger-menu {
+  position: static;
+  top: auto;
+  right: auto;
+  z-index: 1001;
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.topbar .hamburger-toggle {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--dw-border);
+  box-shadow: none;
+}
+
+.topbar .hamburger-toggle:hover {
+  background: rgba(220, 38, 38, 0.14);
+  border-color: var(--dw-border-hover);
+  box-shadow: 0 6px 18px rgba(220, 38, 38, 0.22);
+}
+
+/* Side Navigation Drawer */
+.side-nav .nav-container {
+  background: rgba(18, 18, 22, 0.94);
+  border: 1px solid var(--dw-border);
+  border-radius: var(--dw-radius-lg);
+}
+
+.side-nav .nav-link:hover,
+.side-nav .nav-link.active {
+  background: rgba(220, 38, 38, 0.14);
+  border-color: rgba(220, 38, 38, 0.35);
+}
+
+/* ==========================================================================
+   Buttons & Inputs (Unified with /welcome and /login)
+   ========================================================================== */
+.btn,
+button.pill-btn,
+.footer button {
+  font-family: inherit;
+  border-radius: 12px;
+  border: 1px solid var(--dw-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--dw-text);
+  font-weight: 600;
+  padding: 9px 16px;
+  cursor: pointer;
+  transition: all 0.22s ease;
+}
+
+.btn:hover,
+button.pill-btn:hover,
+.footer button:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: var(--dw-border-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+}
+
+.btn-primary,
+.btn-red,
+.date-modal-btn-primary,
+#refreshCacheBtn {
+  border: none !important;
+  color: #ffffff !important;
+  background: linear-gradient(135deg, var(--dw-primary), #e11d48 55%, var(--dw-accent-violet)) !important;
+}
+
+.btn-primary:hover,
+.btn-red:hover,
+.date-modal-btn-primary:hover,
+#refreshCacheBtn:hover {
+  box-shadow: 0 10px 24px rgba(220, 38, 38, 0.36) !important;
+  filter: brightness(1.06);
+}
+
+/* ==========================================================================
+   Hero / Spotlight Banner & Ticker
+   ========================================================================== */
+.hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--dw-radius-lg) !important;
+  background:
+    radial-gradient(circle at 85% 20%, rgba(139, 92, 246, 0.18), transparent 48%),
+    radial-gradient(circle at 12% 85%, rgba(220, 38, 38, 0.18), transparent 48%),
+    var(--dw-bg-card) !important;
+  border: 1px solid var(--dw-border) !important;
+  box-shadow: var(--dw-shadow) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  padding: 36px 32px !important;
+  margin-bottom: 24px !important;
+}
+
+.hero-eyebrow {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dw-primary-light);
+  background: rgba(220, 38, 38, 0.14);
+  border: 1px solid rgba(220, 38, 38, 0.3);
+  padding: 4px 12px;
+  border-radius: 999px;
+  margin-bottom: 12px;
+}
+
+.hero-title {
+  background: linear-gradient(135deg, #ffffff 10%, var(--dw-primary-light) 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: 8px;
+}
+
+.hero-sub {
+  color: var(--dw-text-muted);
+}
+
+.ticker {
+  background: var(--dw-bg-card);
+  border: 1px solid var(--dw-border);
+  border-radius: var(--dw-radius);
+  padding: 10px 16px;
+  margin-bottom: 28px;
+  backdrop-filter: blur(10px);
+}
+
+.ticker a {
+  color: var(--dw-text);
+  font-weight: 600;
+  transition: color 0.2s ease;
+}
+
+.ticker a:hover {
+  color: var(--dw-primary-light);
+}
+
+/* ==========================================================================
+   Sections, Cards & Empty States
+   ========================================================================== */
+.section {
+  margin-bottom: 32px;
+}
+
+.section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.section-title {
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--dw-text);
+  margin: 0;
+}
+
+.section-head .hint {
+  font-size: 0.85rem;
+  color: var(--dw-text-muted);
+}
+
+.album-card,
+.avatar-card,
+.playlist-card,
+.tile,
+.stat,
+.settings-section,
+.date-modal {
+  background: var(--dw-bg-card) !important;
+  border: 1px solid var(--dw-border) !important;
+  border-radius: var(--dw-radius) !important;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  transition: transform 0.24s ease, border-color 0.24s ease, box-shadow 0.24s ease, background 0.24s ease;
+}
+
+.album-card,
+.avatar-card,
+.playlist-card,
+.tile {
+  padding: 12px !important;
+}
+
+.album-card:hover,
+.avatar-card:hover,
+.playlist-card:hover,
+.tile:hover {
+  transform: translateY(-4px);
+  background: var(--dw-bg-card-hover) !important;
+  border-color: var(--dw-border-hover) !important;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(220, 38, 38, 0.18);
+}
+
+.album-card .thumb,
+.playlist-card .thumb,
+.tile .thumb,
+.tile img {
+  border-radius: 12px !important;
+}
+
+/* Harmonized Skeleton Placeholders */
+.skeleton {
+  background: var(--dw-bg-card) !important;
+  border: 1px solid var(--dw-border) !important;
+  border-radius: var(--dw-radius) !important;
+}
+
+.skeleton .thumb,
+.skeleton .avatar,
+.skeleton .line {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.04) 25%,
+    rgba(255, 255, 255, 0.09) 50%,
+    rgba(255, 255, 255, 0.04) 75%
+  ) !important;
+  background-size: 200% 100% !important;
+  animation: dw-shimmer 1.8s ease-in-out infinite;
+}
+
+@keyframes dw-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* Compact Empty State Card (avoids large black voids) */
+.empty-section-card {
+  background: var(--dw-bg-card);
+  border: 1px dashed var(--dw-border);
+  border-radius: var(--dw-radius);
+  padding: 24px 20px;
+  text-align: center;
+  color: var(--dw-text-muted);
+  font-size: 0.95rem;
+}
+
+/* ==========================================================================
+   Footer
+   ========================================================================== */
+.footer {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 24px;
+  background: var(--dw-bg-surface);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-top: 1px solid var(--dw-border);
+  color: var(--dw-text-muted);
+  font-size: 0.9rem;
+}
+
+.footer-buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* ==========================================================================
+   Responsive Adjustments
+   ========================================================================== */
+@media (max-width: 768px) {
+  .topbar {
+    padding: 10px 14px;
+  }
+
+  .topbar .brand-logo {
+    height: 36px;
+  }
+
+  main.content {
+    padding: 16px 14px 32px;
+  }
+
+  .hero {
+    padding: 24px 18px !important;
+  }
+
+  .footer {
+    padding: 14px 16px;
+    justify-content: center;
+    text-align: center;
+  }
+}

@@ -4,7 +4,7 @@
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="csrf-token" content="{{ csrf_token() }}"/>
-  <title>Deemon Remote</title>
+  <title>DeemonWeb</title>
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="{{ url_for('static', filename='css/icons/icon-256.png') }}"/>
@@ -36,17 +36,10 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/visual_upgrades.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/date-modal.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/csv-import.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/design-system.css') }}">
 </head>
 
 <body class="theme-{{ theme|default('dark') }}">
-
-<div class="hamburger-menu" id="hamburgerMenu">
-  <button class="hamburger-toggle" id="hamburgerToggle" aria-label="Menu">
-    <span class="hamburger-line"></span>
-    <span class="hamburger-line"></span>
-    <span class="hamburger-line"></span>
-  </button>
-</div>
 
 <nav class="side-nav" id="sideNav">
   <div class="nav-container">
@@ -122,19 +115,31 @@
 <div class="nav-overlay" id="navOverlay"></div>
 
 <header class="topbar">
-  <div class="brand">Deemon Remote</div>
-  
-  {% if request.endpoint != 'welcome' %}
-  <form class="searchbar desktop-only" action="{{ url_for('search_view') }}" method="get">
-    <input name="q" type="search" placeholder="Quick Search artists, albums, playlists…" value="{{ q|default('') }}"/>
-    <button type="submit">Search</button>
-  </form>
-  {% else %}
-  <div class="searchbar desktop-only" style="opacity: 0.5;">
-    <input type="search" placeholder="Search will be available after setup" disabled/>
-    <button type="button" disabled>Search</button>
+  <a class="brand" href="{{ url_for('home') }}" aria-label="DeemonWeb Home">
+    <img src="{{ url_for('static', filename='images/logo-banner.png') }}" alt="DeemonWeb" class="brand-logo"/>
+  </a>
+
+  <div class="topbar-right">
+    {% if request.endpoint != 'welcome' %}
+    <form class="searchbar desktop-only" action="{{ url_for('search_view') }}" method="get">
+      <input name="q" type="search" placeholder="Quick Search artists, albums, playlists…" value="{{ q|default('') }}"/>
+      <button type="submit">Search</button>
+    </form>
+    {% else %}
+    <div class="searchbar desktop-only" style="opacity: 0.5;">
+      <input type="search" placeholder="Search will be available after setup" disabled/>
+      <button type="button" disabled>Search</button>
+    </div>
+    {% endif %}
+
+    <div class="hamburger-menu" id="hamburgerMenu">
+      <button class="hamburger-toggle" id="hamburgerToggle" aria-label="Menu">
+        <span class="hamburger-line"></span>
+        <span class="hamburger-line"></span>
+        <span class="hamburger-line"></span>
+      </button>
+    </div>
   </div>
-  {% endif %}
 </header>
 
 <main class="content">
@@ -142,7 +147,7 @@
 </main>
 
 <footer class="footer">
-  <span>© Deemon Remote</span>
+  <span>© DeemonWeb</span>
   {% if request.endpoint != 'welcome' %}
   <div class="footer-buttons">
     <button id="refreshCacheBtn" title="Check now">Check now</button>
