@@ -35,7 +35,7 @@ from app_data import (
     get_youtube_metadata, download_youtube_with_tags, download_youtube_playlist,
     get_recent_youtube_downloads, clear_download_history,
     # Library Scanner
-    scan_library, load_library_index, get_library_status,
+    scan_library, start_library_scan, load_library_index, get_library_status,
     is_album_in_library, annotate_albums_with_library,
     # Deemix
     deemix_download, monitor_artist, monitor_playlist, parse_recent_tracks,
@@ -1764,7 +1764,7 @@ def api_library_status():
 @app.route("/api/library/scan", methods=["POST"])
 @login_required
 def api_library_scan():
-    """Trigger a read-only local music library scan."""
+    """Start a non-blocking read-only local music library scan in a background thread."""
     try:
         cfg = load_cfg()
         music_dir = (
@@ -1772,8 +1772,14 @@ def api_library_scan():
             or cfg.get("youtube", {}).get("base_music_dir")
             or DEFAULT_MUSIC_DIR
         )
-        scan_library(music_dir=music_dir)
-        return jsonify({"ok": True, "status": get_library_status()})
+        started, status = start_library_scan(music_dir=music_dir)
+        if not started:
+            return jsonify({
+                "ok": False,
+                "error": "A library scan is already running",
+                "status": status,
+            }), 409
+        return jsonify({"ok": True, "status": status}), 202
     except Exception as e:
         print(f"[api_library_scan] Error: {e}")
         return jsonify({"ok": False, "error": str(e)}), 500

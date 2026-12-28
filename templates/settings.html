@@ -327,6 +327,17 @@
           </div>
         </div>
 
+        <div class="library-progress-box" id="libProgressBox" style="display: none;">
+          <div class="library-progress-header">
+            <span id="libProgressCounter">0 / 0 files</span>
+            <span id="libProgressPercent">0%</span>
+          </div>
+          <div class="library-progress-track">
+            <div class="library-progress-fill" id="libProgressFill"></div>
+          </div>
+          <div class="library-current-file" id="libCurrentFile"></div>
+        </div>
+
         <p class="form-help" id="libLastScanText" style="margin-bottom: 18px;">
           Last scan: checking status…
         </p>
@@ -1265,23 +1276,101 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
 
-  // Library Scan Controls
+  // Library Scan Controls (with live 500ms polling)
   const scanLibraryBtn = document.getElementById('scanLibraryBtn');
   const libStatArtists = document.getElementById('libStatArtists');
   const libStatAlbums = document.getElementById('libStatAlbums');
   const libStatTracks = document.getElementById('libStatTracks');
   const libLastScanText = document.getElementById('libLastScanText');
+  const libProgressBox = document.getElementById('libProgressBox');
+  const libProgressCounter = document.getElementById('libProgressCounter');
+  const libProgressPercent = document.getElementById('libProgressPercent');
+  const libProgressFill = document.getElementById('libProgressFill');
+  const libCurrentFile = document.getElementById('libCurrentFile');
+
+  let libPollTimer = null;
+  let wasScanning = false;
+
+  function stopLibraryPolling() {
+    if (libPollTimer) {
+      clearInterval(libPollTimer);
+      libPollTimer = null;
+    }
+  }
 
   function renderLibraryStatus(status) {
     if (!status) return;
     const counts = status.counts || {};
-    if (libStatArtists) libStatArtists.textContent = counts.artists ?? 0;
-    if (libStatAlbums) libStatAlbums.textContent = counts.albums ?? 0;
-    if (libStatTracks) libStatTracks.textContent = counts.tracks ?? 0;
+    const artistsCount = status.artists_count ?? counts.artists ?? 0;
+    const albumsCount = status.albums_count ?? counts.albums ?? 0;
+    const tracksCount = status.running
+      ? (status.scanned_files ?? counts.tracks ?? 0)
+      : (counts.tracks ?? status.scanned_files ?? 0);
+
+    if (libStatArtists) libStatArtists.textContent = artistsCount;
+    if (libStatAlbums) libStatAlbums.textContent = albumsCount;
+    if (libStatTracks) libStatTracks.textContent = tracksCount;
+
+    if (status.running) {
+      wasScanning = true;
+      if (scanLibraryBtn) {
+        scanLibraryBtn.disabled = true;
+        scanLibraryBtn.textContent = 'Scanning…';
+      }
+      if (libProgressBox) libProgressBox.style.display = 'block';
+      const total = status.total_files || 0;
+      const scanned = status.scanned_files || 0;
+      const pct = Math.max(0, Math.min(100, status.percent || 0));
+      if (libProgressCounter) {
+        libProgressCounter.textContent = total > 0 ? `${scanned} / ${total} files` : 'Counting files…';
+      }
+      if (libProgressPercent) libProgressPercent.textContent = `${pct}%`;
+      if (libProgressFill) libProgressFill.style.width = `${pct}%`;
+      if (libCurrentFile) libCurrentFile.textContent = status.current_file || '';
+      if (libLastScanText) {
+        libLastScanText.textContent = `Scanning ${status.music_dir || '/music'}…`;
+      }
+      if (!libPollTimer) {
+        libPollTimer = setInterval(loadLibraryStatus, 500);
+      }
+      return;
+    }
+
+    // Scan is not running
+    stopLibraryPolling();
+    if (scanLibraryBtn) {
+      scanLibraryBtn.disabled = false;
+      scanLibraryBtn.textContent = 'Scan Library';
+    }
+
+    if (wasScanning) {
+      wasScanning = false;
+      if (libProgressBox) libProgressBox.style.display = 'block';
+      if (libProgressFill) libProgressFill.style.width = status.error ? `${status.percent || 0}%` : '100%';
+      if (libProgressPercent) libProgressPercent.textContent = status.error ? `${status.percent || 0}%` : '100%';
+      if (libProgressCounter) {
+        const total = status.total_files || tracksCount;
+        libProgressCounter.textContent = `${total} / ${total} files`;
+      }
+      if (libCurrentFile) {
+        libCurrentFile.textContent = status.error ? `Error: ${status.error}` : 'Scan complete.';
+      }
+      if (status.error) {
+        if (window.toast && typeof window.toast.error === 'function') {
+          window.toast.error('Library scan failed: ' + status.error);
+        }
+      } else if (window.toast && typeof window.toast.success === 'function') {
+        window.toast.success(`Library scanned: ${artistsCount} artists, ${albumsCount} albums`);
+      }
+    }
+
     if (libLastScanText) {
-      if (status.scanned && status.last_scan) {
-        const dt = new Date(status.last_scan);
-        const formatted = isNaN(dt.getTime()) ? status.last_scan : dt.toLocaleString();
+      const finished = status.finished_at || status.last_scan;
+      if (status.error) {
+        libLastScanText.textContent = `Last scan failed: ${status.error}`;
+      } else if (status.scanned && finished) {
+        const dt = new Date(finished);
+        const formatted = isNaN(dt.getTime()) ? finished : dt.toLocaleString();
         libLastScanText.textContent = `Last scan: ${formatted} (${status.duration_ms || 0} ms — ${status.music_dir || '/music'})`;
       } else {
         libLastScanText.textContent = `Not scanned yet (target directory: ${status.music_dir || '/music'})`;
@@ -1296,6 +1385,7 @@ document.addEventListener('DOMContentLoaded', function() {
         if (data && data.ok) renderLibraryStatus(data.status);
       })
       .catch(() => {
+        stopLibraryPolling();
         if (libLastScanText) libLastScanText.textContent = 'Unable to load library scan status.';
       });
   }
@@ -1303,7 +1393,6 @@ document.addEventListener('DOMContentLoaded', function() {
   if (scanLibraryBtn) {
     loadLibraryStatus();
     scanLibraryBtn.addEventListener('click', async function() {
-      const originalText = scanLibraryBtn.textContent;
       scanLibraryBtn.disabled = true;
       scanLibraryBtn.textContent = 'Scanning…';
       try {
@@ -1315,26 +1404,28 @@ document.addEventListener('DOMContentLoaded', function() {
             'X-CSRFToken': csrfMeta ? csrfMeta.content : ''
           }
         });
-        const data = await res.json();
-        if (data && data.ok) {
+        const data = await res.json().catch(() => ({}));
+        if (data && data.status) {
           renderLibraryStatus(data.status);
-          const c = (data.status && data.status.counts) || {};
-          if (window.toast && typeof window.toast.success === 'function') {
-            window.toast.success(`Library scanned: ${c.artists || 0} artists, ${c.albums || 0} albums`);
+        }
+        if (res.status === 409) {
+          if (window.toast && typeof window.toast.info === 'function') {
+            window.toast.info('A library scan is already in progress');
           }
-        } else {
+        } else if (!res.ok || !data.ok) {
+          scanLibraryBtn.disabled = false;
+          scanLibraryBtn.textContent = 'Scan Library';
           const msg = (data && data.error) || 'Library scan failed';
           if (window.toast && typeof window.toast.error === 'function') {
             window.toast.error(msg);
           }
         }
       } catch (err) {
+        scanLibraryBtn.disabled = false;
+        scanLibraryBtn.textContent = 'Scan Library';
         if (window.toast && typeof window.toast.error === 'function') {
           window.toast.error('Library scan error: ' + err.message);
         }
-      } finally {
-        scanLibraryBtn.disabled = false;
-        scanLibraryBtn.textContent = originalText;
       }
     });
   }

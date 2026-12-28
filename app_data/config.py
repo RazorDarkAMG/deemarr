@@ -26,12 +26,29 @@ _PLACEHOLDER_SECRETS = {"", "dev-secret-change-me", "change-me-in-production"}
 
 
 def ensure_deemon_paths():
-    """Ensure Deemon data, temp, uploads, and logs directories exist and return default paths."""
+    """Ensure Deemon data, temp, uploads, and logs directories exist and link /data/logs -> /logs."""
     for directory in (DATA_DIR, DEFAULT_TEMP_DIR, DEFAULT_UPLOADS_DIR, DEEMON_CONFIG_DIR, DEEMON_LOG_DIR):
         try:
             os.makedirs(directory, exist_ok=True)
         except OSError:
             pass
+
+    # Link <DEEMON_CONFIG_DIR>/logs -> DEEMON_LOG_DIR (/logs) so deemon CLI writes logs to /logs/deemon.log
+    data_logs_link = os.path.join(DEEMON_CONFIG_DIR, "logs")
+    if os.path.abspath(data_logs_link) != os.path.abspath(DEEMON_LOG_DIR):
+        try:
+            if os.path.islink(data_logs_link):
+                if os.readlink(data_logs_link) != DEEMON_LOG_DIR:
+                    os.unlink(data_logs_link)
+                    os.symlink(DEEMON_LOG_DIR, data_logs_link)
+            elif not os.path.exists(data_logs_link):
+                os.symlink(DEEMON_LOG_DIR, data_logs_link)
+            elif os.path.isdir(data_logs_link) and not os.listdir(data_logs_link):
+                os.rmdir(data_logs_link)
+                os.symlink(DEEMON_LOG_DIR, data_logs_link)
+        except OSError:
+            pass
+
     return DEEMON_CONFIG_DIR, DEEMON_LOG_PATH
 
 

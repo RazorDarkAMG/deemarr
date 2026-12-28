@@ -22,6 +22,7 @@ FROM python:3.11-slim AS runtime
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     HOME=/home/appuser \
+    XDG_CONFIG_HOME=/app/.xdg \
     PATH="/opt/venv/bin:$PATH"
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -45,12 +46,14 @@ RUN python -c "import setuptools; v = tuple(int(x) for x in setuptools.__version
     && which deemon \
     && deemon --version \
     && sh -c 'if grep -rn "70\.3\.0" /usr/local/lib/python3.11/ /opt/venv/ /usr/lib/python3/ 2>/dev/null; then echo "Stale 70.3.0 reference found!"; exit 1; fi' \
-    && (getent group 100 >/dev/null || groupadd -g 100 users) \
-    && useradd -m -u 1000 -g 100 -s /bin/bash appuser \
-    && mkdir -p /data /data/uploads /data/temp /logs /app/logs /music \
-    && chown -R 1000:100 /app /data /logs /music
+    && (getent group 1000 >/dev/null || groupadd -g 1000 appuser) \
+    && useradd -m -u 1000 -g 1000 -s /bin/bash appuser \
+    && mkdir -p /data /data/uploads /data/temp /logs /app/logs /music /app/.xdg /home/appuser/.config \
+    && ln -sfn /data /app/.xdg/deemon \
+    && ln -sfn /data /home/appuser/.config/deemon \
+    && chown -R 1000:1000 /app /data /logs /music /home/appuser
 
-USER 1000:100
+USER 1000:1000
 
 EXPOSE 9444
 

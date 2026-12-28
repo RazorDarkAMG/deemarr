@@ -33,6 +33,7 @@ from .youtube import get_youtube_metadata, download_youtube_with_tags, download_
 from .download_history import get_recent_youtube_downloads, clear_download_history
 from .library_scanner import (
     scan_library,
+    start_library_scan,
     load_library_index,
     get_library_status,
     is_album_in_library,
@@ -103,6 +104,7 @@ __all__ = [
     'clear_download_history',
     # Library Scanner
     'scan_library',
+    'start_library_scan',
     'load_library_index',
     'get_library_status',
     'is_album_in_library',

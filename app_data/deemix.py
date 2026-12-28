@@ -11,9 +11,22 @@ from datetime import datetime, timedelta
 from .constants import DOWNLOAD_LINE_RE, DATE_PREFIX_RE
 
 
+def _deemon_env(extra=None):
+    """Build subprocess environment redirecting deemon CLI config/logs to /data and /logs."""
+    from .config import ensure_deemon_paths
+    ensure_deemon_paths()
+    env = os.environ.copy()
+    if os.path.isdir("/app/.xdg") and os.path.exists("/app/.xdg/deemon"):
+        env["XDG_CONFIG_HOME"] = "/app/.xdg"
+    if extra:
+        env.update(extra)
+    return env
+
+
 def run_cmd(command, env=None, live_echo=True, cwd=None):
     """Execute shell command and return exit code, stdout, stderr"""
     import time
+    effective_env = _deemon_env(env) if env is None else env
     print(f"CMD @ {time.strftime('%Y-%m-%d %H:%M:%S')}] {command}")
     if cwd:
         print(f"CWD: {cwd}")
@@ -25,7 +38,7 @@ def run_cmd(command, env=None, live_echo=True, cwd=None):
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
-            env=env,
+            env=effective_env,
             cwd=cwd
         )
         out_lines = []
@@ -43,7 +56,7 @@ def run_cmd(command, env=None, live_echo=True, cwd=None):
         return code, out[-2000:], err
     else:
         completed = subprocess.run(
-            command, shell=True, capture_output=True, text=True, env=env, cwd=cwd
+            command, shell=True, capture_output=True, text=True, env=effective_env, cwd=cwd
         )
         return completed.returncode, completed.stdout, completed.stderr
 
