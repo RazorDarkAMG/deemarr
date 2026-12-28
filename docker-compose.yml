@@ -7,11 +7,10 @@ services:
       - "9444:9444"
     environment:
       - TZ=Europe/Paris
-      - DATA_DIR=/data
-      - APP_SECRET_KEY=${APP_SECRET_KEY:-change-me-in-production}
     volumes:
       - ./data:/data
-      - /chemin/vers/ta/musique:/music
+      - ./logs:/logs
+      - /path/to/music:/music
     restart: unless-stopped
 
   deemix:
@@ -26,4 +25,4 @@ services:
       - DEEMIX_HOST=0.0.0.0
     volumes:
       - ./deemix-config:/config
-      - /chemin/vers/ta/musique:/music
+      - /path/to/music:/music

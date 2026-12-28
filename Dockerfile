@@ -20,7 +20,6 @@ FROM python:3.11-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    DATA_DIR=/data \
     HOME=/home/appuser \
     PATH="/opt/venv/bin:$PATH"
 
@@ -45,8 +44,8 @@ RUN python -c "import setuptools; v = tuple(int(x) for x in setuptools.__version
     && sh -c 'if grep -rn "70\.3\.0" /usr/local/lib/python3.11/ /opt/venv/ /usr/lib/python3/ 2>/dev/null; then echo "Stale 70.3.0 reference found!"; exit 1; fi' \
     && (getent group 100 >/dev/null || groupadd -g 100 users) \
     && useradd -m -u 1000 -g 100 -s /bin/bash appuser \
-    && mkdir -p /data /data/uploads /data/temp /app/logs /music /config /config/logs \
-    && chown -R 1000:100 /app /data /music /config
+    && mkdir -p /data /data/uploads /data/temp /logs /app/logs /music /config /config/logs \
+    && chown -R 1000:100 /app /data /logs /music /config
 
 USER 1000:100
 

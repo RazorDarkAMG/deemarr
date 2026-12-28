@@ -43,11 +43,10 @@ services:
       - "9444:9444"
     environment:
       - TZ=Europe/Paris
-      - DATA_DIR=/data
-      - APP_SECRET_KEY=replace-me-with-a-long-random-secret-key
     volumes:
       - ./data:/data
-      - /path/to/your/music:/music
+      - ./logs:/logs
+      - /path/to/music:/music
     restart: unless-stopped
 
   deemix:
@@ -62,7 +61,7 @@ services:
       - DEEMIX_HOST=0.0.0.0
     volumes:
       - ./deemix-config:/config
-      - /path/to/your/music:/music
+      - /path/to/music:/music
 ```
 
 ### Configuration Parameters
@@ -72,15 +71,15 @@ services:
 | `ports` | Exposed port for the web interface | `9444:9444` |
 | `user` | Non-root UID:GID used inside the container | `1000:1000` |
 | `TZ` | Container timezone | `Europe/Paris` |
-| `DATA_DIR` | Runtime data storage directory | `/data` |
-| `APP_SECRET_KEY` | Flask secret key used to sign sessions | *(required)* |
-| `./data:/data` | Persistent volume for configuration, cache, and temp uploads | `/data` |
-| `/path/to/your/music:/music` | Host music library directory mounted into the container | `/music` |
+| `APP_SECRET_KEY` | Optional Flask secret key (auto-generated and persisted in `/data/.secret_key` if omitted) | *(auto-generated)* |
+| `./data:/data` | Persistent volume for configuration, cache, secret key, and temp uploads | `/data` |
+| `./logs:/logs` | Persistent volume for Deemon and application logs (`/logs/deemon.log`) | `/logs` |
+| `/path/to/music:/music` | Host music library directory shared with `deemix` | `/music` |
 
 ### First Launch
 
 1. Deploy the stack from **Arcane** (or run `docker compose up -d`).
-2. Make sure the host directories mounted to `/data`, `/config`, and `/music` are owned by `1000:1000` (or writable by that UID:GID).
+2. Make sure the host directories mounted to `/data`, `/logs`, `/config`, and `/music` are owned by `1000:1000` (or writable by that UID:GID).
 3. Open your browser and navigate to:
 
 ```text
@@ -97,7 +96,8 @@ Application code (`/app`) is strictly separated from runtime data (`/data`), all
 
 ```text
 /app                  # Python application code (Flask, templates, static)
-/data                 # Persistent volume (DATA_DIR)
+/data                 # Persistent application data (config.json, .secret_key, cache, uploads)
+├── .secret_key       # Auto-generated secret key (0600)
 ├── config.json       # Application and security settings
 ├── cache.json        # Homepage cache
 ├── monitored.json    # Monitored artists and playlists
@@ -105,7 +105,8 @@ Application code (`/app`) is strictly separated from runtime data (`/data`), all
 ├── download_history.json
 ├── uploads/          # Temporary folder for audio uploads
 └── temp/             # Temporary processing folder
-/music                # Organized music library
+/logs                 # Persistent log volume (deemon.log)
+/music                # Organized music library (shared with deemix)
 ```
 
 ---

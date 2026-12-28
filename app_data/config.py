@@ -40,7 +40,7 @@ def get_or_create_secret_key():
     if env_key and env_key not in _PLACEHOLDER_SECRETS:
         return env_key
 
-    for key_path in (SECRET_KEY_PATH, os.path.join(DATA_DIR, ".secret_key")):
+    for key_path in (SECRET_KEY_PATH, os.path.join(DEEMON_CONFIG_DIR, ".secret_key")):
         try:
             if os.path.exists(key_path):
                 with open(key_path, "r", encoding="utf-8") as f:
