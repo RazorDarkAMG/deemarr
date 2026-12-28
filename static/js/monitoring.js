@@ -9,6 +9,59 @@
     } catch(e){ return ''; }
   }
 
+  function showNotice(message, type = "info", duration = 3200) {
+    const text = String(message || "");
+    if (!text) return;
+
+    if (window.toast) {
+      if (type === "error" && typeof window.toast.error === "function") {
+        window.toast.error(text, { duration });
+        return;
+      }
+      if (type === "success" && typeof window.toast.success === "function") {
+        window.toast.success(text, { duration });
+        return;
+      }
+      if (typeof window.toast.info === "function") {
+        window.toast.info(text, { duration });
+        return;
+      }
+      if (typeof window.toast === "function") {
+        window.toast(text);
+        return;
+      }
+    }
+
+    // Fallback: discreet dark-themed toast banner (never native alert)
+    let container = document.getElementById("dw-inline-toast-container");
+    if (!container) {
+      container = document.createElement("div");
+      container.id = "dw-inline-toast-container";
+      container.style.cssText =
+        "position:fixed;top:80px;right:20px;z-index:2000;display:flex;flex-direction:column;gap:8px;max-width:360px;";
+      document.body.appendChild(container);
+    }
+    const banner = document.createElement("div");
+    const borderColor =
+      type === "error"
+        ? "rgba(220, 38, 38, 0.55)"
+        : type === "success"
+        ? "rgba(16, 185, 129, 0.5)"
+        : "rgba(255, 255, 255, 0.16)";
+    const textColor = type === "error" ? "#fca5a5" : "#ffffff";
+    banner.setAttribute("role", type === "error" ? "alert" : "status");
+    banner.style.cssText =
+      `background:rgba(22,22,26,0.95);color:${textColor};border:1px solid ${borderColor};` +
+      "border-radius:12px;padding:12px 16px;font-size:0.92rem;box-shadow:0 12px 30px rgba(0,0,0,0.45);" +
+      "backdrop-filter:blur(12px);transition:opacity 0.25s ease;";
+    banner.textContent = text;
+    container.appendChild(banner);
+    setTimeout(() => {
+      banner.style.opacity = "0";
+      setTimeout(() => banner.remove(), 260);
+    }, duration);
+  }
+
   console.log("monitoring.js loaded");
 
   async function fetchMonitors() {
@@ -42,11 +95,14 @@
         credentials: "same-origin",
         body: JSON.stringify({ kind, target, action })
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok && json.ok !== false) {
+        return { ok: false, error: json.error || `HTTP ${res.status}` };
+      }
       return json;
     } catch (e) {
       console.error("[monitoring] API call failed:", e);
-      return { ok: false, error: e.message };
+      return { ok: false, error: e.message || "Network error" };
     }
   }
 
@@ -104,13 +160,9 @@
         return;
       }
 
-      // If already monitoring, show notification and return
+      // If already monitoring, show discreet notification and return
       if (btn.classList.contains("monitoring")) {
-        if (typeof window.notify === "function") {
-          window.notify(`You are already monitoring ${name} future releases`, 2200);
-        } else {
-          alert(`You are already monitoring ${name} future releases`);
-        }
+        showNotice(`Already monitoring ${name}`, "info", 2200);
         return;
       }
 
@@ -123,7 +175,7 @@
       try {
         const result = await callMonitorAPI(type, id, "add");
         
-        if (result.ok) {
+        if (result && result.ok) {
           // Update button state
           btn.classList.add("monitoring");
           btn.textContent = "Monitoring";
@@ -134,31 +186,24 @@
             detail: { kind: type, target: id, action: 'add' }
           }));
           
-          // Show success notification
-          if (typeof window.notify === "function") {
-            window.notify(`Now monitoring ${name} for new releases`, 2000);
-          } else if (typeof window.toast === "function") {
-            window.toast(`Now monitoring ${name}`);
+          // Show appropriate notification
+          if (result.already_monitored) {
+            showNotice(`Already monitoring ${name}`, "info", 2400);
+          } else {
+            showNotice(`Now monitoring ${name} for new releases`, "success", 2400);
           }
         } else {
-          // Show error
-          const errorMsg = result.error || "Failed to add monitor";
-          if (typeof window.notify === "function") {
-            window.notify(`Error: ${errorMsg}`, 3000);
-          } else {
-            alert(`Error: ${errorMsg}`);
-          }
+          // Surface real backend error via discreet toast (never native alert)
+          const rawDetail = (result && (result.error || result.stderr || result.stdout)) || "";
+          const errorMsg = String(rawDetail).trim() || "Failed to add monitor";
+          showNotice(errorMsg, "error", 4500);
           console.error("[monitoring] Add failed:", result);
         }
       } catch (e) {
         console.error("[monitoring] Add error:", e);
-        if (typeof window.notify === "function") {
-          window.notify("Error adding monitor", 3000);
-        } else {
-          alert("Error adding monitor");
-        }
+        showNotice(e && e.message ? e.message : "Error adding monitor", "error", 4500);
       } finally {
-        // Reset button state if not successful
+        // Always reset button state if not monitoring
         if (!btn.classList.contains("monitoring")) {
           btn.textContent = originalText;
         }

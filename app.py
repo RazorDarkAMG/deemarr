@@ -1826,34 +1826,124 @@ def api_refresh_cache():
 
 @app.route("/api/monitor", methods=["POST"])
 def api_monitor():
-    """Add/remove artist or playlist monitoring via 'deemon monitor' CLI."""
+    """Add/remove artist or playlist monitoring via 'deemon monitor' CLI or monitored.json."""
     data = request.json or {}
-    kind = (data.get("kind") or "artist").strip()
+    kind = (data.get("kind") or "artist").strip().lower()
     target = (data.get("target") or "").strip()
-    action = (data.get("action") or "add").strip()
-    
+    action = (data.get("action") or "add").strip().lower()
+
     if not target:
         return jsonify({"ok": False, "error": "Missing target"}), 400
-        
-    print(f"[api_monitor] {action} {kind} {target}")
-    
-    cfg = load_cfg()
-    
+    if kind not in ("artist", "playlist"):
+        return jsonify({"ok": False, "error": f"Unsupported monitor kind: {kind}"}), 400
+    if action not in ("add", "remove"):
+        return jsonify({"ok": False, "error": f"Unsupported monitor action: {action}"}), 400
+
+    # Normalize entity ID for cache/storage comparison
     if kind == "artist":
-        code, out, err = monitor_artist(target, action=action, cfg=cfg)
+        m = re.search(r"/artist/(\d+)", target) or re.search(r"(\d+)", target)
+        entity_id = m.group(1) if m else target
     else:
-        code, out, err = monitor_playlist(target, action=action, cfg=cfg)
-    
-    print(f"[api_monitor] Command result: code={code}")
-    
-    if code == 0:
-        try:
-            refresh_monitors_cache(cfg)
-            print(f"[api_monitor] Cache refreshed, {len(MONITOR_CACHE['artists'])} artists monitored")
-        except Exception as e:
-            print(f"[api_monitor] Cache refresh failed: {e}")
-    
-    return jsonify({"ok": code==0, "stdout": out[-2000:], "stderr": err[-2000:]})
+        m = re.search(r"/playlist/(\d+)", target) or re.search(r"^(\d+)$", target)
+        entity_id = m.group(1) if m else target
+
+    print(f"[api_monitor] {action} {kind} target={target} entity_id={entity_id}")
+
+    try:
+        cfg = load_cfg()
+        monitored_artists, monitored_playlists = load_monitored()
+        MONITOR_CACHE["artists"].update(str(a) for a in monitored_artists)
+        MONITOR_CACHE["playlists"].update(str(p) for p in monitored_playlists)
+
+        cache_key = "artists" if kind == "artist" else "playlists"
+
+        # Idempotent handling: already monitored or already removed
+        if action == "add" and entity_id in MONITOR_CACHE[cache_key]:
+            return jsonify({
+                "ok": True,
+                "already_monitored": True,
+                "message": f"{kind.capitalize()} {entity_id} is already monitored",
+                "stdout": "",
+                "stderr": ""
+            })
+        if action == "remove" and entity_id not in MONITOR_CACHE[cache_key]:
+            return jsonify({
+                "ok": True,
+                "already_removed": True,
+                "message": f"{kind.capitalize()} {entity_id} is not monitored",
+                "stdout": "",
+                "stderr": ""
+            })
+
+        deemon_bin = shutil.which("deemon")
+        out = ""
+        err = ""
+        already_monitored = False
+
+        if deemon_bin:
+            if kind == "artist":
+                code, out, err = monitor_artist(target, action=action, cfg=cfg)
+            else:
+                code, out, err = monitor_playlist(target, action=action, cfg=cfg)
+
+            combined = f"{out or ''}\n{err or ''}".strip()
+            combined_lower = combined.lower()
+
+            if code != 0:
+                print(f"[api_monitor] deemon failed (code={code}) for {action} {kind} {entity_id}")
+                if out:
+                    print(f"[api_monitor] stdout:\n{out}")
+                if err:
+                    print(f"[api_monitor] stderr:\n{err}")
+
+                # Treat "already monitored" CLI responses as idempotent success
+                if action == "add" and (
+                    "already monitored" in combined_lower
+                    or "already exists" in combined_lower
+                    or "already being monitored" in combined_lower
+                ):
+                    already_monitored = True
+                else:
+                    lines = [ln.strip() for ln in combined.splitlines() if ln.strip()]
+                    real_error = lines[-1] if lines else f"deemon exited with code {code}"
+                    return jsonify({
+                        "ok": False,
+                        "error": real_error,
+                        "code": code,
+                        "stdout": (out or "")[-2000:],
+                        "stderr": (err or "")[-2000:]
+                    }), 400
+        else:
+            print(f"[api_monitor] 'deemon' CLI not found in PATH; updating monitored.json directly for {action} {kind} {entity_id}")
+
+        # Persist state in MONITOR_CACHE and /data/monitored.json
+        if action == "add":
+            MONITOR_CACHE[cache_key].add(entity_id)
+        else:
+            MONITOR_CACHE[cache_key].discard(entity_id)
+        save_monitored(sorted(MONITOR_CACHE["artists"]), sorted(MONITOR_CACHE["playlists"]))
+
+        if deemon_bin:
+            try:
+                refresh_monitors_cache(cfg)
+                if action == "add":
+                    MONITOR_CACHE[cache_key].add(entity_id)
+                else:
+                    MONITOR_CACHE[cache_key].discard(entity_id)
+                save_monitored(sorted(MONITOR_CACHE["artists"]), sorted(MONITOR_CACHE["playlists"]))
+            except Exception as e:
+                print(f"[api_monitor] Cache refresh warning: {e}")
+
+        return jsonify({
+            "ok": True,
+            "already_monitored": already_monitored,
+            "message": "Already monitored" if already_monitored else f"Monitor {action} succeeded",
+            "stdout": (out or "")[-2000:],
+            "stderr": (err or "")[-2000:]
+        })
+    except Exception as e:
+        print(f"[api_monitor] Unexpected exception for {action} {kind} {target}: {e}")
+        return jsonify({"ok": False, "error": str(e)}), 500
 
 @app.route("/api/refresh_monitors", methods=["POST"])
 @login_required
