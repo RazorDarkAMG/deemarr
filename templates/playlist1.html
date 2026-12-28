@@ -30,14 +30,14 @@
 
 <h3 class="subhead">Tracks</h3>
 <div class="list">
-  {% for t in tracks %}
-    <div class="row" data-preview="{{ t.preview }}" data-cover="{{ t.album.cover_medium or t.album.cover_big or t.album.cover_xl or t.album.cover }}" data-title="{{ t.title }}" data-sub="{{ t.artist.name }}">
-      <img class="thumb" src="{{ t.album.cover_small or t.album.cover or t.album.cover_medium or t.album.cover_big or t.album.cover_xl }}" alt="{{ t.title }}"/>
+  {% for track in tracks %}
+    <div class="row" data-preview="{{ track.preview }}" data-cover="{{ track.album.cover_medium or track.album.cover_big or track.album.cover_xl or track.album.cover }}" data-title="{{ track.title }}" data-sub="{{ track.artist.name }}">
+      <img class="thumb" src="{{ track.album.cover_small or track.album.cover or track.album.cover_medium or track.album.cover_big or track.album.cover_xl }}" alt="{{ track.title }}"/>
       <div class="row-main">
-        <div class="title">{{ t.title }}</div>
-        <div class="sub"><a class="artist-link" href="{{ url_for('artist_page', aid=t.artist.id) }}">{{ t.artist.name }}</a></div>
+        <div class="title">{{ track.title }}</div>
+        <div class="sub"><a class="artist-link" href="{{ url_for('artist_page', aid=track.artist.id) }}">{{ track.artist.name }}</a></div>
       </div>
-      <div class="row-right">{{ (t.duration//60) }}:{{ "%02d"|format(t.duration%60) }}</div>
+      <div class="row-right">{{ (track.duration//60) }}:{{ "%02d"|format(track.duration%60) }}</div>
     </div>
   {% endfor %}
 </div>

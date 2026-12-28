@@ -152,30 +152,30 @@
 <section style="margin-top:18px">
   <h2 class="album-title" style="font-size:18px;">{{ t('artist.top_tracks') }}</h2>
   <div class="track-list">
-    {% for t in top[:4] %}
+    {% for track in top[:4] %}
     <div class="track-row">
       <button class="thumb-btn" type="button"
-              data-preview="{{ t.preview }}"
-              aria-label="Play preview of {{ t.title }}">
-        <img class="track-thumb" src="{{ t.album.cover_xl or t.album.cover_big or t.album.cover }}" alt="{{ t.title }}"/>
+              data-preview="{{ track.preview }}"
+              aria-label="Play preview of {{ track.title }}">
+        <img class="track-thumb" src="{{ track.album.cover_xl or track.album.cover_big or track.album.cover }}" alt="{{ track.title }}"/>
         <span class="play-badge" aria-hidden="true">▶</span>
       </button>
       <div class="track-main">
-        <div class="track-title">{{ t.title }}</div>
-        <div class="track-sub muted">{{ t.album.title }}</div>
+        <div class="track-title">{{ track.title }}</div>
+        <div class="track-sub muted">{{ track.album.title }}</div>
       </div>
       <div class="track-meta muted">
-        {% set mins = (t.duration|int // 60) %}
-        {% set secs = (t.duration|int % 60) %}
+        {% set mins = (track.duration|int // 60) %}
+        {% set secs = (track.duration|int % 60) %}
         {{ mins }}:{% if secs < 10 %}0{% endif %}{{ secs }}
       </div>
       <div class="track-actions">
-        {% if t.in_library %}
+        {% if track.in_library %}
         <span class="in-library-badge">✓ {{ t('artist.in_library') }}</span>
         {% else %}
         <button class="btn pill-btn" 
-          data-deezer-url="https://www.deezer.com/track/{{ t.id }}"
-          data-title="{{ t.title }}"
+          data-deezer-url="https://www.deezer.com/track/{{ track.id }}"
+          data-title="{{ track.title }}"
           data-type="track">
           {{ t('artist.download') }}
         </button>

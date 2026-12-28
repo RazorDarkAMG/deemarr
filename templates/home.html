@@ -144,13 +144,13 @@
   </div>
   {% if recent_downloads %}
   <div class="grid" data-skeleton-imgs>
-    {% for t in recent_downloads[:12] %}
-      <div class="tile" {% if t.preview %}data-preview="{{ t.preview }}"{% endif %}
-           data-cover="{{ t.album.cover_medium or t.album.cover }}"
-           data-title="{{ t.title }}" data-sub="{{ t.artist.name }}">
-        <img loading="lazy" class="thumb" sizes="(max-width: 600px) 45vw, 250px" src="{{ t.album.cover_medium or t.album.cover }}" alt="{{ t.title }}">
-        <div class="tile-title">{{ t.title }}</div>
-        <div class="tile-sub">{{ t.artist.name }}</div>
+    {% for track in recent_downloads[:12] %}
+      <div class="tile" {% if track.preview %}data-preview="{{ track.preview }}"{% endif %}
+           data-cover="{{ track.album.cover_medium or track.album.cover }}"
+           data-title="{{ track.title }}" data-sub="{{ track.artist.name }}">
+        <img loading="lazy" class="thumb" sizes="(max-width: 600px) 45vw, 250px" src="{{ track.album.cover_medium or track.album.cover }}" alt="{{ track.title }}">
+        <div class="tile-title">{{ track.title }}</div>
+        <div class="tile-sub">{{ track.artist.name }}</div>
       </div>
     {% endfor %}
   </div>

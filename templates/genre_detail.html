@@ -41,14 +41,14 @@
   {% if tracks %}
   <h3 class="subhead">Trending Tracks</h3>
   <div class="list">
-    {% for t in tracks %}
+    {% for track in tracks %}
       <div class="row">
-        <img class="thumb" src="{{ t.album.cover_small or t.album.cover }}" alt="{{ t.title }}">
+        <img class="thumb" src="{{ track.album.cover_small or track.album.cover }}" alt="{{ track.title }}">
         <div class="row-main">
-          <div class="title">{{ loop.index }}. {{ t.title }}</div>
-          <div class="sub"><a class="artist-link" href="{{ url_for('artist_page', aid=t.artist.id) }}">{{ t.artist.name }}</a></div>
+          <div class="title">{{ loop.index }}. {{ track.title }}</div>
+          <div class="sub"><a class="artist-link" href="{{ url_for('artist_page', aid=track.artist.id) }}">{{ track.artist.name }}</a></div>
         </div>
-        <div class="row-right">{{ (t.duration//60) }}:{{ "%02d"|format(t.duration%60) }}</div>
+        <div class="row-right">{{ (track.duration//60) }}:{{ "%02d"|format(track.duration%60) }}</div>
       </div>
     {% endfor %}
   </div>
