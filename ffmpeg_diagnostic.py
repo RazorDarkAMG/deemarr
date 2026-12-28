@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-FFmpeg Diagnostic Tool for DeemonWeb
+FFmpeg Diagnostic Tool for Deemarr
 Helps diagnose FFmpeg installation and detection issues
 """
 
@@ -30,7 +30,7 @@ def test_ffmpeg_path(path):
         return False, str(e)
 
 def main():
-    print("🔧 DeemonWeb FFmpeg Diagnostic Tool")
+    print("🔧 Deemarr FFmpeg Diagnostic Tool")
     print("=" * 50)
     
     # Common FFmpeg installation paths
@@ -72,7 +72,7 @@ def main():
         for path, info in found_working:
             print(f"  • {path}: {info}")
         print()
-        print("🎉 FFmpeg is available! Your DeemonWeb should work.")
+        print("🎉 FFmpeg is available! Your Deemarr should work.")
         
         # Test a simple conversion
         best_path = found_working[0][0]
@@ -100,7 +100,7 @@ def main():
         print("   • Linux: sudo apt install ffmpeg")
         print()
         print("2. Make sure FFmpeg is in your PATH")
-        print("3. Restart DeemonWeb after installation")
+        print("3. Restart Deemarr after installation")
         print()
         print("📝 Detailed failure reasons:")
         for path, error in failed_paths:

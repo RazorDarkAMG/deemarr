@@ -1,6 +1,6 @@
 #!/bin/bash
 echo "==============================================="
-echo "DeemonWeb Audio Conversion - Quick Fix"
+echo "Deemarr Audio Conversion - Quick Fix"
 echo "==============================================="
 echo ""
 echo "Problem: pydub library is missing"
@@ -18,7 +18,7 @@ if python -c "import pydub; print('✅ pydub installed successfully')" 2>/dev/nu
     echo "==============================================="
     echo ""
     echo "Next steps:"
-    echo "1. Restart DeemonWeb"
+    echo "1. Restart Deemarr"
     echo "2. Try uploading a WAV file"
     echo "3. Should convert to MP3 automatically"
     echo ""

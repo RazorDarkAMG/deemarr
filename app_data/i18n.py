@@ -1,5 +1,5 @@
 """
-Lightweight i18n helper for DeemonWeb UI strings.
+Lightweight i18n helper for Deemarr UI strings.
 
 STRICT RULE:
 Only static UI labels, buttons, navigation, forms, badges, and notifications

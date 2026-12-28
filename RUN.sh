@@ -1,10 +1,10 @@
 #!/bin/bash
 
 echo "==============================================="
-echo " DeemonWeb v2.1 - Batch Operations Update"
+echo " Deemarr v2.1 - Batch Operations Update"
 echo "==============================================="
 echo ""
-echo "Starting DeemonWeb with batch upload optimizations..."
+echo "Starting Deemarr with batch upload optimizations..."
 echo "- Max 25 files per batch upload"
 echo "- 8-thread server configuration"
 echo "- Enhanced memory management"
@@ -33,7 +33,7 @@ echo "[*] Installing/updating requirements..."
 pip install --upgrade pip
 pip install -r requirements.txt
 
-echo "[*] Launching DeemonWeb on port 9444..."
+echo "[*] Launching Deemarr on port 9444..."
 export FLASK_ENV=production
 
 echo "Exporting monitored artists..."

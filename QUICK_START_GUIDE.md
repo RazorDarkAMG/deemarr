@@ -1,4 +1,4 @@
-# 🚀 DeemonWeb - First Time Setup Guide
+# 🚀 Deemarr - First Time Setup Guide
 
 ## ⚡ **SUPER QUICK START** (For Impatient Users!)
 
@@ -6,7 +6,7 @@
 1. **Right-click** `FIRST_TIME_SETUP.bat` → **"Run as administrator"**
 2. **Press Y** when prompted
 3. **Wait 3-5 minutes** for automatic installation
-4. **Done!** DeemonWeb will start automatically
+4. **Done!** Deemarr will start automatically
 
 ### **Linux/Mac:**
 ```bash
@@ -118,7 +118,7 @@ Installation Summary:
   ✅ Python Packages: Installed
 
 Next Steps:
-  1. Run DeemonWeb: double-click RUN.bat
+  1. Run Deemarr: double-click RUN.bat
   2. Open browser to: http://localhost:5000
   3. Complete the setup wizard
 ```
@@ -156,7 +156,7 @@ python -c "import pydub; print('pydub working!')"  # Test pydub
 
 ### **Common Commands:**
 ```bash
-# Start DeemonWeb
+# Start Deemarr
 python app.py
 
 # Test imports

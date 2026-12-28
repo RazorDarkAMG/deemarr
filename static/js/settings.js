@@ -445,12 +445,12 @@ OPTION 2 - Manual Installation:
 1. Download from: https://www.gyan.dev/ffmpeg/builds/
 2. Extract to C:\\ffmpeg
 3. Add C:\\ffmpeg\\bin to Windows PATH
-4. Restart DeemonWeb
+4. Restart Deemarr
 
 OPTION 3 - Using Chocolatey:
 > choco install ffmpeg
 
-After installing FFmpeg, restart DeemonWeb and WAV conversion will work!
+After installing FFmpeg, restart Deemarr and WAV conversion will work!
     `;
     
     if (confirm(guideText + '\n\nWould you like to visit the FFmpeg download page?')) {

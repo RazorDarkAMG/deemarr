@@ -1,16 +1,16 @@
 <p align="center">
-  <img src="static/images/logo-banner.png" width="420" alt="DeemonWeb" />
+  <img src="static/images/logo-banner.png" width="420" alt="Deemarr" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/RazorDarkAMG/deemonweb/actions/workflows/docker.yml">
-    <img src="https://github.com/RazorDarkAMG/deemonweb/actions/workflows/docker.yml/badge.svg" alt="Build and Push Docker Image" />
+  <a href="https://github.com/RazorDarkAMG/deemarr/actions/workflows/docker.yml">
+    <img src="https://github.com/RazorDarkAMG/deemarr/actions/workflows/docker.yml/badge.svg" alt="Build and Push Docker Image" />
   </a>
   <a href="https://www.python.org/">
     <img src="https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white" alt="Python 3.11" />
   </a>
-  <a href="https://github.com/RazorDarkAMG/deemonweb/pkgs/container/deemonweb">
-    <img src="https://img.shields.io/badge/GHCR-ghcr.io%2Frazordarkamg%2Fdeemonweb-2496ED?logo=docker&logoColor=white" alt="GHCR Docker Image" />
+  <a href="https://github.com/RazorDarkAMG/deemarr/pkgs/container/deemarr">
+    <img src="https://img.shields.io/badge/GHCR-ghcr.io%2Frazordarkamg%2Fdeemarr-2496ED?logo=docker&logoColor=white" alt="GHCR Docker Image" />
   </a>
   <a href="https://ko-fi.com/razoramg">
     <img src="https://img.shields.io/badge/Ko--fi-Support%20me-FF5E5B?logo=ko-fi&logoColor=white" alt="Ko-fi" />
@@ -19,7 +19,7 @@
 
 ## Overview
 
-**DeemonWeb** is a self-hosted web interface powered by **Flask** and **Waitress** (port `9444`), designed to centralize music library management in a lightweight, production-ready Docker container:
+**Deemarr** is a self-hosted web interface powered by **Flask** and **Waitress** (port `9444`), designed to centralize music library management in a lightweight, production-ready Docker container:
 
 - **Music Library Management**: Organizes audio files in `/music` using a clean `Artist / Album` directory structure.
 - **Metadata & Audio Tagging**: Edit ID3/FLAC tags, album artwork, and `.lrc` lyrics files.
@@ -35,7 +35,7 @@
 - **Simplified Docker-Native Setup**: clean container volumes (`/data`, `/logs`, `/music`), no redundant manual path prompts in `/welcome`, encrypted Deezer ARL storage in `/data`, and automatic `APP_SECRET_KEY` generation/persistence in `/data/.secret_key` (`0600`) when not provided.
 - **Zero External Paid Dependencies (Last.fm Removed)**: Last.fm integration has been completely removed (no paid Pro API required); 100% of artist and album metadata comes directly from Deemix / Deezer.
 - **Lightweight Local Library Scanner & Anti-Duplicate Protection**: read-only `/music` indexing via `mutagen` (never modifies existing audio files), `"In library"` badge on artist album cards, manual **Scan Library** control in Settings, and automatic skip of already-owned albums during downloads.
-- **Unified Modern Dark UI**: consistent dark design system across `/welcome`, `/login`, dashboard, artist pages, and Settings, with the official DeemonWeb banner logo and a standalone login page (header and footer hidden before authentication).
+- **Unified Modern Dark UI**: consistent dark design system across `/welcome`, `/login`, dashboard, artist pages, and Settings, with the official Deemarr banner logo and a standalone login page (header and footer hidden before authentication).
 - **Better Monitoring UX**: idempotent handling of already-monitored artists and real backend error reporting via integrated dark-themed toast notifications (no native browser `alert()` popups).
 
 ---
@@ -46,9 +46,9 @@ Create a `docker-compose.yml` file:
 
 ```yaml
 services:
-  deemonweb:
-    image: ghcr.io/razordarkamg/deemonweb:latest
-    container_name: deemonweb
+  deemarr:
+    image: ghcr.io/razordarkamg/deemarr:latest
+    container_name: deemarr
     user: "1000:1000"
     ports:
       - "9444:9444"
@@ -132,7 +132,7 @@ Application code (`/app`) is strictly separated from runtime data (`/data`), all
 On every push to the `main` branch, the GitHub Actions workflow [`.github/workflows/docker.yml`](.github/workflows/docker.yml) automatically builds and publishes the container image to GitHub Container Registry:
 
 ```text
-ghcr.io/razordarkamg/deemonweb:latest
+ghcr.io/razordarkamg/deemarr:latest
 ```
 
 ---

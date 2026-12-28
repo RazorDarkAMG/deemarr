@@ -2625,7 +2625,7 @@ if __name__ == "__main__":
         # Debug: Check audio capabilities at startup
         try:
             from app_data.upload import get_audio_capabilities
-            print("\n🔧 DeemonWeb Audio Capabilities Check:")
+            print("\n🔧 Deemarr Audio Capabilities Check:")
             print("=" * 50)
             capabilities = get_audio_capabilities()
             
@@ -2688,7 +2688,7 @@ if __name__ == "__main__":
             'recv_bytes': 131072,            # 128KB receive buffer
             'send_bytes': 131072,            # 128KB send buffer
             'asyncore_use_poll': True,       # Use more efficient polling
-            'ident': 'DeemonWeb/2.1-BatchOptimized'
+            'ident': 'Deemarr/2.1-BatchOptimized'
         }
         
         try:

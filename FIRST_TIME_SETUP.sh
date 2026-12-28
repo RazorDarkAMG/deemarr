@@ -19,7 +19,7 @@ log() {
 
 print_header() {
     echo -e "${BLUE}================================================================${NC}"
-    echo -e "${BLUE}               DeemonWeb - First Time Setup${NC}"
+    echo -e "${BLUE}               Deemarr - First Time Setup${NC}"
     echo -e "${BLUE}================================================================${NC}"
     echo ""
 }
@@ -76,7 +76,7 @@ echo "================================================================"
 echo "                    STARTING SETUP..."
 echo "================================================================"
 
-log "Starting DeemonWeb First Time Setup on $OS"
+log "Starting Deemarr First Time Setup on $OS"
 echo "Setup log: $LOGFILE"
 echo ""
 
@@ -276,7 +276,7 @@ echo ""
 log "Setup completed"
 
 if [[ "$FFMPEG_STATUS" == "FAILED" ]]; then
-    echo "⚠️ FFmpeg installation failed. DeemonWeb will work but WAV conversion"
+    echo "⚠️ FFmpeg installation failed. Deemarr will work but WAV conversion"
     echo "   will be disabled. To fix:"
     if [[ "$OS" == "macos" ]]; then
         echo "   Run: brew install ffmpeg"
@@ -288,17 +288,17 @@ if [[ "$FFMPEG_STATUS" == "FAILED" ]]; then
 fi
 
 echo "Next Steps:"
-echo "  1. Run DeemonWeb: bash RUN.sh (or python3 app.py)"
+echo "  1. Run Deemarr: bash RUN.sh (or python3 app.py)"
 echo "  2. Open browser to: http://localhost:5000"
 echo "  3. Complete the setup wizard"
 echo ""
 echo "Setup log saved to: $LOGFILE"
 echo ""
 
-read -p "Start DeemonWeb now? (y/N): " -n 1 -r
+read -p "Start Deemarr now? (y/N): " -n 1 -r
 echo ""
 if [[ $REPLY =~ ^[Yy]$ ]]; then
-    echo "Starting DeemonWeb..."
+    echo "Starting Deemarr..."
     if [ -f "RUN.sh" ]; then
         chmod +x RUN.sh
         ./RUN.sh
@@ -306,11 +306,11 @@ if [[ $REPLY =~ ^[Yy]$ ]]; then
         $PYTHON_CMD app.py
     else
         echo "Could not find RUN.sh or app.py"
-        echo "Please start DeemonWeb manually"
+        echo "Please start Deemarr manually"
     fi
 fi
 
 echo ""
 echo "================================================================"
-echo "               Setup Complete - DeemonWeb Ready!"
+echo "               Setup Complete - Deemarr Ready!"
 echo "================================================================"

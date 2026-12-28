@@ -30,7 +30,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/razordarkamg/deemonweb
+          images: ghcr.io/razordarkamg/deemarr
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha,prefix=sha-
@@ -47,7 +47,7 @@ jobs:
 
       - name: Smoke test deemon CLI in final image
         run: |
-          docker run --rm --user 1000:1000 --entrypoint sh ghcr.io/razordarkamg/deemonweb:latest -c 'which deemon && deemon --version'
+          docker run --rm --user 1000:1000 --entrypoint sh ghcr.io/razordarkamg/deemarr:latest -c 'which deemon && deemon --version'
 
       - name: Verify image with Trivy
         run: |
@@ -56,4 +56,4 @@ jobs:
             --severity CRITICAL,HIGH,MEDIUM,LOW \
             --ignore-unfixed \
             --exit-code 1 \
-            ghcr.io/razordarkamg/deemonweb:latest
+            ghcr.io/razordarkamg/deemarr:latest
