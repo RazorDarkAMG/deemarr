@@ -1,31 +1,39 @@
-# DeemonWeb
+<p align="center">
+  <img src="static/css/icons/icon-256.png" width="96" alt="DeemonWeb Logo" />
+</p>
 
-[![Docker Image](https://img.shields.io/badge/GHCR-ghcr.io%2Frazordarkamg%2Fdeemonweb-2496ED?logo=docker&logoColor=white)](https://github.com/RazorDarkAMG/deemonweb/pkgs/container/deemonweb)
-[![Python 3.11](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)](https://www.python.org/)
-[![Build and Push Docker Image](https://github.com/RazorDarkAMG/deemonweb/actions/workflows/docker.yml/badge.svg)](https://github.com/RazorDarkAMG/deemonweb/actions/workflows/docker.yml)
-[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20me-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/razoramg)
+<h1 align="center">DeemonWeb</h1>
 
-<p>
-  <a href="https://ko-fi.com/razoramg" target="_blank">
-    <img height="36" src="https://storage.ko-fi.com/cdn/kofi6.png?v=6" alt="Support me on Ko-fi" />
+<p align="center">
+  <a href="https://github.com/RazorDarkAMG/deemonweb/actions/workflows/docker.yml">
+    <img src="https://github.com/RazorDarkAMG/deemonweb/actions/workflows/docker.yml/badge.svg" alt="Build and Push Docker Image" />
+  </a>
+  <a href="https://www.python.org/">
+    <img src="https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white" alt="Python 3.11" />
+  </a>
+  <a href="https://github.com/RazorDarkAMG/deemonweb/pkgs/container/deemonweb">
+    <img src="https://img.shields.io/badge/GHCR-ghcr.io%2Frazordarkamg%2Fdeemonweb-2496ED?logo=docker&logoColor=white" alt="GHCR Docker Image" />
+  </a>
+  <a href="https://ko-fi.com/razoramg">
+    <img src="https://img.shields.io/badge/Ko--fi-Support%20me-FF5E5B?logo=ko-fi&logoColor=white" alt="Ko-fi" />
   </a>
 </p>
 
-## Présentation
+## Overview
 
-**DeemonWeb** est une interface web auto-hébergée propulsée par **Flask** et **Waitress** (port `9444`), conçue pour centraliser la gestion d'une bibliothèque musicale dans un conteneur Docker léger et prêt pour la production :
+**DeemonWeb** is a self-hosted web interface powered by **Flask** and **Waitress** (port `9444`), designed to centralize music library management in a lightweight, production-ready Docker container:
 
-- **Gestion de bibliothèque musicale** : organisation des fichiers dans `/music` selon une arborescence propre (`Artiste / Album`).
-- **Métadonnées & tags audio** : édition des tags ID3/FLAC, pochettes d'albums et fichiers de paroles `.lrc`.
-- **Upload audio & conversion FFmpeg** : import par lot (MP3, FLAC, WAV), conversion WAV vers MP3 et normalisation de volume via FFmpeg.
-- **Automatisation & suivi** : gestion des artistes/playlists suivis, historique, planification des tâches et interface de configuration complète.
-- **Sécurité intégrée** : assistant de premier démarrage (`/welcome`), authentification par session, protection CSRF, filtrage IP et support 2FA (TOTP).
+- **Music Library Management**: Organizes audio files in `/music` using a clean `Artist / Album` directory structure.
+- **Metadata & Audio Tagging**: Edit ID3/FLAC tags, album artwork, and `.lrc` lyrics files.
+- **Audio Uploads & FFmpeg Processing**: Batch upload support (MP3, FLAC, WAV), WAV-to-MP3 conversion, and volume normalization powered by FFmpeg.
+- **Automation & Monitoring**: Manage monitored artists and playlists, track history, schedule background jobs, and configure everything from the web UI.
+- **Built-in Security**: First-run setup wizard (`/welcome`), session authentication, CSRF protection, IP allow/deny lists, and 2FA (TOTP) support.
 
 ---
 
-## Déploiement rapide (Docker Compose / Arcane)
+## Quick Start (Docker Compose / Arcane)
 
-Créez un fichier `docker-compose.yml` :
+Create a `docker-compose.yml` file:
 
 ```yaml
 services:
@@ -38,61 +46,61 @@ services:
     environment:
       - TZ=Europe/Paris
       - DATA_DIR=/data
-      - APP_SECRET_KEY=remplacez-moi-par-une-cle-secrete-longue
+      - APP_SECRET_KEY=replace-me-with-a-long-random-secret-key
     volumes:
       - ./data:/data
-      - /chemin/vers/ta/musique:/music
+      - /path/to/your/music:/music
     restart: unless-stopped
 ```
 
-### Paramètres
+### Configuration Parameters
 
-| Paramètre | Description | Valeur par défaut |
+| Parameter | Description | Default |
 | --- | --- | --- |
-| `ports` | Port exposé pour l'interface web | `9444:9444` |
-| `user` | UID:GID non-root utilisé dans le conteneur | `1000:100` |
-| `TZ` | Fuseau horaire du conteneur | `Europe/Paris` |
-| `DATA_DIR` | Répertoire de stockage des données runtime | `/data` |
-| `APP_SECRET_KEY` | Clé secrète Flask pour sécuriser les sessions | *(à définir)* |
-| `./data:/data` | Volume persistant (configuration, cache, uploads temporaires) | `/data` |
-| `/chemin/vers/ta/musique:/music` | Volume pointant vers votre bibliothèque musicale | `/music` |
+| `ports` | Exposed port for the web interface | `9444:9444` |
+| `user` | Non-root UID:GID used inside the container | `1000:100` |
+| `TZ` | Container timezone | `Europe/Paris` |
+| `DATA_DIR` | Runtime data storage directory | `/data` |
+| `APP_SECRET_KEY` | Flask secret key used to sign sessions | *(required)* |
+| `./data:/data` | Persistent volume for configuration, cache, and temp uploads | `/data` |
+| `/path/to/your/music:/music` | Host music library directory mounted into the container | `/music` |
 
-### Premier lancement
+### First Launch
 
-1. Démarrez la stack depuis **Arcane** (ou avec `docker compose up -d`).
-2. Assurez-vous que les répertoires hôtes montés sur `/data` et `/music` appartiennent bien à l'utilisateur `1000:100` (ou disposent des droits d'écriture).
-3. Ouvrez votre navigateur sur :
+1. Deploy the stack from **Arcane** (or run `docker compose up -d`).
+2. Make sure the host directories mounted to `/data` and `/music` are owned by `1000:100` (or writable by that UID:GID).
+3. Open your browser and navigate to:
 
 ```text
-http://<adresse-du-serveur>:9444/welcome
+http://<server-address>:9444/welcome
 ```
 
-Suivez l'assistant de configuration initiale pour créer votre compte administrateur et enregistrer vos paramètres.
+Follow the initial setup wizard to create your administrator account and save your settings.
 
 ---
 
-## Structure & persistance
+## Structure & Persistence
 
-Le code de l'application (`/app`) est strictement séparé des données runtime (`/data`), ce qui permet de mettre à jour l'image Docker sans perte de configuration ni d'historique :
+Application code (`/app`) is strictly separated from runtime data (`/data`), allowing safe container image updates without losing configuration or history:
 
 ```text
-/app                  # Code source Python (Flask, templates, static)
-/data                 # Volume persistant (DATA_DIR)
-├── config.json       # Configuration de l'application et sécurité
-├── cache.json        # Cache de la page d'accueil
-├── monitored.json    # Suivi des artistes et playlists
-├── artists.csv       # Import/liste d'artistes (optionnel)
+/app                  # Python application code (Flask, templates, static)
+/data                 # Persistent volume (DATA_DIR)
+├── config.json       # Application and security settings
+├── cache.json        # Homepage cache
+├── monitored.json    # Monitored artists and playlists
+├── artists.csv       # Optional artist list / CSV import
 ├── download_history.json
-├── uploads/          # Dossier temporaire pour les uploads audio
-└── temp/             # Dossier temporaire de traitement
-/music                # Bibliothèque musicale organisée
+├── uploads/          # Temporary folder for audio uploads
+└── temp/             # Temporary processing folder
+/music                # Organized music library
 ```
 
 ---
 
 ## Build & CI
 
-À chaque `push` sur la branche `main`, le workflow GitHub Actions [`.github/workflows/docker.yml`](.github/workflows/docker.yml) construit et publie automatiquement l'image sur GitHub Container Registry :
+On every push to the `main` branch, the GitHub Actions workflow [`.github/workflows/docker.yml`](.github/workflows/docker.yml) automatically builds and publishes the container image to GitHub Container Registry:
 
 ```text
 ghcr.io/razordarkamg/deemonweb:latest
@@ -100,11 +108,23 @@ ghcr.io/razordarkamg/deemonweb:latest
 
 ---
 
-## Crédits
+## Credits
 
-Ce projet s'appuie sur le travail de la communauté open-source :
+This project builds upon the work of the open-source community:
 
-- **[deemon](https://github.com/digitalec/deemon)** — outil de suivi des nouvelles sorties d'artistes
-- **[bambanah/deemix](https://github.com/bambanah/deemix)** — projet Deemix maintenu par Bambanah (initialement créé par RemixDev)
-- **[Flask](https://flask.palletsprojects.com/)** & **[Waitress](https://docs.pylonsproject.org/projects/waitress/)** — serveur web Python
-- **[FFmpeg](https://ffmpeg.org/)**, **[Mutagen](https://mutagen.readthedocs.io/)** & **[eyeD3](https://eyed3.readthedocs.io/)** — traitement audio et métadonnées
+- **[deemon](https://github.com/digitalec/deemon)** — automated artist release monitoring tool
+- **[bambanah/deemix](https://github.com/bambanah/deemix)** — revived Deemix project maintained by Bambanah (originally created by RemixDev)
+- **[Flask](https://flask.palletsprojects.com/)** & **[Waitress](https://docs.pylonsproject.org/projects/waitress/)** — Python web framework and WSGI server
+- **[FFmpeg](https://ffmpeg.org/)**, **[Mutagen](https://mutagen.readthedocs.io/)** & **[eyeD3](https://eyed3.readthedocs.io/)** — audio processing and metadata tagging
+
+---
+
+## Support
+
+If you find this project useful, you can support its development on Ko-fi:
+
+<p>
+  <a href="https://ko-fi.com/razoramg" target="_blank">
+    <img height="36" src="https://storage.ko-fi.com/cdn/kofi6.png?v=6" alt="Support me on Ko-fi" />
+  </a>
+</p>
