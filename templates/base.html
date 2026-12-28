@@ -114,23 +114,7 @@
 <div class="nav-overlay" id="navOverlay"></div>
 
 <header class="topbar">
-  <a class="brand" href="{{ url_for('home') }}" aria-label="DeemonWeb Home">
-    <img src="{{ url_for('static', filename='images/logo-banner.png') }}" alt="DeemonWeb" class="brand-logo"/>
-  </a>
-
-  <div class="topbar-right">
-    {% if request.endpoint != 'welcome' %}
-    <form class="searchbar desktop-only" action="{{ url_for('search_view') }}" method="get">
-      <input name="q" type="search" placeholder="{{ t('nav.search_placeholder') }}" value="{{ q|default('') }}"/>
-      <button type="submit">{{ t('nav.search') }}</button>
-    </form>
-    {% else %}
-    <div class="searchbar desktop-only" style="opacity: 0.5;">
-      <input type="search" placeholder="Search will be available after setup" disabled/>
-      <button type="button" disabled>Search</button>
-    </div>
-    {% endif %}
-
+  <div class="topbar-left">
     <div class="hamburger-menu" id="hamburgerMenu">
       <button class="hamburger-toggle" id="hamburgerToggle" aria-label="Menu">
         <span class="hamburger-line"></span>
@@ -138,6 +122,24 @@
         <span class="hamburger-line"></span>
       </button>
     </div>
+
+    <a class="brand" href="{{ url_for('home') }}" aria-label="DeemonWeb Home">
+      <img src="{{ url_for('static', filename='images/logo-banner.png') }}" alt="DeemonWeb" class="brand-logo"/>
+    </a>
+  </div>
+
+  <div class="topbar-right">
+    {% if request.endpoint != 'welcome' %}
+    <form class="header-search" action="{{ url_for('search_view') }}" method="get" role="search">
+      <input name="q" type="search" placeholder="{{ t('nav.header_search_placeholder') }}" value="{{ q|default('') }}" aria-label="{{ t('nav.search') }}"/>
+      <button type="submit" class="header-search-btn" aria-label="{{ t('nav.search') }}" title="{{ t('nav.search') }}">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+      </button>
+    </form>
+    {% endif %}
   </div>
 </header>
 
@@ -146,7 +148,14 @@
 </main>
 
 <footer class="footer">
-  <span>© DeemonWeb</span>
+  <div class="footer-left">
+    <span>© DeemonWeb</span>
+    <span class="footer-powered">
+      <span class="footer-powered-label">{{ t('footer.powered_by') }}</span>
+      <a class="footer-credit-link" href="https://deemix.org/" target="_blank" rel="noopener" title="deemix.org">Deemix</a>
+      <a class="footer-credit-link" href="https://digitalec.github.io/deemon/" target="_blank" rel="noopener" title="Deemon">Deemon</a>
+    </span>
+  </div>
   {% if request.endpoint != 'welcome' %}
   <div class="footer-buttons">
     <button id="refreshCacheBtn" title="{{ t('footer.check_now') }}">{{ t('footer.check_now') }}</button>

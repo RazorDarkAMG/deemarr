@@ -2,63 +2,6 @@
 {% block content %}
 <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
 
-<section class="hero" data-parallax>
-<style>
-/* Deemix button: match Search pill but with 50% opacity */
-.btn-deemix{
-  background: rgba(255, 0, 92, 0.5); /* pink @ 50% */
-  color:#fff;
-  border: none;
-  border-radius: 999px;
-  padding: 10px 18px;
-  font-weight: 700;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  gap: .35rem;
-  box-shadow: 0 0 0 1px rgba(255,255,255,0.06) inset;
-}
-.btn-deemix:hover{ filter: brightness(1.04); }
-</style>
-
-  <div class="hero-bg"></div>
-  <div class="hero-inner">
-    <div class="hero-eyebrow">{{ t('home.spotlight') }}</div>
-    {% set greetings_pool = [
-  "Welcome back, let's find your next vibe.",
-  "Good to see you — ready for some music?",
-  "Welcome! Your soundtrack starts here.",
-  "Hey there, DJ of your life.",
-  "Your next favorite track is waiting…",
-  "Press play on happiness.",
-  "Your music world, your way.",
-  "A warm welcome this week — let's make it sound better.",
-  "New season, new music. Welcome!"
-] %}
-<h1 class="hero-title">{{ greetings_pool | random }}</h1>
-    {% set subs_pool = [
-  "Pick a playlist to start listening.",
-  "Hand-picked tracks and fresh releases for you.",
-  "Spin up something new today.",
-  "Discover hits, deep cuts, and everything between.",
-  "Queue it up and enjoy."
-] %}
-<p class="hero-sub">{{ subs_pool | random }}</p>
-    
-<div class="hero-cta" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:6px">
-  <span class="fineprint" style="opacity:.8">Powered by</span>
-  <a class="btn" href="https://deemix.org/" target="_blank" rel="noopener" title="deemix.org">
-    <span style="font-weight:700">Deemix</span>
-    <span class="fineprint" style="margin-left:6px;opacity:.8"></span>
-  </a>
-  <a class="btn btn-ghost" href="https://digitalec.github.io/deemon/" target="_blank" rel="noopener" title="Deemon">
-    <span style="font-weight:700">Deemon</span>
-  </a>
-</div>
-
-  </div>
-</section>
-
 {% if not library_scanned %}
 <div class="library-prompt-banner" id="libraryPromptBanner" role="region" aria-label="Initial library scan">
   <div class="library-prompt-text">
@@ -271,35 +214,6 @@
   }
   setInterval(refreshTicker, 30000);
 })();
-</script>
-
-<script id="heroGreetingRandomizer">
-document.addEventListener("DOMContentLoaded", () => {
-  const titleEl = document.querySelector(".hero-title");
-  const subEl = document.querySelector(".hero-sub");
-  if (!titleEl) return;
-  const titles = [
-    "Welcome back, let's find your next vibe.",
-    "Good to see you — ready for some music?",
-    "Welcome! Your soundtrack starts here.",
-    "Hey there, DJ of your life.",
-    "Your next favorite track is waiting…",
-    "Press play on happiness.",
-    "Your music world, your way.",
-    "A warm welcome this week — let's make it sound better.",
-    "New season, new music. Welcome!"
-  ];
-  const subs = [
-    "Pick a playlist to start listening.",
-    "Hand-picked tracks and fresh releases for you.",
-    "Spin up something new today.",
-    "Discover hits, deep cuts, and everything between.",
-    "Queue it up and enjoy."
-  ];
-  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
-  titleEl.textContent = pick(titles);
-  if (subEl) subEl.textContent = pick(subs);
-});
 </script>
 
 {% endblock %}
