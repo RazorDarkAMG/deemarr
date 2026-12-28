@@ -22,8 +22,8 @@
       <div class="logo-ring"></div>
       <div class="logo-center"><img src="{{ url_for('static', filename='css/icons/icon-256.png') }}" alt="DeemonWeb" style="width:64px;height:64px;object-fit:contain;"></div>
     </div>
-    <h1 class="welcome-title">Welcome to DeemonWeb</h1>
-    <p class="welcome-subtitle">Let's set up your music experience in just a few steps</p>
+    <h1 class="welcome-title">{{ t('welcome.title') }}</h1>
+    <p class="welcome-subtitle">{{ t('welcome.subtitle') }}</p>
   </div>
 
   <!-- Setup Form -->
@@ -35,8 +35,8 @@
       <div class="step active" data-step="1">
         <div class="step-header">
           <div class="step-number">1</div>
-          <h2>Basic Setup</h2>
-          <p>Choose your server port</p>
+          <h2>{{ t('welcome.step_basic') }}</h2>
+          <p>{{ t('welcome.step_basic_sub') }}</p>
         </div>
         
         <div class="form-grid">
@@ -56,8 +56,8 @@
       <div class="step" data-step="2">
         <div class="step-header">
           <div class="step-number">2</div>
-          <h2>Deezer Integration</h2>
-          <p>Connect your Deezer account for downloading</p>
+          <h2>{{ t('welcome.step_deezer') }}</h2>
+          <p>{{ t('welcome.step_deezer_sub') }}</p>
         </div>
         
         <div class="form-group">
@@ -87,8 +87,8 @@
       <div class="step" data-step="3">
         <div class="step-header">
           <div class="step-number">3</div>
-          <h2>Security Setup</h2>
-          <p>Create your admin account</p>
+          <h2>{{ t('welcome.step_security') }}</h2>
+          <p>{{ t('welcome.step_security_sub') }}</p>
         </div>
         
         <div class="form-grid">
@@ -137,7 +137,7 @@
       <!-- Navigation -->
       <div class="step-navigation">
         <button type="button" class="btn btn-secondary" id="prevBtn" style="display: none;">
-          ← Previous
+          {{ t('welcome.previous') }}
         </button>
         <div class="step-progress">
           <div class="progress-bar">
@@ -146,10 +146,10 @@
           <span class="progress-text" id="progressText">Step 1 of 3</span>
         </div>
         <button type="button" class="btn btn-primary" id="nextBtn">
-          Next →
+          {{ t('welcome.next') }}
         </button>
         <button type="submit" class="btn btn-success" id="finishBtn" style="display: none;">
-          🚀 Complete Setup
+          🚀 {{ t('welcome.complete_setup') }}
         </button>
       </div>
     </form>

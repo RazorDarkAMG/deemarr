@@ -71,7 +71,7 @@
           data-entity-id="{{ meta.id }}"
           data-entity-name="{{ meta.name }}"
           aria-pressed="{{ 'true' if is_monitored else 'false' }}">
-          {{ 'Monitored' if is_monitored else 'Monitor' }}
+          {{ t('artist.monitored') if is_monitored else t('artist.monitor') }}
         </button>
       </div>
 
@@ -93,13 +93,13 @@
         {% endif %}
         {% if meta.rank %}
           <div class="info-item">
-            <div class="info-eyebrow">Popularity</div>
+            <div class="info-eyebrow">{{ t('artist.popularity') }}</div>
             <div class="info-main">Rank #{{ meta.rank }}</div>
           </div>
         {% endif %}
         {% if meta.nb_fan %}
           <div class="info-item">
-            <div class="info-eyebrow">Followers</div>
+            <div class="info-eyebrow">{{ t('artist.followers') }}</div>
             <div class="info-main">{{ '{:,}'.format(meta.nb_fan) }}</div>
           </div>
         {% endif %}
@@ -174,7 +174,7 @@
 <!-- Albums moved under Similar -->
 <section style="margin-top:18px">
   <div class="section-head" style="display:flex;align-items:baseline;justify-content:space-between;">
-    <h2 class="album-title" style="font-size:18px;">All albums</h2>
+    <h2 class="album-title" style="font-size:18px;">{{ t('artist.all_albums') }}</h2>
   </div>
   <div class="row row-scroll">
     {% for r in albums or [] %}
@@ -183,7 +183,7 @@
         <img class="thumb" loading="lazy" src="{{ r.cover_xl or r.cover_big or r.cover }}" alt="{{ r.title }}"/>
       </div>
       <div class="title ellipsis">{{ r.title }}</div>
-      {% if r.in_library %}<span class="in-library-badge">In library</span>{% endif %}
+      {% if r.in_library %}<span class="in-library-badge">{{ t('artist.in_library') }}</span>{% endif %}
       <div class="sub muted">{{ r.release_date }}</div>
     </a>
     {% else %}
@@ -206,7 +206,7 @@
     <img class="thumb" src="{{ meta.picture_small or meta.picture }}" alt="{{ meta.name }}" style="width:24px;height:24px;border-radius:6px;object-fit:cover;">
     <div class="name" style="font-weight:800">{{ meta.name }}</div>
     <div class="spacer" style="flex:1"></div>
-    <button class="btn pill-btn {{ 'monitoring' if is_monitored else '' }}" data-monitor-button data-type="artist" data-entity-id="{{ meta.id }}" data-entity-name="{{ meta.name }}" aria-pressed="{{ 'true' if is_monitored else 'false' }}">{{ 'Monitored' if is_monitored else 'Monitor' }}</button>
+    <button class="btn pill-btn {{ 'monitoring' if is_monitored else '' }}" data-monitor-button data-type="artist" data-entity-id="{{ meta.id }}" data-entity-name="{{ meta.name }}" aria-pressed="{{ 'true' if is_monitored else 'false' }}">{{ t('artist.monitored') if is_monitored else t('artist.monitor') }}</button>
   </div>
 </div>
 

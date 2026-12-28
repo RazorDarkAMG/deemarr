@@ -1,0 +1,101 @@
+"""
+Lightweight i18n helper for DeemonWeb UI strings.
+
+STRICT RULE:
+Only static UI labels, buttons, navigation, forms, badges, and notifications
+may be translated via t(). NEVER pass Deezer artist names, album titles,
+track titles, or local file/folder names through translation.
+"""
+import json
+import os
+
+from .constants import APP_DIR
+
+TRANSLATIONS_DIR = os.path.join(APP_DIR, "translations")
+
+SUPPORTED_LANGUAGES = [
+    ("en", "English"),
+    ("fr", "Français"),
+    ("es", "Español"),
+    ("de", "Deutsch"),
+    ("it", "Italiano"),
+    ("pt", "Português"),
+]
+SUPPORTED_LANGUAGE_CODES = {code for code, _ in SUPPORTED_LANGUAGES}
+DEFAULT_LANGUAGE = "en"
+
+_CACHE = {}
+
+JS_KEYS = (
+    "artist.monitor",
+    "artist.monitored",
+    "artist.unmonitor",
+    "artist.updating",
+    "artist.now_monitoring",
+    "artist.already_monitoring",
+    "artist.stopped_monitoring",
+    "settings.scan_library",
+    "settings.scanning",
+    "settings.not_scanned",
+    "settings.last_scan",
+    "settings.scan_complete",
+    "settings.counting_files",
+    "settings.files",
+    "settings.scan_already_running",
+    "settings.scan_failed",
+)
+
+
+def _load_locale(lang):
+    code = lang if lang in SUPPORTED_LANGUAGE_CODES else DEFAULT_LANGUAGE
+    if code in _CACHE:
+        return _CACHE[code]
+    path = os.path.join(TRANSLATIONS_DIR, f"{code}.json")
+    data = {}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            loaded = json.load(f)
+            if isinstance(loaded, dict):
+                data = loaded
+    except Exception:
+        data = {}
+    _CACHE[code] = data
+    return data
+
+
+def get_current_language(cfg=None):
+    """Return active UI language code from config (defaults to 'en')."""
+    try:
+        if cfg is None:
+            from .config import config_exists, load_cfg
+            if config_exists():
+                cfg = load_cfg()
+            else:
+                cfg = {}
+        lang = (cfg.get("language") or DEFAULT_LANGUAGE).strip().lower()
+        return lang if lang in SUPPORTED_LANGUAGE_CODES else DEFAULT_LANGUAGE
+    except Exception:
+        return DEFAULT_LANGUAGE
+
+
+def translate(key, lang=None, **kwargs):
+    """Translate a static UI key to the active language with English fallback."""
+    active = lang if lang in SUPPORTED_LANGUAGE_CODES else get_current_language()
+    catalog = _load_locale(active)
+    text = catalog.get(key)
+    if text is None and active != DEFAULT_LANGUAGE:
+        text = _load_locale(DEFAULT_LANGUAGE).get(key)
+    if text is None:
+        text = key
+    if kwargs:
+        try:
+            return text.format(**kwargs)
+        except Exception:
+            return text
+    return text
+
+
+def get_js_translations(lang=None):
+    """Return subset of UI strings needed by client-side JavaScript."""
+    active = lang if lang in SUPPORTED_LANGUAGE_CODES else get_current_language()
+    return {k: translate(k, lang=active) for k in JS_KEYS}

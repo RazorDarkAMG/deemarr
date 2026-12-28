@@ -211,6 +211,7 @@ def create_initial_config(form_data):
     config = {
         "port": int(form_data.get("port", 9444)),
         "host": "0.0.0.0",
+        "language": "en",
         "deezer_arl": (form_data.get("deezer_arl") or "").strip(),
         "integrations": {},
         "featured_playlists": [],
@@ -281,6 +282,7 @@ def ensure_security_defaults(cfg):
     cache_cfg.setdefault("homepage_limit", 12)
     cache_cfg.setdefault("homepage_refresh_minutes", 180)
     
+    cfg.setdefault("language", "en")
     cfg.setdefault("featured_playlists", [])
     
     youtube = cfg.setdefault("youtube", {})

@@ -3,14 +3,14 @@
 
 <div class="settings-wrapper">
   <div class="settings-header">
-    <h1>Settings</h1>
-    <p class="subtitle">Configure your music experience</p>
+    <h1>{{ t('settings.title') }}</h1>
+    <p class="subtitle">{{ t('settings.subtitle') }}</p>
   </div>
 
   {% if saved %}
     <div class="alert alert-success">
       <i class="icon-check"></i>
-      Settings saved successfully!
+      {{ t('settings.saved') }}
     </div>
   {% endif %}
 
@@ -23,33 +23,43 @@
 
   <div class="settings-tabs">
     <div class="tab-nav">
-      <button class="tab-btn active" data-tab="general">General</button>
-      <button class="tab-btn" data-tab="youtube">YouTube</button>
-      <button class="tab-btn" data-tab="upload">Upload</button>
-      <button class="tab-btn" data-tab="paths">Paths</button>
-      <button class="tab-btn" data-tab="library">Library</button>
-      <button class="tab-btn" data-tab="integrations">Integrations</button>
-      <button class="tab-btn" data-tab="cache">Cache</button>
-      <button class="tab-btn" data-tab="security">Security</button>
-      <button class="tab-btn" data-tab="credentials">Credentials</button>
+      <button class="tab-btn active" data-tab="general">{{ t('settings.tab_general') }}</button>
+      <button class="tab-btn" data-tab="youtube">{{ t('settings.tab_youtube') }}</button>
+      <button class="tab-btn" data-tab="upload">{{ t('settings.tab_upload') }}</button>
+      <button class="tab-btn" data-tab="paths">{{ t('settings.tab_paths') }}</button>
+      <button class="tab-btn" data-tab="library">{{ t('settings.tab_library') }}</button>
+      <button class="tab-btn" data-tab="integrations">{{ t('settings.tab_integrations') }}</button>
+      <button class="tab-btn" data-tab="cache">{{ t('settings.tab_cache') }}</button>
+      <button class="tab-btn" data-tab="security">{{ t('settings.tab_security') }}</button>
+      <button class="tab-btn" data-tab="credentials">{{ t('settings.tab_credentials') }}</button>
     </div>
 
     <!-- General Settings -->
     <div class="tab-content active" id="general">
       <div class="settings-section">
-        <h2>General Settings</h2>
+        <h2>{{ t('settings.general_title') }}</h2>
         <form method="post" class="settings-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="__action" value="save-general">
 
           <div class="form-group">
-            <label for="featured_playlists">Featured Playlists</label>
-            <textarea name="featured_playlists" id="featured_playlists" class="form-control" rows="3" 
-                      placeholder="Enter playlist IDs or URLs, separated by commas">{{ (cfg.get('featured_playlists', []) | join(', ')) }}</textarea>
-            <small class="form-help">Add playlist IDs or full Deezer URLs, separated by commas</small>
+            <label for="language">{{ t('settings.language') }}</label>
+            <select name="language" id="language" class="form-control">
+              {% for code, label in supported_languages %}
+              <option value="{{ code }}" {% if cfg.get('language', 'en') == code %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <small class="form-help">{{ t('settings.language_help') }}</small>
           </div>
 
-          <button type="submit" class="btn btn-primary">Save General Settings</button>
+          <div class="form-group">
+            <label for="featured_playlists">{{ t('settings.featured_playlists') }}</label>
+            <textarea name="featured_playlists" id="featured_playlists" class="form-control" rows="3" 
+                      placeholder="{{ t('settings.featured_playlists_help') }}">{{ (cfg.get('featured_playlists', []) | join(', ')) }}</textarea>
+            <small class="form-help">{{ t('settings.featured_playlists_help') }}</small>
+          </div>
+
+          <button type="submit" class="btn btn-primary">{{ t('settings.save_general') }}</button>
         </form>
       </div>
     </div>
@@ -260,29 +270,29 @@
     <!-- Library Scan Settings -->
     <div class="tab-content" id="library">
       <div class="settings-section">
-        <h2>Library Scan</h2>
+        <h2>{{ t('settings.library_scan_title') }}</h2>
         <p class="form-help" style="margin-bottom: 16px;">
-          Scan <code>/music</code> in read-only mode to index local artists and albums into <code>/data/library_index.json</code> and avoid duplicate downloads.
+          {{ t('settings.library_scan_help') }}
         </p>
 
         <div class="library-scan-stats" id="libraryScanStats">
           <div class="library-stat-card">
             <div class="library-stat-value" id="libStatArtists">—</div>
-            <div class="library-stat-label">Artists</div>
+            <div class="library-stat-label">{{ t('settings.artists') }}</div>
           </div>
           <div class="library-stat-card">
             <div class="library-stat-value" id="libStatAlbums">—</div>
-            <div class="library-stat-label">Albums</div>
+            <div class="library-stat-label">{{ t('settings.albums') }}</div>
           </div>
           <div class="library-stat-card">
             <div class="library-stat-value" id="libStatTracks">—</div>
-            <div class="library-stat-label">Audio Files</div>
+            <div class="library-stat-label">{{ t('settings.audio_files') }}</div>
           </div>
         </div>
 
         <div class="library-progress-box" id="libProgressBox" style="display: none;">
           <div class="library-progress-header">
-            <span id="libProgressCounter">0 / 0 files</span>
+            <span id="libProgressCounter">0 / 0 {{ t('settings.files') }}</span>
             <span id="libProgressPercent">0%</span>
           </div>
           <div class="library-progress-track">
@@ -292,11 +302,11 @@
         </div>
 
         <p class="form-help" id="libLastScanText" style="margin-bottom: 18px;">
-          Last scan: checking status…
+          {{ t('settings.last_scan') }}: …
         </p>
 
         <button type="button" id="scanLibraryBtn" class="btn btn-primary">
-          Scan Library
+          {{ t('settings.scan_library') }}
         </button>
       </div>
     </div>

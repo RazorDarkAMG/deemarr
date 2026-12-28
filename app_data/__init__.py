@@ -42,6 +42,13 @@ from .library_scanner import (
     is_album_in_library,
     annotate_albums_with_library,
 )
+from .i18n import (
+    SUPPORTED_LANGUAGES,
+    SUPPORTED_LANGUAGE_CODES,
+    get_current_language,
+    translate,
+    get_js_translations,
+)
 from .deemix import deemix_download, monitor_artist, monitor_playlist, parse_recent_tracks
 from .log_parser import get_recent_downloads, parse_deemon_log  # NEW: Log parser for recent downloads
 from .monitoring import (
@@ -115,6 +122,12 @@ __all__ = [
     'get_library_status',
     'is_album_in_library',
     'annotate_albums_with_library',
+    # i18n
+    'SUPPORTED_LANGUAGES',
+    'SUPPORTED_LANGUAGE_CODES',
+    'get_current_language',
+    'translate',
+    'get_js_translations',
     
     # Deemix
     'deemix_download',

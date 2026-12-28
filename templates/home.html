@@ -23,7 +23,7 @@
 
   <div class="hero-bg"></div>
   <div class="hero-inner">
-    <div class="hero-eyebrow">Spotlight</div>
+    <div class="hero-eyebrow">{{ t('home.spotlight') }}</div>
     {% set greetings_pool = [
   "Welcome back, let's find your next vibe.",
   "Good to see you — ready for some music?",
@@ -63,19 +63,19 @@
 <div class="library-prompt-banner" id="libraryPromptBanner" role="region" aria-label="Initial library scan">
   <div class="library-prompt-text">
     {% if library_scan_running %}
-      <div class="library-prompt-title">Scan in progress…</div>
-      <div class="library-prompt-sub">Indexing <code>/music</code> in read-only mode to detect your existing albums.</div>
+      <div class="library-prompt-title">{{ t('home.scan_banner_running_title') }}</div>
+      <div class="library-prompt-sub">{{ t('home.scan_banner_running_sub') }}</div>
     {% else %}
-      <div class="library-prompt-title">Index your local library first</div>
-      <div class="library-prompt-sub">Run a quick read-only scan of <code>/music</code> before monitoring or downloading to avoid duplicates.</div>
+      <div class="library-prompt-title">{{ t('home.scan_banner_title') }}</div>
+      <div class="library-prompt-sub">{{ t('home.scan_banner_sub') }}</div>
     {% endif %}
   </div>
   <div class="library-prompt-actions">
     {% if library_scan_running %}
-      <a class="btn btn-primary" href="{{ url_for('settings') }}#library">View live progress</a>
+      <a class="btn btn-primary" href="{{ url_for('settings') }}#library">{{ t('home.view_progress') }}</a>
     {% else %}
-      <button type="button" class="btn btn-primary" id="homeScanLibraryBtn">Scan library now</button>
-      <button type="button" class="btn library-prompt-dismiss" id="homeDismissLibraryBanner" title="Dismiss for this session">Later ×</button>
+      <button type="button" class="btn btn-primary" id="homeScanLibraryBtn">{{ t('home.scan_now') }}</button>
+      <button type="button" class="btn library-prompt-dismiss" id="homeDismissLibraryBanner" title="{{ t('home.later') }}">{{ t('home.later') }}</button>
     {% endif %}
   </div>
 </div>
@@ -127,7 +127,7 @@
 
 <section class="section">
   <div class="section-head">
-    <h2 class="section-title">Spotlight: Trending Artists</h2>
+    <h2 class="section-title">{{ t('home.trending_artists') }}</h2>
   </div>
   <div class="avatar-row scroll-x" data-skeleton-imgs>
     {% for a in (trending_artists or [])[:12] %}
@@ -148,7 +148,7 @@
 
 <section class="section">
   <div class="section-head">
-    <h2 class="section-title">Trending now</h2>
+    <h2 class="section-title">{{ t('home.trending_now') }}</h2>
   </div>
   <div class="album-row scroll-x" data-skeleton-imgs>
     {% for al in (trending_albums or [])[:20] %}
@@ -174,7 +174,7 @@
 
 <section class="section">
   <div class="section-head">
-    <h2 class="section-title">Random Community Playlists</h2>
+    <h2 class="section-title">{{ t('home.community_playlists') }}</h2>
   </div>
   <div class="album-row scroll-x" data-skeleton-imgs>
     {% for p in (community_playlists or [])[:20] %}
@@ -196,8 +196,8 @@
 
 <section class="section">
   <div class="section-head">
-    <h2 class="section-title">Recently Downloaded</h2>
-    <div class="hint">Auto-updates after downloads</div>
+    <h2 class="section-title">{{ t('home.recently_downloaded') }}</h2>
+    <div class="hint">{{ t('home.auto_updates') }}</div>
   </div>
   {% if recent_downloads %}
   <div class="grid" data-skeleton-imgs>
@@ -212,14 +212,14 @@
     {% endfor %}
   </div>
   {% else %}
-  <div class="empty-section-card">No recent downloads yet — search for an artist or album to start downloading.</div>
+  <div class="empty-section-card">{{ t('home.no_recent_downloads') }}</div>
   {% endif %}
 </section>
 
 <section class="section">
   <div class="section-head">
-    <h2 class="section-title">Discover</h2>
-    <div class="hint">Hand-picked playlists</div>
+    <h2 class="section-title">{{ t('home.discover') }}</h2>
+    <div class="hint">{{ t('home.hand_picked') }}</div>
   </div>
   {% if featured_playlists %}
   <div class="playlist-row scroll-x">
@@ -232,7 +232,7 @@
     {% endfor %}
   </div>
   {% else %}
-  <div class="empty-section-card">No featured playlists configured yet — add playlists in Settings to populate Discover.</div>
+  <div class="empty-section-card">{{ t('home.no_featured_playlists') }}</div>
   {% endif %}
 </section>
 

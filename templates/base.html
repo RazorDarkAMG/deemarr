@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ current_lang|default('en') }}">
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
@@ -35,6 +35,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/date-modal.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/csv-import.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/design-system.css') }}">
+  <script>window.I18N = {{ i18n_js | tojson }};</script>
 </head>
 
 <body class="theme-dark">
@@ -59,38 +60,38 @@
     {% if request.endpoint != 'welcome' %}
     <div class="nav-links">
       <a href="{{ url_for('home') }}" class="nav-link {{ 'active' if request.endpoint=='home' else '' }}">
-        <span class="nav-text">Home</span>
+        <span class="nav-text">{{ t('nav.home') }}</span>
         <span class="nav-arrow">></span>
       </a>
       <a href="{{ url_for('genres_home') }}" class="nav-link {{ 'active' if request.endpoint=='genres_home' else '' }}">
-        <span class="nav-text">Genres</span>
+        <span class="nav-text">{{ t('nav.genres') }}</span>
         <span class="nav-arrow">></span>
       </a>
       <a href="{{ url_for('monitoring_dashboard') }}" class="nav-link {{ 'active' if request.endpoint=='monitoring_dashboard' else '' }}">
-        <span class="nav-text">Monitoring</span>
+        <span class="nav-text">{{ t('nav.monitoring') }}</span>
         <span class="nav-arrow">></span>
       </a>
       <a href="{{ url_for('youtube') }}" class="nav-link {{ 'active' if request.endpoint=='youtube' else '' }}">
-        <span class="nav-text">YouTube</span>
+        <span class="nav-text">{{ t('nav.youtube') }}</span>
         <span class="nav-arrow">></span>
       </a>
       <a href="{{ url_for('upload') }}" class="nav-link {{ 'active' if request.endpoint=='upload' else '' }}">
-        <span class="nav-text">Upload</span>
+        <span class="nav-text">{{ t('nav.upload') }}</span>
         <span class="nav-arrow">></span>
       </a>
       <a href="{{ url_for('settings') }}" class="nav-link {{ 'active' if request.endpoint=='settings' else '' }}">
-        <span class="nav-text">Settings</span>
+        <span class="nav-text">{{ t('nav.settings') }}</span>
         <span class="nav-arrow">></span>
       </a>
       <a href="{{ url_for('logout') }}" class="nav-link">
-        <span class="nav-text">Logout</span>
+        <span class="nav-text">{{ t('nav.logout') }}</span>
         <span class="nav-arrow">></span>
       </a>
     </div>
     {% else %}
     <div class="nav-links">
       <span class="nav-link disabled">
-        <span class="nav-text">Complete Setup First</span>
+        <span class="nav-text">{{ t('nav.complete_setup') }}</span>
       </span>
     </div>
     {% endif %}
@@ -98,8 +99,8 @@
     {% if request.endpoint != 'welcome' %}
     <div class="nav-search">
       <form action="{{ url_for('search_view') }}" method="get">
-        <input name="q" type="search" placeholder="Search artists, albums..." value="{{ q|default('') }}"/>
-        <button type="submit">Search</button>
+        <input name="q" type="search" placeholder="{{ t('nav.search_placeholder_short') }}" value="{{ q|default('') }}"/>
+        <button type="submit">{{ t('nav.search') }}</button>
       </form>
     </div>
     {% endif %}
@@ -120,8 +121,8 @@
   <div class="topbar-right">
     {% if request.endpoint != 'welcome' %}
     <form class="searchbar desktop-only" action="{{ url_for('search_view') }}" method="get">
-      <input name="q" type="search" placeholder="Quick Search artists, albums, playlists…" value="{{ q|default('') }}"/>
-      <button type="submit">Search</button>
+      <input name="q" type="search" placeholder="{{ t('nav.search_placeholder') }}" value="{{ q|default('') }}"/>
+      <button type="submit">{{ t('nav.search') }}</button>
     </form>
     {% else %}
     <div class="searchbar desktop-only" style="opacity: 0.5;">
@@ -148,9 +149,9 @@
   <span>© DeemonWeb</span>
   {% if request.endpoint != 'welcome' %}
   <div class="footer-buttons">
-    <button id="refreshCacheBtn" title="Check now">Check now</button>
-    <button id="checkByDateBtn" title="Check by date" class="btn-secondary">Check by Date</button>
-    <button id="importCsvBtn" title="Import artists from CSV" class="btn-secondary">Import CSV</button>
+    <button id="refreshCacheBtn" title="{{ t('footer.check_now') }}">{{ t('footer.check_now') }}</button>
+    <button id="checkByDateBtn" title="{{ t('footer.check_by_date') }}" class="btn-secondary">{{ t('footer.check_by_date') }}</button>
+    <button id="importCsvBtn" title="{{ t('footer.import_csv') }}" class="btn-secondary">{{ t('footer.import_csv') }}</button>
   </div>
   {% endif %}
 </footer>

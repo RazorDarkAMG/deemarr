@@ -9,6 +9,16 @@
     } catch(e){ return ''; }
   }
 
+  function tr(key, fallback, vars) {
+    let text = (window.I18N && window.I18N[key]) || fallback || key;
+    if (vars) {
+      for (const [k, v] of Object.entries(vars)) {
+        text = text.replace(`{${k}}`, String(v));
+      }
+    }
+    return text;
+  }
+
   function showNotice(message, type = "info", duration = 3200) {
     const text = String(message || "");
     if (!text) return;
@@ -114,11 +124,11 @@
       btn.classList.add('pill-btn');
       if (action === 'add') {
         btn.classList.add('monitoring');
-        btn.textContent = 'Monitored';
+        btn.textContent = tr('artist.monitored', 'Monitored');
         btn.setAttribute('aria-pressed', 'true');
       } else {
         btn.classList.remove('monitoring');
-        btn.textContent = 'Monitor';
+        btn.textContent = tr('artist.monitor', 'Monitor');
         btn.setAttribute('aria-pressed', 'false');
       }
     });
@@ -133,11 +143,11 @@
       btn.classList.add("pill-btn");
       if (monitored) {
         btn.classList.add("monitoring");
-        btn.textContent = "Monitored";
+        btn.textContent = tr('artist.monitored', 'Monitored');
         btn.setAttribute("aria-pressed", "true");
       } else {
         btn.classList.remove("monitoring");
-        btn.textContent = "Monitor";
+        btn.textContent = tr('artist.monitor', 'Monitor');
         btn.setAttribute("aria-pressed", "false");
       }
     });
@@ -149,7 +159,7 @@
       const btn = ev.target && ev.target.closest ? ev.target.closest("[data-monitor-button]") : null;
       if (!btn || btn.disabled) return;
       if (btn.classList.contains("monitoring")) {
-        btn.textContent = "Unmonitor";
+        btn.textContent = tr('artist.unmonitor', 'Unmonitor');
       }
     }, true);
 
@@ -157,7 +167,7 @@
       const btn = ev.target && ev.target.closest ? ev.target.closest("[data-monitor-button]") : null;
       if (!btn || btn.disabled) return;
       if (btn.classList.contains("monitoring")) {
-        btn.textContent = "Monitored";
+        btn.textContent = tr('artist.monitored', 'Monitored');
       }
     }, true);
 
@@ -183,7 +193,7 @@
       const action = wasMonitored ? "remove" : "add";
 
       // Set button to updating state
-      btn.textContent = "Updating...";
+      btn.textContent = tr('artist.updating', 'Updating...');
       btn.disabled = true;
       btn.setAttribute("aria-busy", "true");
 
@@ -193,11 +203,11 @@
         if (result && result.ok) {
           if (action === "add") {
             btn.classList.add("monitoring");
-            btn.textContent = "Monitored";
+            btn.textContent = tr('artist.monitored', 'Monitored');
             btn.setAttribute("aria-pressed", "true");
           } else {
             btn.classList.remove("monitoring");
-            btn.textContent = "Monitor";
+            btn.textContent = tr('artist.monitor', 'Monitor');
             btn.setAttribute("aria-pressed", "false");
           }
           
@@ -208,23 +218,23 @@
           
           if (action === "add") {
             if (result.already_monitored) {
-              showNotice(`Already monitoring ${name}`, "info", 2400);
+              showNotice(tr('artist.already_monitoring', 'Already monitoring {name}', { name }), "info", 2400);
             } else {
-              showNotice(`Now monitoring ${name} for new releases`, "success", 2400);
+              showNotice(tr('artist.now_monitoring', 'Now monitoring {name} for new releases', { name }), "success", 2400);
             }
           } else {
-            showNotice(`Stopped monitoring ${name}`, "info", 2400);
+            showNotice(tr('artist.stopped_monitoring', 'Stopped monitoring {name}', { name }), "info", 2400);
           }
         } else {
           // Restore previous state and surface real backend error via toast
-          btn.textContent = wasMonitored ? "Monitored" : "Monitor";
+          btn.textContent = wasMonitored ? tr('artist.monitored', 'Monitored') : tr('artist.monitor', 'Monitor');
           const rawDetail = (result && (result.error || result.stderr || result.stdout)) || "";
           const errorMsg = String(rawDetail).trim() || `Failed to ${action} monitor`;
           showNotice(errorMsg, "error", 4500);
           console.error("[monitoring] Toggle failed:", result);
         }
       } catch (e) {
-        btn.textContent = wasMonitored ? "Monitored" : "Monitor";
+        btn.textContent = wasMonitored ? tr('artist.monitored', 'Monitored') : tr('artist.monitor', 'Monitor');
         console.error("[monitoring] Toggle error:", e);
         showNotice(e && e.message ? e.message : "Error updating monitor", "error", 4500);
       } finally {

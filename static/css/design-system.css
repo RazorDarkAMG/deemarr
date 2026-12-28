@@ -583,6 +583,85 @@ button.pill-btn:hover,
 }
 
 /* ==========================================================================
+   Dark Theme Custom Scrollbars (Global & Horizontal Carousels)
+   ========================================================================== */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(156, 163, 175, 0.28);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(167, 139, 250, 0.55);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.row-scroll,
+.scroll-x,
+.carousel-strip,
+.album-row,
+.avatar-row,
+.playlist-row {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(167, 139, 250, 0.32) transparent;
+}
+
+.row-scroll::-webkit-scrollbar,
+.scroll-x::-webkit-scrollbar,
+.carousel-strip::-webkit-scrollbar,
+.album-row::-webkit-scrollbar,
+.avatar-row::-webkit-scrollbar,
+.playlist-row::-webkit-scrollbar {
+  height: 7px;
+}
+
+.row-scroll::-webkit-scrollbar-track,
+.scroll-x::-webkit-scrollbar-track,
+.carousel-strip::-webkit-scrollbar-track,
+.album-row::-webkit-scrollbar-track,
+.avatar-row::-webkit-scrollbar-track,
+.playlist-row::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 999px;
+}
+
+.row-scroll::-webkit-scrollbar-thumb,
+.scroll-x::-webkit-scrollbar-thumb,
+.carousel-strip::-webkit-scrollbar-thumb,
+.album-row::-webkit-scrollbar-thumb,
+.avatar-row::-webkit-scrollbar-thumb,
+.playlist-row::-webkit-scrollbar-thumb {
+  background: rgba(167, 139, 250, 0.32);
+  border-radius: 999px;
+}
+
+.row-scroll::-webkit-scrollbar-thumb:hover,
+.scroll-x::-webkit-scrollbar-thumb:hover,
+.carousel-strip::-webkit-scrollbar-thumb:hover,
+.album-row::-webkit-scrollbar-thumb:hover,
+.avatar-row::-webkit-scrollbar-thumb:hover,
+.playlist-row::-webkit-scrollbar-thumb:hover {
+  background: rgba(167, 139, 250, 0.6);
+}
+
+/* ==========================================================================
    Footer
    ========================================================================== */
 .footer {

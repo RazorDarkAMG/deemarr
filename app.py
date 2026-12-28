@@ -38,6 +38,9 @@ from app_data import (
     # Library Scanner
     scan_library, start_library_scan, load_library_index, get_library_status,
     is_album_in_library, annotate_albums_with_library,
+    # i18n
+    SUPPORTED_LANGUAGES, SUPPORTED_LANGUAGE_CODES, get_current_language,
+    translate, get_js_translations,
     # Deemix
     deemix_download, monitor_artist, monitor_playlist, parse_recent_tracks,
     # Monitoring
@@ -84,6 +87,18 @@ login_manager.init_app(app)
 
 csrf = CSRFProtect(app)
 app.jinja_env.globals['csrf_token'] = lambda: generate_csrf()
+
+
+@app.context_processor
+def inject_i18n():
+    """Expose UI-only translation helper and active language to all Jinja2 templates."""
+    lang = get_current_language()
+    return {
+        "t": lambda key, **kwargs: translate(key, lang=lang, **kwargs),
+        "current_lang": lang,
+        "supported_languages": SUPPORTED_LANGUAGES,
+        "i18n_js": get_js_translations(lang=lang),
+    }
 
 # ---------------------------------------------------------------------------------
 # Helper Functions
@@ -1143,6 +1158,10 @@ def settings():
         
         try:
             if action == "save-general":
+                lang = (request.form.get("language") or cfg.get("language") or "en").strip().lower()
+                if lang in SUPPORTED_LANGUAGE_CODES:
+                    cfg["language"] = lang
+
                 raw_playlists = (request.form.get("featured_playlists") or "").strip()
                 if raw_playlists:
                     parts = [p.strip() for p in re.split(r"[,\s]+", raw_playlists) if p.strip()]
