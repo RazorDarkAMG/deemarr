@@ -36,12 +36,6 @@ def sanitize_filename(filename):
     return filename
 
 
-def get_theme_template_map():
-    """Map theme names to their corresponding template files"""
-    from .constants import THEME_TEMPLATE_MAP
-    return THEME_TEMPLATE_MAP
-
-
 def clean_temp_folder(temp_path):
     """Clean all files and folders in temp directory"""
     try:

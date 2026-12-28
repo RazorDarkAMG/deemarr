@@ -102,27 +102,3 @@ HOME_TICKER_SUBJECTS = [
     ("House Vibes", "house"),
     ("Techno Pulse", "techno"),
 ]
-
-# Theme template mappings
-THEME_TEMPLATE_MAP = {
-    'playlist': {
-        'standard': 'playlist.html',
-        'minimal': 'playlist1.html', 
-        'grid': 'playlist3.html',
-        'dynamic': 'playlist4.html',
-        'dark-glitch': 'playlist5.html'
-    },
-    'album': {
-        'standard': 'album.html',
-        'enhanced': 'album1.html',
-        'animated': 'album2.html', 
-        'studio': 'album3.html'
-    },
-    'artist': {
-        'standard': 'artist.html',
-        'spotlight': 'artist2.html',
-        'studio': 'artist3.html',
-        'backstage': 'artist4.html',
-        'concert-hall': 'artist5.html'
-    }
-}

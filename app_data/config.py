@@ -211,21 +211,10 @@ def create_initial_config(form_data):
     config = {
         "port": int(form_data.get("port", 9444)),
         "host": "0.0.0.0",
-        "theme": form_data.get("theme", "dark"),
-        "artist_theme": "standard",
-        "playlist_theme": "standard",
-        "album_theme": "standard",
         "deezer_arl": (form_data.get("deezer_arl") or "").strip(),
         "integrations": {},
         "featured_playlists": [],
         "featured_spotify_playlists": [],
-        "themes": [
-            "dark",
-            "light", 
-            "matrix-rain",
-            "cosmic-drift",
-            "cyber-grid"
-        ],
         "auto_new_releases": True,
         "paths": {
             "deemon_log": deemon_log,
@@ -293,9 +282,6 @@ def ensure_security_defaults(cfg):
     cache_cfg.setdefault("homepage_refresh_minutes", 180)
     
     cfg.setdefault("featured_playlists", [])
-    cfg.setdefault("artist_theme", "standard")
-    cfg.setdefault("playlist_theme", "standard")
-    cfg.setdefault("album_theme", "standard")
     
     youtube = cfg.setdefault("youtube", {})
     youtube.setdefault("base_music_dir", DEFAULT_MUSIC_DIR)

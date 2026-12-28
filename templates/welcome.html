@@ -36,24 +36,10 @@
         <div class="step-header">
           <div class="step-number">1</div>
           <h2>Basic Setup</h2>
-          <p>Choose your theme and basic preferences</p>
+          <p>Choose your server port</p>
         </div>
         
         <div class="form-grid">
-          <div class="form-group">
-            <label for="theme">
-              <span class="label-icon">🎨</span>
-              Theme
-            </label>
-            <select name="theme" id="theme" class="form-control animated-input">
-              <option value="dark">Dark Mode</option>
-              <option value="light">Light Mode</option>
-              <option value="matrix-rain">Matrix Rain (Dark + Animated)</option>
-              <option value="cosmic-drift">Cosmic Drift (Dark + Animated)</option>
-              <option value="cyber-grid">Cyber Grid (Dark + Animated)</option>
-            </select>
-            <small class="form-help">Choose your preferred theme - includes animated dark themes</small>
-          </div>
           <div class="form-group">
             <label for="port">
               <span class="label-icon">🔗</span>
@@ -972,11 +958,6 @@ document.addEventListener('DOMContentLoaded', function() {
     input.addEventListener('blur', function() {
       this.parentElement.style.transform = 'scale(1)';
     });
-  });
-
-  // Theme preview
-  document.getElementById('theme').addEventListener('change', function() {
-    document.body.className = 'theme-' + this.value;
   });
 
   // Username validation

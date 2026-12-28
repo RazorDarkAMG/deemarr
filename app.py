@@ -1143,18 +1143,6 @@ def settings():
         
         try:
             if action == "save-general":
-                theme = (request.form.get("theme") or cfg.get("theme") or "dark").strip()
-                cfg["theme"] = theme
-                
-                artist_theme = (request.form.get("artist_theme") or cfg.get("artist_theme") or "standard").strip()
-                cfg["artist_theme"] = artist_theme
-                
-                playlist_theme = (request.form.get("playlist_theme") or cfg.get("playlist_theme") or "standard").strip()
-                cfg["playlist_theme"] = playlist_theme
-                
-                album_theme = (request.form.get("album_theme") or cfg.get("album_theme") or "standard").strip()
-                cfg["album_theme"] = album_theme
-                
                 raw_playlists = (request.form.get("featured_playlists") or "").strip()
                 if raw_playlists:
                     parts = [p.strip() for p in re.split(r"[,\s]+", raw_playlists) if p.strip()]
@@ -1309,12 +1297,6 @@ def settings():
                     return redirect(url_for("login", next=url_for("settings")))
                 
             else:
-                theme = (request.form.get("theme") or cfg.get("theme") or "dark").strip()
-                cfg["theme"] = theme
-                
-                artist_theme = (request.form.get("artist_theme") or cfg.get("artist_theme") or "standard").strip()
-                cfg["artist_theme"] = artist_theme
-
                 raw_playlists = (request.form.get("featured_playlists") or "").strip()
                 if raw_playlists:
                     parts = [p.strip() for p in re.split(r"[,\s]+", raw_playlists) if p.strip()]
@@ -1384,19 +1366,7 @@ def search_view():
 def artist_page(aid):
     cfg = load_cfg()
     ensure_security_defaults(cfg)
-    
-    artist_theme = cfg.get("artist_theme", "standard")
-    
-    theme_templates = {
-        "standard": "artist.html",
-        "spotlight": "artist2.html", 
-        "studio": "artist3.html",
-        "backstage": "artist4.html",
-        "concert-hall": "artist5.html"
-    }
-    
-    template_name = theme_templates.get(artist_theme, "artist.html")
-    
+
     meta, albums, top, similar = deezer_get_artist(aid)
     annotate_albums_with_library((meta or {}).get("name", ""), albums)
     bio_text = (meta or {}).get("bio", "")
@@ -1412,51 +1382,18 @@ def artist_page(aid):
         print(f"[artist_page] Error checking monitor state: {e}")
         is_monitored = False
         
-    return render_template(template_name, meta=meta, albums=albums, top=top, similar=similar, bio=bio_text, is_monitored=is_monitored)
+    return render_template("artist.html", meta=meta, albums=albums, top=top, similar=similar, bio=bio_text, is_monitored=is_monitored)
 
 @app.route("/album/<aid>")
 def album_page(aid):
-    cfg = load_cfg()
-    
-    # Get album theme from config
-    album_theme = cfg.get("album_theme", "standard")
-    
-    # Map theme names to template files
-    theme_templates = {
-        "standard": "album.html",
-        "enhanced": "album1.html",
-        "animated": "album2.html",
-        "studio": "album3.html"
-    }
-    
-    # Get the template name, defaulting to standard if theme not found
-    template_name = theme_templates.get(album_theme, "album.html")
-    
     meta = deezer_get_album(aid)
     similar = get_similar_albums_for_album(meta)
-    return render_template(template_name, meta=meta, similar_albums=similar)
+    return render_template("album.html", meta=meta, similar_albums=similar)
 
 @app.route("/playlist/<pid>")
 def playlist_page(pid):
-    cfg = load_cfg()
-    
-    # Get playlist theme from config
-    playlist_theme = cfg.get("playlist_theme", "standard")
-    
-    # Map theme names to template files
-    theme_templates = {
-        "standard": "playlist1.html",
-        "minimal": "playlist1.html",  # Uses same as standard
-        "grid": "playlist3.html",
-        "dynamic": "playlist4.html",
-        "dark-glitch": "playlist5.html"
-    }
-    
-    # Get the template name, defaulting to standard if theme not found
-    template_name = theme_templates.get(playlist_theme, "playlist1.html")
-    
     meta, tracks = deezer_get_playlist(pid)
-    return render_template(template_name, meta=meta, tracks=tracks)
+    return render_template("playlist1.html", meta=meta, tracks=tracks)
 
 @app.route("/login", methods=["GET","POST"])
 def login():
@@ -2244,8 +2181,6 @@ if __name__ == "__main__":
         print("DEEMON REMOTE - STARTING")
         print("=" * 60)
         print(f"Server: http://{cfg.get('host', '0.0.0.0')}:{cfg.get('port', 9444)}")
-        print(f"Theme: {cfg.get('theme', 'dark')}")
-        print(f"Artist Theme: {cfg.get('artist_theme', 'standard')}")
         print(f"Login Required: {'Yes' if cfg.get('security', {}).get('require_login', True) else 'No'}")
         
         featured = cfg.get('featured_playlists', [])

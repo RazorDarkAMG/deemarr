@@ -41,53 +41,6 @@
         <form method="post" class="settings-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="__action" value="save-general">
-          
-          <div class="form-group">
-            <label for="theme">Global Theme</label>
-            <select name="theme" id="theme" class="form-control">
-              <option value="dark" {% if cfg.get('theme') == 'dark' %}selected{% endif %}>Dark Mode</option>
-              <option value="light" {% if cfg.get('theme') == 'light' %}selected{% endif %}>Light Mode</option>
-              <option value="matrix-rain" {% if cfg.get('theme') == 'matrix-rain' %}selected{% endif %}>Matrix Rain (Dark + Animated)</option>
-              <option value="cosmic-drift" {% if cfg.get('theme') == 'cosmic-drift' %}selected{% endif %}>Cosmic Drift (Dark + Animated)</option>
-              <option value="cyber-grid" {% if cfg.get('theme') == 'cyber-grid' %}selected{% endif %}>Cyber Grid (Dark + Animated)</option>
-            </select>
-            <small class="form-help">Overall theme for the application interface</small>
-          </div>
-
-          <div class="form-group">
-            <label for="artist_theme">Artist Page Theme</label>
-            <select name="artist_theme" id="artist_theme" class="form-control">
-              <option value="standard" {% if cfg.get('artist_theme') == 'standard' %}selected{% endif %}>Standard</option>
-              <option value="spotlight" {% if cfg.get('artist_theme') == 'spotlight' %}selected{% endif %}>Spotlight</option>
-              <option value="studio" {% if cfg.get('artist_theme') == 'studio' %}selected{% endif %}>Studio</option>
-              <option value="backstage" {% if cfg.get('artist_theme') == 'backstage' %}selected{% endif %}>Backstage</option>
-              <option value="concert-hall" {% if cfg.get('artist_theme') == 'concert-hall' %}selected{% endif %}>Concert Hall</option>
-            </select>
-            <small class="form-help">Choose the layout style for artist pages</small>
-          </div>
-
-          <div class="form-group">
-            <label for="playlist_theme">Playlist Page Theme</label>
-            <select name="playlist_theme" id="playlist_theme" class="form-control">
-              <option value="standard" {% if cfg.get('playlist_theme') == 'standard' %}selected{% endif %}>Standard</option>
-              <option value="minimal" {% if cfg.get('playlist_theme') == 'minimal' %}selected{% endif %}>Minimal</option>
-              <option value="grid" {% if cfg.get('playlist_theme') == 'grid' %}selected{% endif %}>3D Grid</option>
-              <option value="dynamic" {% if cfg.get('playlist_theme') == 'dynamic' %}selected{% endif %}>Dynamic Colors</option>
-              <option value="dark-glitch" {% if cfg.get('playlist_theme') == 'dark-glitch' %}selected{% endif %}>Dark Glitch</option>
-            </select>
-            <small class="form-help">Choose the layout style for playlist pages</small>
-          </div>
-
-          <div class="form-group">
-            <label for="album_theme">Album Page Theme</label>
-            <select name="album_theme" id="album_theme" class="form-control">
-              <option value="standard" {% if cfg.get('album_theme') == 'standard' %}selected{% endif %}>Standard</option>
-              <option value="enhanced" {% if cfg.get('album_theme') == 'enhanced' %}selected{% endif %}>Enhanced</option>
-              <option value="animated" {% if cfg.get('album_theme') == 'animated' %}selected{% endif %}>Animated</option>
-              <option value="studio" {% if cfg.get('album_theme') == 'studio' %}selected{% endif %}>Studio</option>
-            </select>
-            <small class="form-help">Choose the layout style for album pages</small>
-          </div>
 
           <div class="form-group">
             <label for="featured_playlists">Featured Playlists</label>
@@ -681,27 +634,6 @@
 
 .form-control::placeholder {
   color: #666;
-}
-
-/* Theme preview for select options */
-.form-control[name="playlist_theme"] option[value="standard"] {
-  background: #1a1a1a;
-}
-
-.form-control[name="playlist_theme"] option[value="minimal"] {
-  background: linear-gradient(135deg, #2a2a2a, #3a3a3a);
-}
-
-.form-control[name="playlist_theme"] option[value="grid"] {
-  background: linear-gradient(135deg, #1a4a6f, #2a5a7f);
-}
-
-.form-control[name="playlist_theme"] option[value="dynamic"] {
-  background: linear-gradient(135deg, #4A90E2, #E94B8C);
-}
-
-.form-control[name="playlist_theme"] option[value="dark-glitch"] {
-  background: linear-gradient(135deg, #0f0f0f, #dc2626);
 }
 
 .form-help {
