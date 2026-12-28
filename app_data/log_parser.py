@@ -2,7 +2,6 @@
 import re
 import os
 from datetime import datetime, timedelta
-from pathlib import Path
 
 def get_default_log_path():
     """Get the default Deemon log path based on OS"""

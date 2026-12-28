@@ -8,7 +8,7 @@ import re
 import requests
 from .config import load_cfg, ensure_security_defaults
 from .constants import DEFAULT_TEMP_DIR, DEFAULT_MUSIC_DIR
-from .utils import sanitize_filename, clean_temp_folder, find_mp3_files, organize_album_files
+from .utils import clean_temp_folder, find_mp3_files, organize_album_files
 from .metadata import update_mp3_metadata, apply_album_art_to_files
 from .deemix import run_cmd
 

@@ -6,8 +6,7 @@ import base64
 import requests
 from yt_dlp import YoutubeDL
 from mutagen.easyid3 import EasyID3
-from mutagen.id3 import ID3, APIC, ID3NoHeaderError, TIT2, TPE1, TALB, TPE2, TCON, TDRC
-from mutagen.mp3 import MP3
+from mutagen.id3 import ID3, APIC, ID3NoHeaderError
 from mutagen import File as MFile
 from .utils import safe_name
 from datetime import datetime

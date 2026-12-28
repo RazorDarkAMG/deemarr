@@ -16,7 +16,6 @@ from apscheduler.schedulers.background import BackgroundScheduler
 import pyotp
 import shutil
 import uuid
-import threading
 from concurrent.futures import ThreadPoolExecutor
 from werkzeug.utils import secure_filename
 
@@ -25,28 +24,26 @@ from app_data import (
     # Config
     load_cfg, save_cfg, config_exists, create_initial_config, ensure_security_defaults,
     ensure_deemon_paths, get_or_create_secret_key,
-    read_deemix_login_arl, resolve_deezer_arl, get_effective_deezer_arl,
+    resolve_deezer_arl, get_effective_deezer_arl,
     # Cache
-    load_cache, save_cache, prewarm_cache, cached_home_context, refresh_home_cache_background,
+    load_cache, prewarm_cache, cached_home_context, refresh_home_cache_background,
     home_cache_key, invalidate_home_cache,
     # Deezer
     deezer_get_playlist, deezer_get_album, deezer_get_artist,
-    deezer_search_tracks, deezer_chart_albums, deezer_chart_artists,
     deezer_genres, find_genre_by_name, get_similar_albums_for_album,
-    deezer_chart_playlists,
     # YouTube
     get_youtube_metadata, download_youtube_with_tags, download_youtube_playlist,
     get_recent_youtube_downloads, clear_download_history,
     # Library Scanner
-    scan_library, start_library_scan, load_library_index, get_library_status,
-    is_album_in_library, is_track_in_library, annotate_albums_with_library,
+    start_library_scan, load_library_index, get_library_status,
+    is_album_in_library, annotate_albums_with_library,
     annotate_tracks_with_library, get_artist_library_stats, format_bytes,
     compute_directory_size_bytes, load_artist_overrides, save_artist_override,
     # i18n
     SUPPORTED_LANGUAGES, SUPPORTED_LANGUAGE_CODES, get_current_language,
     translate, get_js_translations,
     # Deemix
-    deemix_download, monitor_artist, monitor_playlist, parse_recent_tracks,
+    deemix_download, monitor_artist, monitor_playlist,
     # Monitoring
     MONITOR_CACHE, CRON_PRESETS, initialize_monitor_cache, refresh_monitors_cache, refresh_monitors_job,
     load_monitored, save_monitored, get_monitored_sets,
@@ -55,21 +52,18 @@ from app_data import (
     # Auth
     User, verify_user_credentials, client_ip, check_ip_access,
     # Upload
-    is_allowed_file, is_lrc_file, process_lrc_file, save_lrc_to_final_location, get_lrc_file_for_music,
-    read_mp3_tags, write_mp3_tags, write_audio_tags, embed_album_cover, move_file_to_library,
+    is_allowed_file, process_lrc_file, save_lrc_to_final_location, get_lrc_file_for_music,
+    read_mp3_tags, write_audio_tags, embed_album_cover, move_file_to_library,
     process_uploaded_file, get_tag_library_requirements,
 )
 from app_data.constants import (
-    HOME_TICKER_SUBJECTS,
     DATA_DIR,
     ARTISTS_CSV_PATH,
     DEFAULT_UPLOADS_DIR,
     DEFAULT_TEMP_DIR,
     DEFAULT_MUSIC_DIR,
 )
-from app_data.deemix import deemix_download_album
 from app_data.album import download_playlist_as_album_enhanced
-from app_data.utils import sanitize_filename
 
 # ---------------------------------------------------------------------------------
 # Flask App Setup

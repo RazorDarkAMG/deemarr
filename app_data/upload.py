@@ -5,7 +5,6 @@ Enhanced with WAV support, audio conversion, and volume processing.
 import os
 import re
 import shutil
-import tempfile
 import subprocess
 from typing import Dict, List, Optional, Tuple
 import uuid

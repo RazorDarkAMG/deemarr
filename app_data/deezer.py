@@ -4,7 +4,36 @@ Deezer API integration for Deemon Remote application.
 import re
 import random
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 from .constants import DEEZER_API
+
+DEFAULT_CONNECT_TIMEOUT = 5
+DEFAULT_READ_TIMEOUT = 10
+
+
+def _build_retry_session(extra_headers=None):
+    """Create a requests.Session with bounded retries for transient VPN/DNS/5xx errors."""
+    sess = requests.Session()
+    retry = Retry(
+        total=2,
+        connect=2,
+        read=1,
+        backoff_factor=0.35,
+        status_forcelist=(429, 500, 502, 503, 504),
+        allowed_methods=("GET", "POST"),
+        raise_on_status=False,
+    )
+    adapter = HTTPAdapter(max_retries=retry)
+    sess.mount("https://", adapter)
+    sess.mount("http://", adapter)
+    sess.headers.update({
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36",
+        "Accept": "application/json",
+    })
+    if extra_headers:
+        sess.headers.update(extra_headers)
+    return sess
 
 DEEZER_GW_API = "https://www.deezer.com/ajax/gw-light.php"
 DEEZER_ARTIST_CDN = "https://e-cdns-images.dzcdn.net/images/artist"
@@ -43,23 +72,25 @@ COUNTRY_CHART_PLAYLISTS = {
     "SE": ("Sweden", "1313620305"),
 }
 
-# Module-level session for connection pooling
-SESSION = requests.Session()
-SESSION.headers.update({
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
-    'Accept': 'application/json',
-    'Accept-Language': 'en-US,en;q=0.9'
-})
+# Module-level session for connection pooling with bounded retries
+SESSION = _build_retry_session({"Accept-Language": "en-US,en;q=0.9"})
+
+
+def _normalize_timeout(timeout):
+    if isinstance(timeout, (tuple, list)):
+        return tuple(timeout)
+    t = float(timeout or DEFAULT_READ_TIMEOUT)
+    return (min(DEFAULT_CONNECT_TIMEOUT, t), t)
 
 
 def deezer_get(path, params=None, timeout=10):
-    """Make GET request to Deezer API"""
+    """Make GET request to Deezer API with connect/read timeouts and retries."""
     try:
-        r = SESSION.get(DEEZER_API + path, params=params or {}, timeout=timeout)
+        r = SESSION.get(DEEZER_API + path, params=params or {}, timeout=_normalize_timeout(timeout))
         r.raise_for_status()
         return r.json()
     except requests.exceptions.HTTPError as e:
-        if e.response.status_code == 403:
+        if getattr(e.response, "status_code", None) == 403:
             # Don't print for every 403 - cache.py will handle logging
             pass
         raise
@@ -294,11 +325,7 @@ def _deezer_gw_session(arl, timeout=10):
     if not arl:
         return None
 
-    sess = requests.Session()
-    sess.headers.update({
-        "User-Agent": SESSION.headers.get("User-Agent", "Mozilla/5.0"),
-        "Accept": "application/json",
-    })
+    sess = _build_retry_session()
     sess.cookies.set("arl", arl, domain=".deezer.com")
 
     try:
@@ -898,7 +925,7 @@ def deezer_genres():
         return cache["processed_genres"]
     
     try:
-        j = requests.get("https://api.deezer.com/genre", timeout=10).json()
+        j = deezer_get("/genre", timeout=10)
         raw_genres = [g for g in j.get("data", []) if g.get("id")]
         
         processed_genres = []

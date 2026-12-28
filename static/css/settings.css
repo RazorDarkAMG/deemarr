@@ -1,0 +1,508 @@
+.settings-wrapper {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.settings-header {
+  text-align: center;
+  margin-bottom: 40px;
+}
+
+.settings-header h1 {
+  font-size: 2.5rem;
+  font-weight: 700;
+  margin: 0 0 8px 0;
+  color: #fff;
+}
+
+.subtitle {
+  color: #888;
+  font-size: 1.1rem;
+  margin: 0;
+}
+
+.alert {
+  padding: 15px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.alert-success {
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  color: #10b981;
+}
+
+.alert-error {
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #ef4444;
+}
+
+.alert-warning {
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  color: #f59e0b;
+}
+
+.settings-tabs {
+  background: #1a1a1a;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #2a2a2a;
+}
+
+.tab-nav {
+  display: flex;
+  background: #0f0f0f;
+  border-bottom: 1px solid #2a2a2a;
+  overflow-x: auto;
+}
+
+.tab-btn {
+  background: none;
+  border: none;
+  padding: 15px 20px;
+  color: #888;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  border-bottom: 3px solid transparent;
+  position: relative;
+}
+
+.tab-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.tab-btn.active {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  border-bottom-color: #dc2626;
+}
+
+/* YouTube tab special styling */
+.tab-btn[data-tab="youtube"] {
+  color: #fc3c44;
+  font-weight: 700;
+}
+
+.tab-btn[data-tab="youtube"]:hover {
+  background: rgba(252, 60, 68, 0.1);
+}
+
+.tab-btn[data-tab="youtube"].active {
+  border-bottom-color: #fc3c44;
+  background: rgba(252, 60, 68, 0.05);
+}
+
+.tab-content {
+  display: none;
+  padding: 30px;
+}
+
+.tab-content.active {
+  display: block;
+}
+
+.settings-section h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 0 0 20px 0;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Theme preview icons */
+.settings-section h2::before {
+  content: '';
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #dc2626, #ef4444);
+}
+
+#general .settings-section h2::before {
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+}
+
+#youtube .settings-section h2::before {
+  background: linear-gradient(135deg, #fc3c44, #ff6b6b);
+}
+
+#paths .settings-section h2::before {
+  background: linear-gradient(135deg, #059669, #10b981);
+}
+
+#integrations .settings-section h2::before {
+  background: linear-gradient(135deg, #ea580c, #f97316);
+}
+
+#cache .settings-section h2::before {
+  background: linear-gradient(135deg, #0284c7, #0ea5e9);
+}
+
+#security .settings-section h2::before {
+  background: linear-gradient(135deg, #dc2626, #ef4444);
+}
+
+#credentials .settings-section h2::before {
+  background: linear-gradient(135deg, #7c3aed, #a855f7);
+}
+
+.settings-form {
+  max-width: 600px;
+}
+
+.form-group {
+  margin-bottom: 20px;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: #e5e5e5;
+}
+
+.form-control {
+  width: 100%;
+  padding: 12px;
+  background: #0f0f0f;
+  border: 1px solid #2a2a2a;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 14px;
+  transition: all 0.2s ease;
+}
+
+.form-control:focus {
+  outline: none;
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+  background: #1a1a1a;
+}
+
+/* YouTube settings special focus color */
+#youtube .form-control:focus {
+  border-color: #fc3c44;
+  box-shadow: 0 0 0 3px rgba(252, 60, 68, 0.1);
+}
+
+.form-control::placeholder {
+  color: #666;
+}
+
+.form-help {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+  color: #888;
+  line-height: 1.4;
+}
+
+.form-help a {
+  color: #dc2626;
+  text-decoration: none;
+}
+
+.form-help a:hover {
+  text-decoration: underline;
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+  font-weight: 600;
+  color: #e5e5e5;
+}
+
+.checkbox-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 5px;
+}
+
+.checkbox-group .checkbox-label {
+  font-weight: 500;
+}
+
+.checkbox-label input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.checkmark {
+  position: relative;
+}
+
+/* Audio Processing Section Styles */
+.form-section {
+  margin: 30px 0;
+  padding: 25px;
+  background: rgba(16, 185, 129, 0.1);
+  border-radius: 12px;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.form-section h3 {
+  margin: 0 0 8px 0;
+  color: #10b981;
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+
+.section-description {
+  margin: 0 0 20px 0;
+  color: #9ca3af;
+  font-size: 0.95rem;
+}
+
+.volume-slider-container {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-top: 8px;
+}
+
+.volume-slider-container input[type="range"] {
+  flex: 1;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+  outline: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+.volume-slider-container input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #10b981;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s ease;
+}
+
+.volume-slider-container input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+.volume-slider-container input[type="range"]::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #10b981;
+  cursor: pointer;
+  border: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+#volumeDisplayValue {
+  min-width: 65px;
+  text-align: center;
+  font-weight: 600;
+  color: #10b981;
+  font-size: 0.9rem;
+  padding: 4px 8px;
+  background: rgba(16, 185, 129, 0.1);
+  border-radius: 4px;
+}
+
+.audio-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 15px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  border-radius: 8px;
+}
+
+.warning-icon {
+  font-size: 1.2rem;
+  color: #f59e0b;
+}
+
+.warning-content {
+  flex: 1;
+}
+
+.warning-content strong {
+  color: #f59e0b;
+  display: block;
+  margin-bottom: 4px;
+}
+
+.warning-content p {
+  margin: 0;
+  color: #d1d5db;
+  font-size: 0.9rem;
+}
+
+.warning-content a {
+  color: #fbbf24;
+  text-decoration: underline;
+}
+
+.warning-content a:hover {
+  color: #f59e0b;
+}
+
+.btn {
+  padding: 12px 24px;
+  border: none;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-decoration: none;
+  display: inline-block;
+  position: relative;
+  overflow: hidden;
+}
+
+.btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+  transition: left 0.5s ease;
+}
+
+.btn:hover::before {
+  left: 100%;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+  color: #fff;
+  box-shadow: 0 4px 15px rgba(220, 38, 38, 0.3);
+}
+
+.btn-primary:hover {
+  background: linear-gradient(135deg, #b91c1c, #991b1b);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(220, 38, 38, 0.4);
+}
+
+/* YouTube save button special styling */
+.youtube-save-btn {
+  background: linear-gradient(135deg, #fc3c44, #e63946);
+  box-shadow: 0 4px 15px rgba(252, 60, 68, 0.3);
+}
+
+.youtube-save-btn:hover {
+  background: linear-gradient(135deg, #e63946, #d62839);
+  box-shadow: 0 6px 20px rgba(252, 60, 68, 0.4);
+}
+
+/* Form section spacing */
+.form-group:last-of-type {
+  margin-bottom: 30px;
+}
+
+/* Enhanced visual feedback */
+.form-control:valid:not(:placeholder-shown) {
+  border-color: #10b981;
+}
+
+.form-control:invalid:not(:placeholder-shown) {
+  border-color: #ef4444;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .settings-wrapper {
+    padding: 15px;
+  }
+  
+  .tab-nav {
+    flex-wrap: wrap;
+  }
+  
+  .tab-btn {
+    flex: 1;
+    min-width: 100px;
+    font-size: 0.9rem;
+    padding: 12px 10px;
+  }
+  
+  .tab-content {
+    padding: 20px;
+  }
+  
+  .settings-form {
+    max-width: none;
+  }
+  
+  .settings-header h1 {
+    font-size: 2rem;
+  }
+}
+
+/* Loading animation for save buttons */
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+.btn:disabled::before {
+  display: none;
+}
+
+/* Theme selection visual enhancements */
+.form-control[name*="theme"] {
+  position: relative;
+  background-image: linear-gradient(135deg, #0f0f0f 0%, #1a1a1a 100%);
+}
+
+.form-control[name*="theme"]:focus {
+  background-image: linear-gradient(135deg, #1a1a1a 0%, #2a2a2a 100%);
+}
+
+/* Accessibility improvements */
+.form-control:focus-visible {
+  outline: 2px solid #dc2626;
+  outline-offset: 2px;
+}
+
+.tab-btn:focus-visible {
+  outline: 2px solid #dc2626;
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn::before {
+    display: none;
+  }
+  
+  .tab-btn {
+    transition: none;
+  }
+  
+  .form-control {
+    transition: none;
+  }
+}
