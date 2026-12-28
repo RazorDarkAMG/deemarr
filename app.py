@@ -266,6 +266,10 @@ def home():
     if not config_exists():
         return redirect(url_for("welcome"))
     cfg = load_cfg()
+
+    lib_status = get_library_status()
+    library_scanned = bool(lib_status.get("scanned") or lib_status.get("finished_at"))
+    library_scan_running = bool(lib_status.get("running"))
     
     # Try to use already cached data first
     from app_data.cache import _home_cache
@@ -274,13 +278,23 @@ def home():
     now = datetime.now()
     if _home_cache.get("data") and _home_cache.get("ts") and now - _home_cache["ts"] < timedelta(minutes=30):
         print("[home] Using preloaded cache data")
-        return render_template("home.html", **_home_cache["data"])
+        return render_template(
+            "home.html",
+            library_scanned=library_scanned,
+            library_scan_running=library_scan_running,
+            **_home_cache["data"]
+        )
     
     # Fallback to rebuilding cache if needed
     print("[home] Cache expired or missing, rebuilding...")
     cache = load_cache()
     ctx = cached_home_context(cfg, cache)
-    return render_template("home.html", **ctx)
+    return render_template(
+        "home.html",
+        library_scanned=library_scanned,
+        library_scan_running=library_scan_running,
+        **ctx
+    )
 
 @app.route("/youtube")
 def youtube():

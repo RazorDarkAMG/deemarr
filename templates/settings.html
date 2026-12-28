@@ -1027,6 +1027,13 @@ document.addEventListener('DOMContentLoaded', function() {
       }, 150);
     });
   });
+
+  // Support deep-linking to a specific tab (e.g. /settings#library)
+  if (window.location.hash) {
+    const hashTab = window.location.hash.replace(/^#/, '').trim();
+    const targetBtn = document.querySelector(`.tab-btn[data-tab="${hashTab}"]`);
+    if (targetBtn) targetBtn.click();
+  }
   
   // Password confirmation validation
   const newPasswordField = document.getElementById('new_password');

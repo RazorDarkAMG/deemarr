@@ -59,6 +59,63 @@
   </div>
 </section>
 
+{% if not library_scanned %}
+<div class="library-prompt-banner" id="libraryPromptBanner" role="region" aria-label="Initial library scan">
+  <div class="library-prompt-text">
+    {% if library_scan_running %}
+      <div class="library-prompt-title">Scan in progress…</div>
+      <div class="library-prompt-sub">Indexing <code>/music</code> in read-only mode to detect your existing albums.</div>
+    {% else %}
+      <div class="library-prompt-title">Index your local library first</div>
+      <div class="library-prompt-sub">Run a quick read-only scan of <code>/music</code> before monitoring or downloading to avoid duplicates.</div>
+    {% endif %}
+  </div>
+  <div class="library-prompt-actions">
+    {% if library_scan_running %}
+      <a class="btn btn-primary" href="{{ url_for('settings') }}#library">View live progress</a>
+    {% else %}
+      <button type="button" class="btn btn-primary" id="homeScanLibraryBtn">Scan library now</button>
+      <button type="button" class="btn library-prompt-dismiss" id="homeDismissLibraryBanner" title="Dismiss for this session">Later ×</button>
+    {% endif %}
+  </div>
+</div>
+<script>
+(function() {
+  const banner = document.getElementById('libraryPromptBanner');
+  if (!banner) return;
+  if (sessionStorage.getItem('dw_hide_library_prompt') === '1') {
+    banner.style.display = 'none';
+    return;
+  }
+  const dismissBtn = document.getElementById('homeDismissLibraryBanner');
+  if (dismissBtn) {
+    dismissBtn.addEventListener('click', function() {
+      sessionStorage.setItem('dw_hide_library_prompt', '1');
+      banner.remove();
+    });
+  }
+  const scanBtn = document.getElementById('homeScanLibraryBtn');
+  if (scanBtn) {
+    scanBtn.addEventListener('click', async function() {
+      scanBtn.disabled = true;
+      scanBtn.textContent = 'Starting scan…';
+      try {
+        const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+        await fetch('/api/library/scan', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'X-CSRFToken': csrfMeta ? csrfMeta.content : '' }
+        });
+      } catch (e) {
+        // Navigate to Settings > Library regardless so user sees live status
+      }
+      window.location.href = '{{ url_for("settings") }}#library';
+    });
+  }
+})();
+</script>
+{% endif %}
+
 <div class="ticker" id="dynamicTicker">
   <div class="track">
     {% for label, query in quick_links %}
