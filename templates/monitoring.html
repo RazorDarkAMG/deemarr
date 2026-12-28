@@ -177,6 +177,61 @@
   color: var(--dw-text-muted);
 }
 
+/* Quick Incremental Library Refresh Bar */
+.library-refresh-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--dw-border);
+}
+
+.library-refresh-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.library-refresh-actions .btn {
+  padding: 7px 14px;
+  font-size: 0.85rem;
+}
+
+.library-full-scan-btn {
+  padding: 7px 12px;
+  font-size: 0.8rem;
+  color: var(--dw-text-muted);
+  background: transparent;
+  border: 1px dashed var(--dw-border);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.library-full-scan-btn:hover:not(:disabled) {
+  color: var(--dw-text);
+  border-color: var(--dw-border-hover);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.library-full-scan-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.library-refresh-summary {
+  font-size: 0.84rem;
+  color: var(--dw-text-muted);
+}
+
+.library-refresh-summary.done {
+  color: #6ee7b7;
+}
+
 /* Controls Bar */
 .controls-bar {
   display: flex;
@@ -656,6 +711,19 @@
 
         <div class="cron-next-run" id="cronNextRun" style="{{ '' if cron_status.enabled and cron_status.next_run else 'display:none;' }}"></div>
       </div>
+    </div>
+
+    <!-- Fast Incremental Library Refresh Bar -->
+    <div class="library-refresh-bar">
+      <div class="library-refresh-actions">
+        <button type="button" class="btn btn-primary" id="libraryRefreshBtn">
+          ↻ {{ t('library.refresh_btn') }}
+        </button>
+        <button type="button" class="library-full-scan-btn" id="libraryFullScanBtn" title="{{ t('settings.library_scan_help') }}">
+          {{ t('library.full_scan_btn') }}
+        </button>
+      </div>
+      <div class="library-refresh-summary" id="libraryRefreshSummary"></div>
     </div>
   </div>
 
@@ -1250,6 +1318,119 @@
         showToast(e.message || tr('monitoring.error_occurred', 'An error occurred'), 'error');
       }
     });
+  }
+
+  // --- Fast Incremental Library Refresh & Full Scan ---
+  const libRefreshBtn = document.getElementById('libraryRefreshBtn');
+  const libFullScanBtn = document.getElementById('libraryFullScanBtn');
+  const libRefreshSummary = document.getElementById('libraryRefreshSummary');
+  let libPollTimer = null;
+
+  function setRefreshBusy(busy, pct) {
+    if (libRefreshBtn) {
+      libRefreshBtn.disabled = busy;
+      libRefreshBtn.textContent = busy
+        ? `↻ ${tr('library.refreshing', 'Refreshing…')}${typeof pct === 'number' ? ' ' + pct + '%' : ''}`
+        : `↻ ${tr('library.refresh_btn', 'Refresh library')}`;
+    }
+    if (libFullScanBtn) libFullScanBtn.disabled = busy;
+  }
+
+  function applyLiveLibraryStats(st) {
+    if (!st) return;
+    const c = st.counts || {};
+    const artEl = document.getElementById('library-artist-count');
+    const albEl = document.getElementById('library-albums-count');
+    const trkEl = document.getElementById('library-tracks-count');
+    const dskEl = document.getElementById('library-disk-size');
+    if (artEl && c.artists !== undefined) artEl.textContent = String(c.artists);
+    if (albEl && c.albums !== undefined) albEl.textContent = String(c.albums);
+    if (trkEl && c.tracks !== undefined) trkEl.textContent = String(c.tracks);
+    if (dskEl && st.disk_formatted) dskEl.textContent = st.disk_formatted;
+  }
+
+  function formatDiffSummary(diff) {
+    if (!diff) return '';
+    const secs = ((diff.duration_ms || 0) / 1000).toFixed(1);
+    const added = diff.albums_added || 0;
+    const modified = diff.albums_modified || 0;
+    const removed = diff.albums_removed || 0;
+    const fChanges = (diff.files_added || 0) + (diff.files_modified || 0) + (diff.files_removed || 0);
+    if (added === 0 && modified === 0 && removed === 0 && fChanges === 0) {
+      return tr('library.refresh_no_changes', 'Library up to date (0 changes in {seconds}s)', { seconds: secs });
+    }
+    return tr('library.refresh_summary', '+{added} added, {modified} modified, {removed} removed in {seconds}s', {
+      added,
+      modified,
+      removed,
+      seconds: secs
+    });
+  }
+
+  function pollLibraryRefresh() {
+    if (libPollTimer) clearInterval(libPollTimer);
+    libPollTimer = setInterval(async () => {
+      try {
+        const res = await fetch('/api/library/status', { credentials: 'same-origin' });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok || !data.status) return;
+        const st = data.status;
+        if (st.running) {
+          setRefreshBusy(true, st.percent);
+          if (libRefreshSummary) {
+            libRefreshSummary.classList.remove('done');
+            libRefreshSummary.textContent = `${tr('library.refreshing', 'Refreshing…')} (${st.scanned_files || 0}/${st.total_files || 0})`;
+          }
+          return;
+        }
+        clearInterval(libPollTimer);
+        libPollTimer = null;
+        setRefreshBusy(false);
+        applyLiveLibraryStats(st);
+        const msg = formatDiffSummary(st.last_diff);
+        if (libRefreshSummary && msg) {
+          libRefreshSummary.classList.add('done');
+          libRefreshSummary.textContent = msg;
+        }
+        if (msg) showToast(msg, 'success');
+      } catch (e) {}
+    }, 900);
+  }
+
+  async function triggerLibraryScan(endpoint, bodyObj) {
+    setRefreshBusy(true);
+    if (libRefreshSummary) {
+      libRefreshSummary.classList.remove('done');
+      libRefreshSummary.textContent = tr('library.refreshing', 'Refreshing…');
+    }
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken() },
+        body: JSON.stringify(bodyObj || {})
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        pollLibraryRefresh();
+      } else if (res.status === 409) {
+        showToast(tr('settings.scan_already_running', 'A library scan is already running'), 'info');
+        pollLibraryRefresh();
+      } else {
+        setRefreshBusy(false);
+        showToast((data && data.error) || tr('settings.scan_failed', 'Library scan failed'), 'error');
+      }
+    } catch (e) {
+      setRefreshBusy(false);
+      showToast(e.message || tr('settings.scan_failed', 'Library scan failed'), 'error');
+    }
+  }
+
+  if (libRefreshBtn) {
+    libRefreshBtn.addEventListener('click', () => triggerLibraryScan('/api/library/refresh', { mode: 'incremental' }));
+  }
+  if (libFullScanBtn) {
+    libFullScanBtn.addEventListener('click', () => triggerLibraryScan('/api/library/scan', { mode: 'full' }));
   }
 
   // --- Wire Filter, Search & Sort ---

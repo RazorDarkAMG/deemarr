@@ -71,6 +71,11 @@ JS_KEYS = (
     "monitoring.cron_started",
     "monitoring.cron_already_running",
     "monitoring.cron_invalid",
+    "library.refresh_btn",
+    "library.refreshing",
+    "library.full_scan_btn",
+    "library.refresh_summary",
+    "library.refresh_no_changes",
 )
 
 

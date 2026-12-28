@@ -25,6 +25,7 @@ _LEADING_TRACK_NUM_RE = re.compile(r"^\s*\d{1,3}\s*[-._)]\s*")
 _SCAN_LOCK = threading.Lock()
 _SCAN_STATE = {
     "running": False,
+    "mode": "full",
     "total_files": 0,
     "scanned_files": 0,
     "artists_count": 0,
@@ -35,6 +36,7 @@ _SCAN_STATE = {
     "finished_at": None,
     "started_at": None,
     "music_dir": DEFAULT_MUSIC_DIR,
+    "last_diff": None,
 }
 
 
@@ -120,6 +122,8 @@ def _empty_index(music_dir=DEFAULT_MUSIC_DIR):
         "duration_ms": 0,
         "counts": {"artists": 0, "albums": 0, "tracks": 0, "size_bytes": 0},
         "artists": {},
+        "files": {},
+        "last_diff": None,
     }
 
 
@@ -150,19 +154,33 @@ def _short_rel_path(filepath, target_dir):
         return os.path.basename(filepath)
 
 
-def scan_library(music_dir=None, index_path=LIBRARY_INDEX_PATH, update_live_state=True):
+def scan_library(music_dir=None, index_path=LIBRARY_INDEX_PATH, update_live_state=True, incremental=False):
     """
-    Walk music_dir read-only, extract tags via mutagen, normalize names,
-    and persist the index atomically to library_index.json.
+    Walk music_dir read-only and persist the index atomically to library_index.json.
+    When incremental=True, compares (rel_path, mtime, size) against the persisted
+    file cache so unchanged files skip mutagen tag reads completely.
+    Always preserves cached deezer_id values and prioritizes /data/artist_overrides.json.
     """
     target_dir = (music_dir or DEFAULT_MUSIC_DIR).strip() or DEFAULT_MUSIC_DIR
     started = time.monotonic()
+    mode = "incremental" if incremental else "full"
+
+    existing_index = load_library_index(index_path)
+    existing_artists = existing_index.get("artists") or {}
+    prev_files = (existing_index.get("files") or {}) if incremental else {}
+
+    # Track previous (norm_artist, norm_album) keys for accurate album diffing
+    prev_album_keys = set()
+    for n_art, art_entry in existing_artists.items():
+        for n_alb in (art_entry.get("albums") or {}).keys():
+            prev_album_keys.add((n_art, n_alb))
 
     audio_files = _collect_audio_files(target_dir)
     total_files = len(audio_files)
 
     if update_live_state:
         with _SCAN_LOCK:
+            _SCAN_STATE["mode"] = mode
             _SCAN_STATE["total_files"] = total_files
             _SCAN_STATE["scanned_files"] = 0
             _SCAN_STATE["artists_count"] = 0
@@ -171,62 +189,123 @@ def scan_library(music_dir=None, index_path=LIBRARY_INDEX_PATH, update_live_stat
             _SCAN_STATE["percent"] = 0 if total_files > 0 else 100
             _SCAN_STATE["music_dir"] = target_dir
 
+    new_files = {}
+    files_added = 0
+    files_modified = 0
+    files_unchanged = 0
+    touched_album_keys = set()
+
+    for idx, filepath in enumerate(audio_files, start=1):
+        try:
+            st = os.stat(filepath)
+            file_size = int(st.st_size)
+            file_mtime = round(float(st.st_mtime), 3)
+        except OSError:
+            file_size = 0
+            file_mtime = 0.0
+
+        try:
+            rel_path = os.path.relpath(filepath, target_dir)
+        except Exception:
+            rel_path = os.path.basename(filepath)
+
+        cached = prev_files.get(rel_path) if incremental else None
+        if (
+            isinstance(cached, dict)
+            and int(cached.get("size", -1)) == file_size
+            and abs(float(cached.get("mtime", -1.0)) - file_mtime) <= 1e-3
+        ):
+            # Unchanged file: reuse cached tags without touching mutagen
+            artist_raw = str(cached.get("artist_raw") or "")
+            album_raw = str(cached.get("album_raw") or "")
+            year = str(cached.get("year") or "")
+            title_raw = str(cached.get("title_raw") or "")
+            files_unchanged += 1
+        else:
+            artist_raw, album_raw, year, title_raw = _read_audio_tags(filepath, target_dir)
+            if cached is None:
+                files_added += 1
+            else:
+                files_modified += 1
+            n_art = normalize_name(artist_raw)
+            n_alb = normalize_name(album_raw)
+            if n_art and n_alb:
+                touched_album_keys.add((n_art, n_alb))
+
+        new_files[rel_path] = {
+            "mtime": file_mtime,
+            "size": file_size,
+            "artist_raw": artist_raw,
+            "album_raw": album_raw,
+            "year": year,
+            "title_raw": title_raw,
+        }
+
+        if update_live_state and (idx % 25 == 0 or idx == total_files):
+            pct = int((idx / total_files) * 100) if total_files else 100
+            with _SCAN_LOCK:
+                _SCAN_STATE["scanned_files"] = idx
+                _SCAN_STATE["current_file"] = _short_rel_path(filepath, target_dir)
+                _SCAN_STATE["percent"] = pct
+
+    # Detect removed files and mark their parent albums as touched
+    removed_rel_paths = set(prev_files.keys()) - set(new_files.keys()) if incremental else set()
+    files_removed = len(removed_rel_paths)
+    for rel_path in removed_rel_paths:
+        old_entry = prev_files.get(rel_path) or {}
+        n_art = normalize_name(old_entry.get("artist_raw") or "")
+        n_alb = normalize_name(old_entry.get("album_raw") or "")
+        if n_art and n_alb:
+            touched_album_keys.add((n_art, n_alb))
+
+    # Rebuild artists_map cleanly in memory from new_files
     artists_map = {}
     album_count = 0
     track_count = 0
     total_size_bytes = 0
 
-    for idx, filepath in enumerate(audio_files, start=1):
-        try:
-            file_size = os.path.getsize(filepath)
-        except OSError:
-            file_size = 0
+    for meta in new_files.values():
+        file_size = int(meta.get("size") or 0)
         total_size_bytes += file_size
+        artist_raw = meta.get("artist_raw") or ""
+        album_raw = meta.get("album_raw") or ""
+        year = meta.get("year") or ""
+        title_raw = meta.get("title_raw") or ""
 
-        artist_raw, album_raw, year, title_raw = _read_audio_tags(filepath, target_dir)
         norm_artist = normalize_name(artist_raw)
         norm_album = normalize_name(album_raw)
         norm_title = normalize_name(title_raw)
-        if norm_artist:
-            track_count += 1
-            artist_entry = artists_map.setdefault(
-                norm_artist,
-                {"name": artist_raw, "albums": {}, "tracks_count": 0, "size_bytes": 0},
-            )
-            artist_entry["tracks_count"] += 1
-            artist_entry["size_bytes"] += file_size
+        if not norm_artist:
+            continue
 
-            if norm_album:
-                album_entry = artist_entry["albums"].get(norm_album)
-                if album_entry is None:
-                    artist_entry["albums"][norm_album] = {
-                        "title": album_raw,
-                        "year": year,
-                        "tracks": 1,
-                        "size_bytes": file_size,
-                        "track_titles": [norm_title] if norm_title else [],
-                    }
-                    album_count += 1
-                else:
-                    album_entry["tracks"] += 1
-                    album_entry["size_bytes"] = int(album_entry.get("size_bytes", 0)) + file_size
-                    if year and not album_entry.get("year"):
-                        album_entry["year"] = year
-                    if norm_title and norm_title not in album_entry["track_titles"]:
-                        album_entry["track_titles"].append(norm_title)
+        track_count += 1
+        artist_entry = artists_map.setdefault(
+            norm_artist,
+            {"name": artist_raw, "albums": {}, "tracks_count": 0, "size_bytes": 0},
+        )
+        artist_entry["tracks_count"] += 1
+        artist_entry["size_bytes"] += file_size
 
-        if update_live_state:
-            pct = int((idx / total_files) * 100) if total_files else 100
-            with _SCAN_LOCK:
-                _SCAN_STATE["scanned_files"] = idx
-                _SCAN_STATE["artists_count"] = len(artists_map)
-                _SCAN_STATE["albums_count"] = album_count
-                _SCAN_STATE["current_file"] = _short_rel_path(filepath, target_dir)
-                _SCAN_STATE["percent"] = pct
+        if norm_album:
+            album_entry = artist_entry["albums"].get(norm_album)
+            if album_entry is None:
+                artist_entry["albums"][norm_album] = {
+                    "title": album_raw,
+                    "year": year,
+                    "tracks": 1,
+                    "size_bytes": file_size,
+                    "track_titles": [norm_title] if norm_title else [],
+                }
+                album_count += 1
+            else:
+                album_entry["tracks"] += 1
+                album_entry["size_bytes"] = int(album_entry.get("size_bytes", 0)) + file_size
+                if year and not album_entry.get("year"):
+                    album_entry["year"] = year
+                if norm_title and norm_title not in album_entry["track_titles"]:
+                    album_entry["track_titles"].append(norm_title)
 
     # Preserve previously cached deezer_id values and always prioritize manual overrides
-    existing_index = load_library_index(index_path)
-    existing_artists = existing_index.get("artists") or {}
     overrides = load_artist_overrides()
     for norm_artist, entry in artists_map.items():
         if norm_artist in overrides:
@@ -234,8 +313,30 @@ def scan_library(music_dir=None, index_path=LIBRARY_INDEX_PATH, update_live_stat
         elif norm_artist in existing_artists and existing_artists[norm_artist].get("deezer_id"):
             entry["deezer_id"] = str(existing_artists[norm_artist]["deezer_id"])
 
+    # Compute album-level diff summary
+    new_album_keys = set()
+    for n_art, art_entry in artists_map.items():
+        for n_alb in (art_entry.get("albums") or {}).keys():
+            new_album_keys.add((n_art, n_alb))
+
+    albums_added = len(new_album_keys - prev_album_keys)
+    albums_removed = len(prev_album_keys - new_album_keys)
+    albums_modified = len((touched_album_keys & prev_album_keys) & new_album_keys)
+
     duration_ms = int((time.monotonic() - started) * 1000)
     finished_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    diff_summary = {
+        "mode": mode,
+        "duration_ms": duration_ms,
+        "albums_added": albums_added,
+        "albums_modified": albums_modified,
+        "albums_removed": albums_removed,
+        "files_added": files_added,
+        "files_modified": files_modified,
+        "files_removed": files_removed,
+        "files_unchanged": files_unchanged,
+    }
 
     index_data = {
         "last_scan": finished_at,
@@ -248,6 +349,8 @@ def scan_library(music_dir=None, index_path=LIBRARY_INDEX_PATH, update_live_stat
             "size_bytes": total_size_bytes,
         },
         "artists": artists_map,
+        "files": new_files,
+        "last_diff": diff_summary,
     }
 
     os.makedirs(os.path.dirname(index_path), exist_ok=True)
@@ -258,6 +361,7 @@ def scan_library(music_dir=None, index_path=LIBRARY_INDEX_PATH, update_live_stat
 
     if update_live_state:
         with _SCAN_LOCK:
+            _SCAN_STATE["mode"] = mode
             _SCAN_STATE["total_files"] = total_files
             _SCAN_STATE["scanned_files"] = total_files
             _SCAN_STATE["artists_count"] = len(artists_map)
@@ -266,13 +370,29 @@ def scan_library(music_dir=None, index_path=LIBRARY_INDEX_PATH, update_live_stat
             _SCAN_STATE["percent"] = 100
             _SCAN_STATE["error"] = None
             _SCAN_STATE["finished_at"] = finished_at
+            _SCAN_STATE["last_diff"] = diff_summary
 
     return index_data
 
 
-def _scan_worker(target_dir, index_path):
+def scan_library_incremental(music_dir=None, index_path=LIBRARY_INDEX_PATH, update_live_state=True):
+    """Convenience wrapper for fast incremental differential library scan."""
+    return scan_library(
+        music_dir=music_dir,
+        index_path=index_path,
+        update_live_state=update_live_state,
+        incremental=True,
+    )
+
+
+def _scan_worker(target_dir, index_path, incremental=False):
     try:
-        scan_library(music_dir=target_dir, index_path=index_path, update_live_state=True)
+        scan_library(
+            music_dir=target_dir,
+            index_path=index_path,
+            update_live_state=True,
+            incremental=incremental,
+        )
     except Exception as e:
         print(f"[library_scanner] Background scan error: {e}")
         with _SCAN_LOCK:
@@ -284,14 +404,16 @@ def _scan_worker(target_dir, index_path):
             _SCAN_STATE["current_file"] = ""
 
 
-def start_library_scan(music_dir=None, index_path=LIBRARY_INDEX_PATH):
-    """Start a background library scan thread. Returns (started: bool, status: dict)."""
+def start_library_scan(music_dir=None, index_path=LIBRARY_INDEX_PATH, incremental=False):
+    """Start a background library scan thread (full or incremental). Returns (started: bool, status: dict)."""
     target_dir = (music_dir or DEFAULT_MUSIC_DIR).strip() or DEFAULT_MUSIC_DIR
+    mode = "incremental" if incremental else "full"
     with _SCAN_LOCK:
         if _SCAN_STATE["running"]:
             return False, get_library_status(index_path)
         _SCAN_STATE.update({
             "running": True,
+            "mode": mode,
             "total_files": 0,
             "scanned_files": 0,
             "artists_count": 0,
@@ -301,12 +423,13 @@ def start_library_scan(music_dir=None, index_path=LIBRARY_INDEX_PATH):
             "error": None,
             "started_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
             "music_dir": target_dir,
+            "last_diff": None,
         })
 
     thread = threading.Thread(
         target=_scan_worker,
-        args=(target_dir, index_path),
-        name="library-scanner",
+        args=(target_dir, index_path, incremental),
+        name=f"library-scanner-{mode}",
         daemon=True,
     )
     thread.start()
@@ -335,6 +458,7 @@ def get_library_status(index_path=LIBRARY_INDEX_PATH):
     if live["running"]:
         return {
             "running": True,
+            "mode": live.get("mode", "full"),
             "scanned": False,
             "last_scan": live["finished_at"],
             "finished_at": live["finished_at"],
@@ -347,10 +471,12 @@ def get_library_status(index_path=LIBRARY_INDEX_PATH):
             "current_file": live["current_file"],
             "percent": live["percent"],
             "error": live["error"],
+            "last_diff": live.get("last_diff"),
             "counts": {
                 "artists": live["artists_count"],
                 "albums": live["albums_count"],
                 "tracks": live["scanned_files"],
+                "size_bytes": 0,
             },
         }
 
@@ -359,10 +485,12 @@ def get_library_status(index_path=LIBRARY_INDEX_PATH):
     artists_c = int(counts.get("artists", 0))
     albums_c = int(counts.get("albums", 0))
     tracks_c = int(counts.get("tracks", 0))
+    size_bytes = int(counts.get("size_bytes", 0))
     last_scan = data.get("last_scan")
 
     return {
         "running": False,
+        "mode": live.get("mode", "full"),
         "scanned": bool(last_scan),
         "last_scan": last_scan,
         "finished_at": live["finished_at"] or last_scan,
@@ -375,10 +503,12 @@ def get_library_status(index_path=LIBRARY_INDEX_PATH):
         "current_file": "",
         "percent": 100 if last_scan and not live["error"] else live["percent"],
         "error": live["error"],
+        "last_diff": live.get("last_diff") or data.get("last_diff"),
         "counts": {
             "artists": artists_c,
             "albums": albums_c,
             "tracks": tracks_c,
+            "size_bytes": size_bytes,
         },
     }
 

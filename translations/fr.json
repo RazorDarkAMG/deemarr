@@ -171,5 +171,10 @@
   "library.albums": "Albums",
   "library.tracks": "Pistes",
   "library.disk_space": "Espace disque",
-  "library.tracks_count": "{count} pistes"
+  "library.tracks_count": "{count} pistes",
+  "library.refresh_btn": "Actualiser la bibliothèque",
+  "library.refreshing": "Actualisation…",
+  "library.full_scan_btn": "Scan complet",
+  "library.refresh_summary": "+{added} albums ajoutés, {modified} modifiés, {removed} supprimés en {seconds}s",
+  "library.refresh_no_changes": "Bibliothèque à jour (0 changement en {seconds}s)"
 }
