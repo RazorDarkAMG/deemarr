@@ -43,18 +43,13 @@
 <nav class="side-nav" id="sideNav">
   <div class="nav-container">
     <div class="nav-header">
-      <div class="hamburger-icons">
-        <div class="hamburger-icon">
-          <span></span><span></span><span></span>
-        </div>
-        <div class="hamburger-icon">
-          <span></span><span></span><span></span>
-        </div>
-      </div>
       <h2 class="nav-brand" style="display:flex;align-items:center;gap:10px;">
         <img src="{{ url_for('static', filename='css/icons/icon-256.png') }}" alt="DeemonWeb" style="width:28px;height:28px;object-fit:contain;"/>
         <span>DeemonWeb</span>
       </h2>
+      <button class="floating-close" id="floatingCloseBtn" aria-label="Close Menu">
+        <span class="close-icon">×</span>
+      </button>
     </div>
     
     {% if request.endpoint != 'welcome' %}
@@ -95,19 +90,6 @@
       </span>
     </div>
     {% endif %}
-    
-    {% if request.endpoint != 'welcome' %}
-    <div class="nav-search">
-      <form action="{{ url_for('search_view') }}" method="get">
-        <input name="q" type="search" placeholder="{{ t('nav.search_placeholder_short') }}" value="{{ q|default('') }}"/>
-        <button type="submit">{{ t('nav.search') }}</button>
-      </form>
-    </div>
-    {% endif %}
-
-    <button class="floating-close" id="floatingCloseBtn" aria-label="Close Menu">
-      <span class="close-icon">×</span>
-    </button>
   </div>
 </nav>
 
