@@ -302,7 +302,8 @@ body {
     display: flex;
     gap: 20px;
     overflow-x: auto;
-    padding-bottom: 15px;
+    overflow-y: hidden;
+    padding: 16px 8px 20px;
     margin-bottom: 50px;
     scroll-behavior: smooth;
     scroll-snap-type: x mandatory;
@@ -523,8 +524,9 @@ body {
 .scroll-x {
     display: flex;
     gap: 12px;
-    overflow: auto;
-    padding-bottom: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 16px 8px 20px;
     scroll-snap-type: x mandatory;
     scroll-behavior: smooth;
 }

@@ -28,6 +28,7 @@ from app_data import (
     read_deemix_login_arl, resolve_deezer_arl, get_effective_deezer_arl,
     # Cache
     load_cache, save_cache, prewarm_cache, cached_home_context, refresh_home_cache_background,
+    home_cache_key, invalidate_home_cache,
     # Deezer
     deezer_get_playlist, deezer_get_album, deezer_get_artist,
     deezer_search_tracks, deezer_chart_albums, deezer_chart_artists,
@@ -294,7 +295,13 @@ def home():
     from datetime import datetime, timedelta
     
     now = datetime.now()
-    if _home_cache.get("data") and _home_cache.get("ts") and now - _home_cache["ts"] < timedelta(minutes=30):
+    expected_key = home_cache_key(cfg)
+    if (
+        _home_cache.get("data")
+        and _home_cache.get("ts")
+        and _home_cache.get("key") == expected_key
+        and now - _home_cache["ts"] < timedelta(minutes=30)
+    ):
         print("[home] Using preloaded cache data")
         return render_template(
             "home.html",
@@ -1278,6 +1285,7 @@ def settings():
                     cfg["featured_playlists"] = parts
                 else:
                     cfg["featured_playlists"] = []
+                invalidate_home_cache()
                     
             elif action == "save-youtube":
                 youtube = cfg.setdefault("youtube", {})
@@ -1349,6 +1357,7 @@ def settings():
                 
             elif action == "save-integrations":
                 cfg["deezer_arl"] = (request.form.get("deezer_arl") or "").strip()
+                invalidate_home_cache()
                     
             elif action == "save-cache":
                 cache_config = cfg.setdefault("cache", {})
@@ -1466,6 +1475,7 @@ def secrets_vault():
         if new_arl:
             cfg["deezer_arl"] = new_arl
             save_cfg(cfg)
+            invalidate_home_cache()
             msg = "Deezer ARL saved."
     masked = lambda v: (v[:4] + "..." + "*" * max(0, len(v)-5)) if v else ""
     return render_template("secrets.html", masked_arl=masked(cfg.get("deezer_arl","")), msg=msg)

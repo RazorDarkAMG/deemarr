@@ -202,7 +202,8 @@
   gap:12px; 
   overflow-x:auto;
   overflow-y:hidden;
-  padding-bottom:6px; 
+  padding: 16px 8px 20px;
+  margin-top: -6px;
   scroll-snap-type:x mandatory;
   scroll-behavior: smooth;
 }

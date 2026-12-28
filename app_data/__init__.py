@@ -19,7 +19,15 @@ from .config import (
     resolve_deezer_arl,
     get_effective_deezer_arl,
 )
-from .cache import load_cache, save_cache, prewarm_cache, cached_home_context, refresh_home_cache_background
+from .cache import (
+    load_cache,
+    save_cache,
+    prewarm_cache,
+    cached_home_context,
+    refresh_home_cache_background,
+    home_cache_key,
+    invalidate_home_cache,
+)
 from .deezer import (
     deezer_get_playlist, 
     deezer_get_album, 
@@ -27,6 +35,8 @@ from .deezer import (
     deezer_search_tracks,
     deezer_chart_albums,
     deezer_chart_artists,
+    deezer_country_chart_artists,
+    deezer_trending_artists,
     deezer_chart_playlists,
     deezer_genres,
     find_genre_by_name,
@@ -97,6 +107,8 @@ __all__ = [
     'prewarm_cache',
     'cached_home_context',
     'refresh_home_cache_background',
+    'home_cache_key',
+    'invalidate_home_cache',
     
     # Deezer
     'deezer_get_playlist',
@@ -105,6 +117,8 @@ __all__ = [
     'deezer_search_tracks',
     'deezer_chart_albums',
     'deezer_chart_artists',
+    'deezer_country_chart_artists',
+    'deezer_trending_artists',
     'deezer_chart_playlists',
     'deezer_genres',
     'find_genre_by_name',

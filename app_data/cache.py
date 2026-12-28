@@ -3,11 +3,29 @@ Cache management for Deemon Remote application.
 """
 import os
 import json
+import hashlib
 from datetime import datetime, timedelta
 from .constants import CACHE_PATH, HOME_TICKER_SUBJECTS
 
 # Module-level cache variables
-_home_cache = {"data": None, "ts": None}
+_home_cache = {"data": None, "ts": None, "key": None}
+
+
+def home_cache_key(cfg=None):
+    """Build a cache key reflecting active UI language and resolved Deezer ARL."""
+    from .config import get_effective_deezer_arl
+    from .i18n import get_current_language
+
+    lang = get_current_language(cfg)
+    arl = get_effective_deezer_arl(cfg)
+    arl_fp = hashlib.sha256(arl.encode("utf-8")).hexdigest()[:12] if arl else "none"
+    return f"{lang}:{arl_fp}"
+
+
+def invalidate_home_cache():
+    """Clear the in-memory homepage cache so next visit refreshes immediately."""
+    global _home_cache
+    _home_cache = {"data": None, "ts": None, "key": None}
 
 
 def load_cache():
@@ -60,15 +78,21 @@ def build_featured_rows(cfg):
 
 def cached_home_context(cfg, cache):
     """Rebuild homepage context synchronously and memoize for 30 minutes."""
-    from .deezer import deezer_chart_albums, deezer_chart_artists, deezer_chart_playlists, deezer_get_playlist, deezer_get
+    from .deezer import deezer_chart_albums, deezer_trending_artists, deezer_chart_playlists, deezer_get_playlist, deezer_get
     from .deemix import parse_recent_tracks
     from .log_parser import get_recent_downloads  # NEW: Import log parser
     
     global _home_cache
     now = datetime.now()
+    cache_key = home_cache_key(cfg)
     
-    # Return fresh cache if available (within 30 minutes)
-    if _home_cache.get("data") and _home_cache.get("ts") and now - _home_cache["ts"] < timedelta(minutes=30):
+    # Return fresh cache if available (within 30 minutes) and matching locale/ARL
+    if (
+        _home_cache.get("data")
+        and _home_cache.get("ts")
+        and _home_cache.get("key") == cache_key
+        and now - _home_cache["ts"] < timedelta(minutes=30)
+    ):
         return _home_cache["data"]
 
     limit = int(cfg.get("cache", {}).get("homepage_limit", 12))
@@ -88,13 +112,16 @@ def cached_home_context(cfg, cache):
             print(f"[cache] Using cached chart albums: {len(chart_albums)} items")
     
     try:
-        chart_artists = deezer_chart_artists(limit=24)
-        print(f"[cache] Successfully fetched {len(chart_artists)} chart artists")
+        chart_artists = deezer_trending_artists(cfg=cfg, limit=24)
+        print(f"[cache] Successfully fetched {len(chart_artists)} trending artists")
     except Exception as e:
-        print(f"[cache] Failed to fetch chart artists: {e}")
-        chart_artists = (cache or {}).get("chart_artists", [])
+        print(f"[cache] Failed to fetch trending artists: {e}")
+        if (cache or {}).get("chart_artists_key") == cache_key:
+            chart_artists = (cache or {}).get("chart_artists", [])
+        else:
+            chart_artists = []
         if chart_artists:
-            print(f"[cache] Using cached chart artists: {len(chart_artists)} items")
+            print(f"[cache] Using cached trending artists: {len(chart_artists)} items")
 
     spotlight_album = chart_albums[0] if chart_albums else None
     spotlight_artist = chart_artists[0] if chart_artists else None
@@ -173,12 +200,13 @@ def cached_home_context(cfg, cache):
         limit=limit
     )
 
-    _home_cache = {"data": ctx, "ts": now, "needs_refresh": False}
+    _home_cache = {"data": ctx, "ts": now, "key": cache_key, "needs_refresh": False}
 
     try:
         disk = load_cache()
         disk["chart_albums"] = chart_albums
         disk["chart_artists"] = chart_artists
+        disk["chart_artists_key"] = cache_key
         disk["community_playlists"] = community_playlists
         disk["recent_downloads"] = recent_downloads
         disk["featured_playlists"] = featured_playlists

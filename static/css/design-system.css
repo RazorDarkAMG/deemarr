@@ -638,6 +638,14 @@ select option {
 .row-scroll,
 .scroll-x,
 .carousel-strip,
+.hscroll {
+  padding: 16px 8px 20px;
+  margin-top: -6px;
+}
+
+.row-scroll,
+.scroll-x,
+.carousel-strip,
 .album-row,
 .avatar-row,
 .playlist-row {
