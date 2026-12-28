@@ -38,7 +38,7 @@ services:
   deemonweb:
     image: ghcr.io/razordarkamg/deemonweb:latest
     container_name: deemonweb
-    user: "1000:100"
+    user: "1000:1000"
     ports:
       - "9444:9444"
     environment:
@@ -49,6 +49,20 @@ services:
       - ./data:/data
       - /path/to/your/music:/music
     restart: unless-stopped
+
+  deemix:
+    image: ghcr.io/razordarkamg/deemix:latest
+    container_name: deemix
+    restart: unless-stopped
+    user: "1000:1000"
+    ports:
+      - "6595:6595"
+    environment:
+      - DEEMIX_SINGLE_USER=true
+      - DEEMIX_HOST=0.0.0.0
+    volumes:
+      - ./deemix-config:/config
+      - /path/to/your/music:/music
 ```
 
 ### Configuration Parameters
@@ -56,7 +70,7 @@ services:
 | Parameter | Description | Default |
 | --- | --- | --- |
 | `ports` | Exposed port for the web interface | `9444:9444` |
-| `user` | Non-root UID:GID used inside the container | `1000:100` |
+| `user` | Non-root UID:GID used inside the container | `1000:1000` |
 | `TZ` | Container timezone | `Europe/Paris` |
 | `DATA_DIR` | Runtime data storage directory | `/data` |
 | `APP_SECRET_KEY` | Flask secret key used to sign sessions | *(required)* |
@@ -66,7 +80,7 @@ services:
 ### First Launch
 
 1. Deploy the stack from **Arcane** (or run `docker compose up -d`).
-2. Make sure the host directories mounted to `/data` and `/music` are owned by `1000:100` (or writable by that UID:GID).
+2. Make sure the host directories mounted to `/data`, `/config`, and `/music` are owned by `1000:1000` (or writable by that UID:GID).
 3. Open your browser and navigate to:
 
 ```text
