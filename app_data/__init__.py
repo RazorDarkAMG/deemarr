@@ -15,6 +15,9 @@ from .config import (
     ensure_security_defaults,
     ensure_deemon_paths,
     get_or_create_secret_key,
+    read_deemix_login_arl,
+    resolve_deezer_arl,
+    get_effective_deezer_arl,
 )
 from .cache import load_cache, save_cache, prewarm_cache, cached_home_context, refresh_home_cache_background
 from .deezer import (
@@ -75,6 +78,9 @@ __all__ = [
     'ensure_security_defaults',
     'ensure_deemon_paths',
     'get_or_create_secret_key',
+    'read_deemix_login_arl',
+    'resolve_deezer_arl',
+    'get_effective_deezer_arl',
     
     # Cache
     'load_cache',

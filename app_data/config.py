@@ -17,6 +17,7 @@ from .constants import (
     DEEMON_LOG_PATH,
     SECRET_KEY_PATH,
     ENCRYPTED_ARL_PATH,
+    DEEMIX_CONFIG_PATH,
     DEFAULT_MUSIC_DIR,
     DEFAULT_TEMP_DIR,
     DEFAULT_UPLOADS_DIR,
@@ -126,6 +127,59 @@ def decrypt_arl(value):
         except (InvalidToken, ValueError):
             return ""
     return raw
+
+
+def read_deemix_login_arl(config_path=None):
+    """Read Deezer ARL in read-only mode from Deemix login.json (never raises)."""
+    raw_path = (config_path or os.environ.get("DEEMIX_CONFIG_PATH") or DEEMIX_CONFIG_PATH or "/deemix-config").strip()
+    candidates = [raw_path] if raw_path.endswith(".json") else [os.path.join(raw_path, "login.json"), raw_path]
+    for path in candidates:
+        try:
+            if not path or not os.path.isfile(path):
+                continue
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                arl = str(data.get("arl") or "").strip()
+                if arl:
+                    return arl
+        except Exception:
+            continue
+    return ""
+
+
+def resolve_deezer_arl(cfg=None):
+    """
+    Resolve Deezer ARL in priority order:
+      1. DEEZER_ARL environment variable
+      2. Manual UI setting in config.json (Settings > Integrations)
+      3. Read-only /deemix-config/login.json (or DEEMIX_CONFIG_PATH)
+    Returns (arl, source) where source is 'env' | 'ui' | 'deemix_login_json' | 'none'.
+    """
+    env_arl = (os.environ.get("DEEZER_ARL") or "").strip()
+    if env_arl:
+        return env_arl, "env"
+
+    if cfg is None and config_exists():
+        try:
+            cfg = load_cfg()
+        except Exception:
+            cfg = {}
+    ui_arl = ((cfg or {}).get("deezer_arl") or "").strip()
+    if ui_arl:
+        return ui_arl, "ui"
+
+    file_arl = read_deemix_login_arl()
+    if file_arl:
+        return file_arl, "deemix_login_json"
+
+    return "", "none"
+
+
+def get_effective_deezer_arl(cfg=None):
+    """Return resolved Deezer ARL string using standard priority order."""
+    arl, _ = resolve_deezer_arl(cfg)
+    return arl
 
 
 def config_exists():

@@ -360,8 +360,17 @@
             <label for="deezer_arl">Deezer ARL Token</label>
             <input type="password" name="deezer_arl" id="deezer_arl" class="form-control" 
                    value="{{ cfg.get('deezer_arl', '') }}"
-                   placeholder="Enter your Deezer ARL token">
-            <small class="form-help">Required for downloading. Found in browser cookies when logged into Deezer</small>
+                   placeholder="{{ 'Detected from Deemix login.json (leave blank to keep auto-detection)' if arl_source == 'deemix_login_json' and not cfg.get('deezer_arl') else 'Enter your Deezer ARL token' }}">
+            {% if arl_source == 'deemix_login_json' and not cfg.get('deezer_arl') %}
+            <div style="margin-top: 8px;">
+              <span class="in-library-badge">Detected from Deemix login.json (read-only)</span>
+            </div>
+            {% elif arl_source == 'env' and not cfg.get('deezer_arl') %}
+            <div style="margin-top: 8px;">
+              <span class="in-library-badge">Using DEEZER_ARL environment variable</span>
+            </div>
+            {% endif %}
+            <small class="form-help">Required for downloading. Auto-detected from <code>/deemix-config/login.json</code> if mounted read-only, or override manually here.</small>
           </div>
 
           <button type="submit" class="btn btn-primary">Save Integration Settings</button>

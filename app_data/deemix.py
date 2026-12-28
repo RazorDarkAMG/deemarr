@@ -11,13 +11,16 @@ from datetime import datetime, timedelta
 from .constants import DOWNLOAD_LINE_RE, DATE_PREFIX_RE
 
 
-def _deemon_env(extra=None):
-    """Build subprocess environment redirecting deemon CLI config/logs to /data and /logs."""
-    from .config import ensure_deemon_paths
+def _deemon_env(extra=None, cfg=None):
+    """Build subprocess environment redirecting deemon CLI config/logs to /data and /logs and passing resolved ARL."""
+    from .config import ensure_deemon_paths, get_effective_deezer_arl
     ensure_deemon_paths()
     env = os.environ.copy()
     if os.path.isdir("/app/.xdg") and os.path.exists("/app/.xdg/deemon"):
         env["XDG_CONFIG_HOME"] = "/app/.xdg"
+    resolved_arl = get_effective_deezer_arl(cfg)
+    if resolved_arl and not env.get("DEEZER_ARL"):
+        env["DEEZER_ARL"] = resolved_arl
     if extra:
         env.update(extra)
     return env
@@ -63,23 +66,22 @@ def run_cmd(command, env=None, live_echo=True, cwd=None):
 
 def deemix_download(url, arl, cfg):
     """Download content using deemix"""
+    from .config import get_effective_deezer_arl
     deemix_cmd = (cfg.get("paths", {}).get("deemix_cmd") or "").strip()
     workdir = (cfg.get("paths", {}).get("deemon_workdir") or "").strip()
-    env = os.environ.copy()
-    if arl: 
-        env["DEEZER_ARL"] = arl
+    effective_arl = (arl or "").strip() or get_effective_deezer_arl(cfg)
+    extra = {"DEEZER_ARL": effective_arl} if effective_arl else None
     cmd = f'{deemix_cmd} {shlex.quote(url)}' if deemix_cmd else f'deemix {shlex.quote(url)}'
-    return run_cmd(cmd, env=env, cwd=workdir if workdir else None)
+    return run_cmd(cmd, env=_deemon_env(extra, cfg=cfg), cwd=workdir if workdir else None)
 
 
 def deemix_download_album(playlist_url, output_path, arl, cfg):
     """Download playlist as album using deemix -p command with proper Windows path handling"""
+    from .config import get_effective_deezer_arl
     deemix_cmd = (cfg.get("paths", {}).get("deemix_cmd") or "").strip()
     workdir = (cfg.get("paths", {}).get("deemon_workdir") or "").strip()
-    
-    env = os.environ.copy()
-    if arl: 
-        env["DEEZER_ARL"] = arl
+    effective_arl = (arl or "").strip() or get_effective_deezer_arl(cfg)
+    extra = {"DEEZER_ARL": effective_arl} if effective_arl else None
     
     if platform.system() == "Windows":
         normalized_path = output_path.replace('/', '\\')
@@ -94,7 +96,7 @@ def deemix_download_album(playlist_url, output_path, arl, cfg):
     else:
         cmd = f'deemix -p {quoted_path} {quoted_url}'
     
-    return run_cmd(cmd, env=env, cwd=workdir if workdir else None)
+    return run_cmd(cmd, env=_deemon_env(extra, cfg=cfg), cwd=workdir if workdir else None)
 
 
 def monitor_artist(name_or_id, action="add", cfg=None):

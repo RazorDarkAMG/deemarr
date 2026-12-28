@@ -21,7 +21,8 @@ def download_playlist_as_album_enhanced(playlist_url, album_name, artist_name, g
         
         temp_folder = cfg.get("paths", {}).get("temp_download_folder", DEFAULT_TEMP_DIR)
         music_dir = cfg.get("youtube", {}).get("base_music_dir", DEFAULT_MUSIC_DIR).replace("\\\\", "/")
-        arl = cfg.get("deezer_arl", "")
+        from .config import get_effective_deezer_arl
+        arl = get_effective_deezer_arl(cfg)
         deemix_cmd = (cfg.get("paths", {}).get("deemix_cmd") or "deemix").strip()
         workdir = cfg.get("paths", {}).get("deemon_workdir", "")
         

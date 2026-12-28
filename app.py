@@ -24,6 +24,7 @@ from app_data import (
     # Config
     load_cfg, save_cfg, config_exists, create_initial_config, ensure_security_defaults,
     ensure_deemon_paths, get_or_create_secret_key,
+    read_deemix_login_arl, resolve_deezer_arl, get_effective_deezer_arl,
     # Cache
     load_cache, save_cache, prewarm_cache, cached_home_context, refresh_home_cache_background,
     # Deezer
@@ -1333,7 +1334,15 @@ def settings():
             print(f"[settings] Error saving: {e}")
             err = f"Unexpected error: {str(e)}"
 
-    return render_template("settings.html", cfg=cfg, saved=saved, error=err, get_tag_library_requirements=get_tag_library_requirements)
+    _, arl_source = resolve_deezer_arl(cfg)
+    return render_template(
+        "settings.html",
+        cfg=cfg,
+        saved=saved,
+        error=err,
+        arl_source=arl_source,
+        get_tag_library_requirements=get_tag_library_requirements,
+    )
 
 @app.route("/secrets", methods=["GET", "POST"])
 @login_required
@@ -1827,7 +1836,7 @@ def api_download():
                 print(f"[api_download] Library check warning: {e}")
 
     cfg = load_cfg()
-    code, out, err = deemix_download(url, cfg.get("deezer_arl", ""), cfg)
+    code, out, err = deemix_download(url, get_effective_deezer_arl(cfg), cfg)
     return jsonify({"ok": code == 0, "stdout": out[-2000:], "stderr": err[-2000:]})
 
 @app.route("/api/download-playlist-as-album", methods=["POST"])
