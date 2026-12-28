@@ -43,6 +43,7 @@ from .deezer import (
     deezer_genres,
     find_genre_by_name,
     get_similar_albums_for_album,
+    deezer_discover_recommended_artists,
 )
 from .youtube import get_youtube_metadata, download_youtube_with_tags, download_youtube_playlist
 from .download_history import get_recent_youtube_downloads, clear_download_history
@@ -139,6 +140,7 @@ __all__ = [
     'deezer_genres',
     'find_genre_by_name',
     'get_similar_albums_for_album',
+    'deezer_discover_recommended_artists',
     
     # YouTube
     'get_youtube_metadata',

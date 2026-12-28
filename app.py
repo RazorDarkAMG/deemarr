@@ -31,6 +31,7 @@ from app_data import (
     # Deezer
     deezer_get_playlist, deezer_get_album, deezer_get_artist,
     deezer_genres, find_genre_by_name, get_similar_albums_for_album,
+    deezer_discover_recommended_artists,
     # YouTube
     get_youtube_metadata, download_youtube_with_tags, download_youtube_playlist,
     get_recent_youtube_downloads, clear_download_history,
@@ -1163,10 +1164,25 @@ def api_monitoring_run_now():
     return jsonify({"ok": True, "started": True, "cron": status})
 
 @app.route("/genres")
+@app.route("/discover")
 def genres_home():
-    """Minimal genres hub."""
-    genres = deezer_genres()
-    return render_template("genres_home.html", genres=genres)
+    """Discover page: personalized artist recommendations + compact genre explorer."""
+    cfg = load_cfg() if config_exists() else {}
+    try:
+        recommended_artists = deezer_discover_recommended_artists(cfg=cfg, limit=16)
+    except Exception as e:
+        print(f"[discover] Failed to load recommended artists: {e}")
+        recommended_artists = []
+    try:
+        genres = deezer_genres() or []
+    except Exception as e:
+        print(f"[discover] Failed to load genres: {e}")
+        genres = []
+    return render_template(
+        "genres_home.html",
+        genres=genres,
+        recommended_artists=recommended_artists,
+    )
 
 @app.route("/genre/<name>")
 def genre_page(name):

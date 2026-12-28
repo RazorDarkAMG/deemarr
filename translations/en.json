@@ -1,6 +1,6 @@
 {
   "nav.home": "Home",
-  "nav.genres": "Genres",
+  "nav.genres": "Discover",
   "nav.monitoring": "Library",
   "nav.youtube": "YouTube",
   "nav.upload": "Upload",
@@ -176,5 +176,12 @@
   "library.refreshing": "Refreshing…",
   "library.full_scan_btn": "Full scan",
   "library.refresh_summary": "+{added} albums added, {modified} modified, {removed} removed in {seconds}s",
-  "library.refresh_no_changes": "Library up to date (0 changes in {seconds}s)"
+  "library.refresh_no_changes": "Library up to date (0 changes in {seconds}s)",
+  "discover.title": "Discover",
+  "discover.subtitle": "Expand your library with personalized recommendations and musical styles",
+  "discover.recommended_title": "Recommended artists for you",
+  "discover.recommended_sub": "Based on artists in your library and followed list",
+  "discover.by_genre_title": "Browse by genre",
+  "discover.filter_genres_placeholder": "Filter genres…",
+  "discover.unavailable_hint": "Unable to load Deezer recommendations right now. Please try again shortly."
 }

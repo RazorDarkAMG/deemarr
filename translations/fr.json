@@ -1,6 +1,6 @@
 {
   "nav.home": "Accueil",
-  "nav.genres": "Genres",
+  "nav.genres": "Découvrir",
   "nav.monitoring": "Bibliothèque",
   "nav.youtube": "YouTube",
   "nav.upload": "Importer",
@@ -176,5 +176,12 @@
   "library.refreshing": "Actualisation…",
   "library.full_scan_btn": "Scan complet",
   "library.refresh_summary": "+{added} albums ajoutés, {modified} modifiés, {removed} supprimés en {seconds}s",
-  "library.refresh_no_changes": "Bibliothèque à jour (0 changement en {seconds}s)"
+  "library.refresh_no_changes": "Bibliothèque à jour (0 changement en {seconds}s)",
+  "discover.title": "Découvrir",
+  "discover.subtitle": "Enrichissez votre bibliothèque avec des recommandations et styles musicaux",
+  "discover.recommended_title": "Artistes recommandés pour toi",
+  "discover.recommended_sub": "Basé sur les artistes suivis et présents dans ta bibliothèque locale",
+  "discover.by_genre_title": "Explorer par genre",
+  "discover.filter_genres_placeholder": "Filtrer les genres…",
+  "discover.unavailable_hint": "Impossible de charger les recommandations Deezer pour le moment. Réessayez bientôt."
 }

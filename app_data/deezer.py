@@ -976,3 +976,87 @@ def find_genre_by_name(name):
         if (g.get("name") or "").strip().lower() == nm:
             return g
     return None
+
+
+def deezer_discover_recommended_artists(cfg=None, limit=16):
+    """
+    Recommend artists similar to those already monitored or in the local library,
+    excluding artists already owned or followed. Falls back cleanly to
+    ARL/locale-aligned trending artists (or [] if Deezer is unreachable).
+    """
+    from .library_scanner import load_library_index, normalize_name
+    from .monitoring import load_monitored, MONITOR_CACHE
+
+    excluded_ids = set()
+    excluded_norm_names = set()
+    seed_ids = []
+
+    try:
+        mon_artists, _ = load_monitored()
+        for aid in list(mon_artists or []) + list(MONITOR_CACHE.get("artists") or []):
+            s = str(aid or "").strip()
+            if s.isdigit():
+                excluded_ids.add(s)
+                if s not in seed_ids:
+                    seed_ids.append(s)
+    except Exception:
+        pass
+
+    try:
+        lib_idx = load_library_index()
+        for norm_name, entry in (lib_idx.get("artists") or {}).items():
+            if norm_name:
+                excluded_norm_names.add(norm_name)
+            did = str((entry or {}).get("deezer_id") or "").strip()
+            if did.isdigit():
+                excluded_ids.add(did)
+                if did not in seed_ids:
+                    seed_ids.append(did)
+    except Exception:
+        pass
+
+    picks = []
+    seen_ids = set()
+
+    def _try_add(raw_artist):
+        norm = _normalize_artist_item(raw_artist)
+        if not norm:
+            return False
+        sid = str(norm["id"])
+        if sid in excluded_ids or sid in seen_ids:
+            return False
+        if normalize_name(norm["name"]) in excluded_norm_names:
+            return False
+        seen_ids.add(sid)
+        picks.append(norm)
+        return True
+
+    # 1. Fetch related artists from up to 6 diverse seeds from monitored/library artists
+    if seed_ids:
+        sample_seeds = list(seed_ids)
+        random.shuffle(sample_seeds)
+        for sid in sample_seeds[:6]:
+            if len(picks) >= limit:
+                break
+            try:
+                rel = deezer_get(f"/artist/{sid}/related", params={"limit": 10}, timeout=6)
+                for raw in (rel or {}).get("data") or []:
+                    _try_add(raw)
+                    if len(picks) >= limit:
+                        break
+            except Exception as e:
+                print(f"[deezer] Related artists fetch failed for seed {sid}: {e}")
+                continue
+
+    # 2. Top up (or populate for fresh libraries) with ARL/locale trending artists
+    if len(picks) < limit:
+        try:
+            trending = deezer_trending_artists(cfg=cfg, limit=max(24, limit * 2))
+            for item in trending or []:
+                _try_add(item)
+                if len(picks) >= limit:
+                    break
+        except Exception as e:
+            print(f"[deezer] Discover trending fallback failed: {e}")
+
+    return picks[:limit]

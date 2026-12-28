@@ -58,12 +58,12 @@
         <span class="nav-text">{{ t('nav.home') }}</span>
         <span class="nav-arrow">></span>
       </a>
-      <a href="{{ url_for('genres_home') }}" class="nav-link {{ 'active' if request.endpoint=='genres_home' else '' }}">
-        <span class="nav-text">{{ t('nav.genres') }}</span>
-        <span class="nav-arrow">></span>
-      </a>
       <a href="{{ url_for('monitoring_dashboard') }}" class="nav-link {{ 'active' if request.endpoint=='monitoring_dashboard' else '' }}">
         <span class="nav-text">{{ t('nav.monitoring') }}</span>
+        <span class="nav-arrow">></span>
+      </a>
+      <a href="{{ url_for('genres_home') }}" class="nav-link {{ 'active' if request.endpoint in ('genres_home', 'genre_page') else '' }}">
+        <span class="nav-text">{{ t('nav.genres') }}</span>
         <span class="nav-arrow">></span>
       </a>
       <a href="{{ url_for('youtube') }}" class="nav-link {{ 'active' if request.endpoint=='youtube' else '' }}">

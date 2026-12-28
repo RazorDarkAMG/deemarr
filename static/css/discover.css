@@ -1,0 +1,257 @@
+/* Discover Page (Revamped Genres -> Discover) */
+
+.discover-page {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0.75rem 0 2.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.discover-header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.discover-title {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--dw-text);
+}
+
+.discover-subtitle {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--dw-text-muted);
+}
+
+.discover-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.discover-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.discover-section-title {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--dw-text);
+}
+
+.discover-section-sub {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  color: var(--dw-text-muted);
+}
+
+/* Recommended Artists Grid */
+.discover-artists-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 12px;
+}
+
+.discover-artist-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--dw-bg-card);
+  border: 1px solid var(--dw-border);
+  border-radius: 14px;
+  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.discover-artist-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--dw-border-hover);
+  background: var(--dw-bg-card-hover);
+}
+
+.discover-avatar-wrap {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.25), rgba(220, 38, 38, 0.25));
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+.discover-avatar-fallback {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.86);
+  user-select: none;
+}
+
+.discover-avatar-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.discover-artist-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.discover-artist-name {
+  display: block;
+  font-weight: 700;
+  font-size: 0.96rem;
+  color: var(--dw-text);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.discover-artist-name:hover {
+  color: var(--dw-primary-light);
+  text-decoration: underline;
+}
+
+.discover-artist-fans {
+  font-size: 0.78rem;
+  color: var(--dw-text-muted);
+  margin-top: 2px;
+}
+
+.discover-follow-btn {
+  padding: 6px 13px !important;
+  font-size: 0.82rem !important;
+  flex-shrink: 0;
+}
+
+/* Compact Genres Explorer */
+.discover-genre-filter {
+  width: 240px;
+  max-width: 100%;
+  padding: 8px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--dw-border);
+  background: var(--dw-bg-input);
+  color: var(--dw-text);
+  font-size: 0.88rem;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.discover-genre-filter:focus {
+  border-color: var(--dw-primary);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+}
+
+.discover-genres-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 10px;
+}
+
+.discover-genre-pill {
+  --pill-accent: #dc2626;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--dw-bg-card);
+  border: 1px solid var(--dw-border);
+  border-radius: 12px;
+  text-decoration: none;
+  color: var(--dw-text);
+  font-weight: 600;
+  font-size: 0.9rem;
+  transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.discover-genre-pill:nth-child(6n+1) { --pill-accent: #dc2626; }
+.discover-genre-pill:nth-child(6n+2) { --pill-accent: #3b82f6; }
+.discover-genre-pill:nth-child(6n+3) { --pill-accent: #8b5cf6; }
+.discover-genre-pill:nth-child(6n+4) { --pill-accent: #10b981; }
+.discover-genre-pill:nth-child(6n+5) { --pill-accent: #f59e0b; }
+.discover-genre-pill:nth-child(6n+6) { --pill-accent: #ec4899; }
+
+.discover-genre-pill:hover {
+  transform: translateY(-2px);
+  border-color: var(--pill-accent);
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+}
+
+.discover-genre-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pill-accent);
+  flex-shrink: 0;
+  box-shadow: 0 0 8px var(--pill-accent);
+}
+
+.discover-genre-label {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.discover-genre-arrow {
+  color: var(--dw-text-muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.discover-genre-pill:hover .discover-genre-arrow {
+  color: #ffffff;
+  transform: translateX(3px);
+}
+
+.discover-empty {
+  background: var(--dw-bg-card);
+  border: 1px dashed var(--dw-border);
+  border-radius: 14px;
+  padding: 24px 20px;
+  text-align: center;
+  color: var(--dw-text-muted);
+  font-size: 0.92rem;
+}
+
+@media (max-width: 640px) {
+  .discover-title {
+    font-size: 1.6rem;
+  }
+
+  .discover-artists-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .discover-genres-grid {
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  }
+
+  .discover-genre-filter {
+    width: 100%;
+  }
+}
