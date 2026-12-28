@@ -266,12 +266,23 @@
 }
 
 .artist-name {
-  font-size: 0.98rem;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--dw-text);
+  text-decoration: none;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.artist-name:hover {
+  color: var(--dw-primary-light);
+}
+
+.artist-id-sub {
+  font-size: 0.78rem;
+  color: var(--dw-text-muted);
+  margin-top: -4px;
 }
 
 .artist-footer {
@@ -569,12 +580,14 @@
   });
 
   function applyFilters() {
+    const q = searchTerm.trim().toLowerCase();
     filteredArtists = allArtists.filter(artist =>
-      (artist.name || '').toLowerCase().includes(searchTerm.toLowerCase())
+      (artist.name || '').toLowerCase().includes(q) ||
+      String(artist.id || '').toLowerCase().includes(q)
     );
     filteredArtists.sort((a, b) => {
       if (sortBy === 'name_desc') return (b.name || '').localeCompare(a.name || '');
-      if (sortBy === 'id') return String(a.id).localeCompare(String(b.id));
+      if (sortBy === 'id') return String(a.id).localeCompare(String(b.id), undefined, { numeric: true });
       return (a.name || '').localeCompare(b.name || '');
     });
     currentPage = 1;
@@ -610,6 +623,7 @@
           </div>
           <div class="artist-info">
             <a class="artist-name" href="/artist/${encodeURIComponent(artist.id)}" onclick="event.stopPropagation()" title="${escHtml(artist.name)}">${escHtml(artist.name)}</a>
+            <div class="artist-id-sub">ID : ${escHtml(artist.id)}</div>
             <div class="artist-footer">
               <button type="button" class="remove-btn" data-remove-id="${escHtml(artist.id)}">
                 ${escHtml(tr('monitoring.remove', 'Remove'))}

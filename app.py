@@ -3,6 +3,7 @@
 import os
 import re
 import csv
+import json
 import random
 import requests
 from datetime import datetime
@@ -927,6 +928,31 @@ def cleanup_uploads():
             'error': str(e)
         }), 500
 
+def _load_artist_name_cache():
+    cache_file = os.path.join(DATA_DIR, "artist_names_cache.json")
+    if os.path.exists(cache_file):
+        try:
+            with open(cache_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                return data
+        except Exception:
+            pass
+    return {}
+
+
+def _save_artist_name_cache(cache_dict):
+    cache_file = os.path.join(DATA_DIR, "artist_names_cache.json")
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        tmp = f"{cache_file}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(cache_dict, f, indent=2, ensure_ascii=False)
+        os.replace(tmp, cache_file)
+    except Exception as e:
+        print(f"[_save_artist_name_cache] Warning: {e}")
+
+
 @app.route("/monitoring")
 @login_required
 def monitoring_dashboard():
@@ -934,14 +960,62 @@ def monitoring_dashboard():
     if not config_exists():
         return redirect(url_for("welcome"))
 
-    artists, playlists = load_artists_from_csv()
-
-    # Cross-reference with scanned local library index (/data/library_index.json)
+    from app_data.deezer import deezer_get
     from app_data.library_scanner import normalize_name
+
+    csv_artists, playlists = load_artists_from_csv()
+    monitored_artists_raw, monitored_playlists_raw = load_monitored()
+
     lib_idx = load_library_index()
-    monitored_ids = {str(a.get("id")) for a in artists if a.get("id")}
-    monitored_artists_raw, _ = load_monitored()
-    monitored_ids.update(str(a) for a in monitored_artists_raw if a)
+    lib_id_to_name = {}
+    for _, entry in (lib_idx.get("artists") or {}).items():
+        did = str(entry.get("deezer_id") or "").strip()
+        if did and entry.get("name"):
+            lib_id_to_name[did] = entry["name"]
+
+    name_cache = _load_artist_name_cache()
+    cache_dirty = False
+
+    # Build deduplicated map of monitored artists by ID
+    artists_by_id = {}
+    for a in csv_artists:
+        aid = str(a.get("id") or "").strip()
+        if aid:
+            artists_by_id[aid] = dict(a, id=aid)
+    for raw_id in monitored_artists_raw:
+        aid = str(raw_id or "").strip()
+        if aid and aid not in artists_by_id:
+            artists_by_id[aid] = {"id": aid, "name": f"Artist {aid}", "picture_hash": aid}
+
+    # Resolve real artist names (cache -> library index -> Deezer API -> fallback "Artist <id>")
+    artists = []
+    for aid, artist_obj in artists_by_id.items():
+        current_name = (artist_obj.get("name") or "").strip()
+        needs_resolve = (not current_name) or (current_name == f"Artist {aid}")
+        if needs_resolve:
+            resolved = name_cache.get(aid) or lib_id_to_name.get(aid) or ""
+            if not resolved:
+                try:
+                    dz = deezer_get(f"/artist/{aid}", timeout=5)
+                    resolved = ((dz or {}).get("name") or "").strip()
+                    if resolved:
+                        name_cache[aid] = resolved
+                        cache_dirty = True
+                except Exception as e:
+                    print(f"[monitoring_dashboard] Deezer lookup failed for artist {aid}: {e}")
+            elif aid not in name_cache:
+                name_cache[aid] = resolved
+                cache_dirty = True
+            artist_obj["name"] = resolved or f"Artist {aid}"
+        elif aid not in name_cache:
+            name_cache[aid] = current_name
+            cache_dirty = True
+        artists.append(artist_obj)
+
+    if cache_dirty:
+        _save_artist_name_cache(name_cache)
+
+    monitored_ids = set(artists_by_id.keys())
     monitored_names_norm = {normalize_name(a.get("name", "")) for a in artists if a.get("name")}
 
     library_artists = []
@@ -964,7 +1038,7 @@ def monitoring_dashboard():
     return render_template(
         "monitoring.html",
         artists=artists,
-        playlists=playlists,
+        playlists=playlists or [{"id": str(p)} for p in monitored_playlists_raw],
         library_artists=library_artists,
         library_scanned=bool(lib_idx.get("last_scan")),
     )
