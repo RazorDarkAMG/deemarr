@@ -1,0 +1,30 @@
+.similar-artist a,
+.similar-artist a:link,
+.similar-artist a:visited,
+.similar-artist a:hover,
+.similar-artist a:active,
+.artist-link,
+.artist-link:visited{
+  color:#fff !important;
+  text-decoration:none;
+}
+.similar-artist a:hover{opacity:.9}
+
+
+.artist-circle {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+  margin: 0 auto;
+}
+.similar-artist {
+  text-align: center;
+  margin: 0 10px;
+}
+.similar-artist .artist-name {
+  margin-top: 6px;
+  font-size: 14px;
+  color: #fff;
+}

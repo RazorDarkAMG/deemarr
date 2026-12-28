@@ -1,0 +1,732 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+/* Global animations */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes glow {
+  0%, 100% {
+    box-shadow: 0 0 5px rgba(255, 71, 87, 0.3), 0 0 10px rgba(255, 71, 87, 0.2), 0 0 15px rgba(255, 71, 87, 0.1);
+  }
+  50% {
+    box-shadow: 0 0 10px rgba(255, 71, 87, 0.6), 0 0 20px rgba(255, 71, 87, 0.4), 0 0 30px rgba(255, 71, 87, 0.2);
+  }
+}
+
+@keyframes pulse {
+  0%, 100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.05);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+/* Hero section animations */
+.artist-hero {
+  animation: fadeInUp 0.8s ease-out;
+}
+
+.album-cover {
+  transition: transform 0.3s ease;
+}
+
+.album-meta {
+  animation: slideInRight 0.8s ease-out 0.2s both;
+}
+
+/* Monitoring button glow effect */
+.btn.monitoring {
+  animation: glow 2s ease-in-out infinite;
+  background: linear-gradient(45deg, #ff4757, #ff6b7a);
+  border: none;
+  color: white;
+}
+
+.btn.pill-btn:not(.monitoring):hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+}
+
+/* Button animations */
+.btn {
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+}
+
+.btn:active {
+  transform: translateY(0);
+}
+
+/* Track list animations */
+.track-row {
+  animation: slideInLeft 0.6s ease-out;
+  transition: all 0.3s ease;
+}
+
+.track-row:nth-child(1) { animation-delay: 0.1s; }
+.track-row:nth-child(2) { animation-delay: 0.2s; }
+.track-row:nth-child(3) { animation-delay: 0.3s; }
+.track-row:nth-child(4) { animation-delay: 0.4s; }
+
+.track-row:hover {
+  transform: translateX(10px);
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  padding: 8px;
+  margin: 0 -8px;
+}
+
+/* Play button animation */
+.thumb-btn {
+  position: relative;
+  transition: all 0.3s ease;
+}
+
+.thumb-btn:hover {
+  transform: scale(1.1);
+}
+
+.thumb-btn.playing .play-badge {
+  animation: pulse 1s ease-in-out infinite;
+}
+
+/* Info grid animations */
+.info-grid {
+  animation: fadeInUp 0.8s ease-out 0.4s both;
+}
+
+.info-item {
+  transition: all 0.3s ease;
+}
+
+.info-item:hover {
+  transform: translateY(-2px);
+}
+
+/* Bio card animations */
+.bio-card {
+  animation: fadeInUp 0.8s ease-out 0.6s both;
+  transition: all 0.3s ease;
+}
+
+.bio {
+  max-height: 120px;
+  overflow: hidden;
+  transition: max-height 0.5s ease;
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+.bio:hover {
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: 8px;
+  padding: 8px;
+  margin: -8px;
+}
+
+/* Bio popup styles */
+.bio-popup {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(10px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  visibility: hidden;
+  transition: all 0.3s ease;
+}
+
+.bio-popup.active {
+  opacity: 1;
+  visibility: visible;
+}
+
+.bio-popup-content {
+  background: #1a1a1a;
+  border-radius: 16px;
+  padding: 32px;
+  max-width: 600px;
+  max-height: 80vh;
+  overflow-y: auto;
+  transform: scale(0.9) translateY(20px);
+  transition: all 0.3s ease;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.bio-popup.active .bio-popup-content {
+  transform: scale(1) translateY(0);
+}
+
+.bio-popup-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.bio-popup-title {
+  font-size: 24px;
+  font-weight: bold;
+  color: white;
+}
+
+.bio-popup-close {
+  background: none;
+  border: none;
+  color: #999;
+  font-size: 24px;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 50%;
+  transition: all 0.3s ease;
+}
+
+.bio-popup-close:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: white;
+}
+
+.bio-popup-text {
+  color: #ccc;
+  line-height: 1.8;
+  font-size: 16px;
+}
+
+/* Section animations */
+section {
+  animation: fadeInUp 0.8s ease-out;
+}
+
+section:nth-child(2) { animation-delay: 0.2s; }
+section:nth-child(3) { animation-delay: 0.4s; }
+section:nth-child(4) { animation-delay: 0.6s; }
+
+/* Similar artists styling (like trending artists) */
+.similar-artists-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 20px;
+  padding: 20px 0;
+}
+
+.similar-artist-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-decoration: none;
+  transition: all 0.3s ease;
+  padding: 10px;
+  border-radius: 12px;
+}
+
+.similar-artist-card:hover {
+  transform: translateY(-5px);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.similar-artist-image {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  object-fit: cover;
+  margin-bottom: 12px;
+  transition: all 0.3s ease;
+  border: 3px solid transparent;
+}
+
+.similar-artist-card:hover .similar-artist-image {
+  border-color: rgba(255, 71, 87, 0.5);
+  transform: scale(1.1);
+}
+
+.similar-artist-name {
+  color: white;
+  font-weight: 600;
+  text-align: center;
+  font-size: 14px;
+  margin-bottom: 4px;
+}
+
+.similar-artist-fans {
+  color: #999;
+  font-size: 12px;
+  text-align: center;
+}
+
+/* Albums styling (like music releases) */
+.albums-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 20px;
+  padding: 20px 0;
+}
+
+.album-card {
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  transition: all 0.3s ease;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 12px;
+  padding: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.album-card:hover {
+  transform: translateY(-5px);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.album-cover-container {
+  position: relative;
+  margin-bottom: 12px;
+}
+
+.album-cover-img {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  object-fit: cover;
+  transition: all 0.3s ease;
+}
+
+.album-card:hover .album-cover-img {
+  transform: scale(1.05);
+}
+
+.album-title {
+  color: white;
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 4px;
+  line-height: 1.3;
+}
+
+.album-date {
+  color: #999;
+  font-size: 12px;
+}
+
+/* Stagger animations for grids */
+.similar-artist-card:nth-child(1), .album-card:nth-child(1) { animation-delay: 0.1s; }
+.similar-artist-card:nth-child(2), .album-card:nth-child(2) { animation-delay: 0.2s; }
+.similar-artist-card:nth-child(3), .album-card:nth-child(3) { animation-delay: 0.3s; }
+.similar-artist-card:nth-child(4), .album-card:nth-child(4) { animation-delay: 0.4s; }
+.similar-artist-card:nth-child(5), .album-card:nth-child(5) { animation-delay: 0.5s; }
+
+/* Sticky header animation */
+.artist-sticky {
+  transition: all 0.3s ease;
+  backdrop-filter: blur(10px);
+  background: rgba(0, 0, 0, 0.8);
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.3);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.5);
+}
+
+/* Remove followers section - hide it */
+.info-item:has(.info-eyebrow:contains("Followers")) {
+  display: none;
+}
+</style>
+
+<!-- ARTIST HERO with blurred backdrop -->
+<section class="artist-hero">
+  <div class="hero-bg" style="background-image:url('{{ meta.picture_xl or meta.picture_big or meta.picture }}');"></div>
+  <div class="playlist-head hero-inner">
+    <img class="album-cover" src="{{ meta.picture_xl or meta.picture_big or meta.picture }}" alt="{{ meta.name }}"/>
+    <div class="album-meta">
+      <div class="album-title">{{ meta.name }}</div>
+      <div class="album-sub">
+        {% if meta.nb_album %}{{ meta.nb_album }} albums{% endif %}
+        {% if meta.nb_album and meta.nb_fan %} • {% endif %}
+        {% if meta.nb_fan %}{{ '{:,}'.format(meta.nb_fan) }} fans{% endif %}
+      </div>
+
+      <div class="album-actions">
+        <button class="btn btn-red" type="button"
+          onclick="downloadUrl('https://www.deezer.com/artist/{{ meta.id }}')">
+          Download
+        </button>
+
+        <button class="btn pill-btn {{ 'monitoring' if is_monitored else '' }}"
+          data-monitor-button
+          data-type="artist"
+          data-entity-id="{{ meta.id }}"
+          data-entity-name="{{ meta.name }}"
+          aria-pressed="{{ 'true' if is_monitored else 'false' }}"
+          onclick="monitor('artist','{{ meta.id }}','add')">
+          {{ 'Monitoring' if is_monitored else 'Monitor' }}
+        </button>
+
+        <button class="btn" type="button" onclick="monitor('artist','{{ meta.id }}','remove')">
+          Unmonitor
+        </button>
+      </div>
+
+      <!-- About / Info card -->
+      <div class="info-grid">
+        {% if (genres or []) %}
+          <div class="info-item">
+            <div class="info-eyebrow">Genres</div>
+            <div class="info-main">
+              {{ (genres|list)|join(', ') }}
+            </div>
+          </div>
+        {% endif %}
+        {% if meta.country or meta.location %}
+          <div class="info-item">
+            <div class="info-eyebrow">Origin</div>
+            <div class="info-main">{{ meta.country or meta.location }}</div>
+          </div>
+        {% endif %}
+        {% if meta.rank %}
+          <div class="info-item">
+            <div class="info-eyebrow">Popularity</div>
+            <div class="info-main">Rank #{{ meta.rank }}</div>
+          </div>
+        {% endif %}
+      </div>
+
+      {% if meta.bio or bio %}
+      <div class="bio-card">
+        <div class="bio" id="artistBio">{{ meta.bio or bio }}</div>
+        <button class="btn btn-link" id="bioToggle" type="button">Read Full Bio</button>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+<!-- Bio Popup -->
+<div class="bio-popup" id="bioPopup">
+  <div class="bio-popup-content">
+    <div class="bio-popup-header">
+      <div class="bio-popup-title">About {{ meta.name }}</div>
+      <button class="bio-popup-close" id="bioPopupClose">&times;</button>
+    </div>
+    <div class="bio-popup-text" id="bioPopupText">{{ meta.bio or bio }}</div>
+  </div>
+</div>
+
+<!-- Top Tracks (limit 4) -->
+{% if top %}
+<section style="margin-top:18px">
+  <h2 class="album-title" style="font-size:18px;">Top tracks</h2>
+  <div class="track-list">
+    {% for t in top[:4] %}
+    <div class="track-row">
+      <button class="thumb-btn" type="button"
+              data-preview="{{ t.preview }}"
+              aria-label="Play preview of {{ t.title }}">
+        <img class="track-thumb" src="{{ t.album.cover_xl or t.album.cover_big or t.album.cover }}" alt="{{ t.title }}"/>
+        <span class="play-badge" aria-hidden="true">▶</span>
+      </button>
+      <div class="track-main">
+        <div class="track-title">{{ t.title }}</div>
+        <div class="track-sub muted">{{ t.album.title }}</div>
+      </div>
+      <div class="track-meta muted">
+        {% set mins = (t.duration|int // 60) %}
+        {% set secs = (t.duration|int % 60) %}
+        {{ mins }}:{% if secs < 10 %}0{% endif %}{{ secs }}
+      </div>
+      <div class="track-actions">
+        <button class="btn pill-btn" onclick="downloadUrl('https://www.deezer.com/track/{{ t.id }}')">Download</button>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- Similar artists (circular layout like trending artists) -->
+{% if similar %}
+<section style="margin-top:18px">
+  <div class="section-head" style="display:flex;align-items:baseline;justify-content:space-between;">
+    <h2 class="album-title" style="font-size:18px;">Similar artists</h2>
+  </div>
+  <div class="similar-artists-grid">
+    {% for r in similar %}
+    <a class="similar-artist-card" href="{{ url_for('artist_page', aid=r.id) }}">
+      <img class="similar-artist-image" src="{{ r.picture_xl or r.picture_big or r.picture }}" alt="{{ r.name }}"/>
+      <div class="similar-artist-name">{{ r.name }}</div>
+      <div class="similar-artist-fans">{{ '{:,}'.format(r.nb_fan or 0) }} fans</div>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<!-- Albums (grid layout like music releases) -->
+<section style="margin-top:18px">
+  <div class="section-head" style="display:flex;align-items:baseline;justify-content:space-between;">
+    <h2 class="album-title" style="font-size:18px;">All albums</h2>
+  </div>
+  <div class="albums-grid">
+    {% for r in albums or [] %}
+    <a class="album-card" href="{{ url_for('album_page', aid=r.id) }}">
+      <div class="album-cover-container">
+        <img class="album-cover-img" src="{{ r.cover_xl or r.cover_big or r.cover }}" alt="{{ r.title }}"/>
+      </div>
+      <div class="album-title">{{ r.title }}</div>
+      <div class="album-date">{{ r.release_date }}</div>
+    </a>
+    {% else %}
+      <div class="muted">No albums found.</div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- Refresh monitor state (manual sync) -->
+<div class="page-actions" style="margin:24px 12px; display:flex; justify-content:center;">
+  <button class="btn" data-refresh-monitor aria-label="Refresh monitor state">
+    ⟳ Refresh monitor state
+  </button>
+</div>
+
+<!-- Sticky mini-header stays -->
+<div class="artist-sticky" id="artistSticky" hidden>
+  <div class="row" style="display:flex;align-items:center;gap:8px;padding:6px 8px;">
+    <img class="thumb" src="{{ meta.picture_small or meta.picture }}" alt="{{ meta.name }}" style="width:24px;height:24px;border-radius:6px;object-fit:cover;">
+    <div class="name" style="font-weight:800">{{ meta.name }}</div>
+    <div class="spacer" style="flex:1"></div>
+    <button class="btn pill-btn {{ 'monitoring' if is_monitored else '' }}" data-monitor-button data-type="artist" data-entity-id="{{ meta.id }}" data-entity-name="{{ meta.name }}" aria-pressed="{{ 'true' if is_monitored else 'false' }}" onclick="monitor('artist','{{ meta.id }}','add')">{{ 'Monitoring' if is_monitored else 'Monitor' }}</button>
+    <button class="btn" onclick="monitor('artist','{{ meta.id }}','remove')">Unmonitor</button>
+  </div>
+</div>
+
+<script>
+// Sticky header visibility
+(function(){
+  var sticky = document.getElementById('artistSticky');
+  var hero = document.querySelector('.artist-hero');
+  if (!sticky || !hero) return;
+  var io = new IntersectionObserver(function(entries){
+    entries.forEach(function(e){ sticky.hidden = e.isIntersecting; });
+  }, {threshold: 0});
+  io.observe(hero);
+})();
+
+// Bio popup functionality
+(function(){
+  var bioToggle = document.getElementById('bioToggle');
+  var bioPopup = document.getElementById('bioPopup');
+  var bioPopupClose = document.getElementById('bioPopupClose');
+  var bioPopupText = document.getElementById('bioPopupText');
+  var artistBio = document.getElementById('artistBio');
+  
+  if (!bioToggle || !bioPopup || !bioPopupClose) return;
+  
+  function openPopup() {
+    bioPopup.classList.add('active');
+    document.body.style.overflow = 'hidden';
+  }
+  
+  function closePopup() {
+    bioPopup.classList.remove('active');
+    document.body.style.overflow = '';
+  }
+  
+  bioToggle.addEventListener('click', openPopup);
+  bioPopupClose.addEventListener('click', closePopup);
+  
+  // Close on backdrop click
+  bioPopup.addEventListener('click', function(e) {
+    if (e.target === bioPopup) closePopup();
+  });
+  
+  // Close on escape key
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && bioPopup.classList.contains('active')) {
+      closePopup();
+    }
+  });
+  
+  // Also make bio text clickable
+  if (artistBio) {
+    artistBio.addEventListener('click', openPopup);
+    artistBio.style.cursor = 'pointer';
+  }
+})();
+
+// Top track preview playback
+(function(){
+  var btns = document.querySelectorAll('.thumb-btn');
+  if (!btns.length) return;
+  var ap = new Audio();
+  var currentBtn = null;
+
+  function stop(){
+    ap.pause(); ap.currentTime = 0;
+    if (currentBtn) currentBtn.classList.remove('playing');
+    currentBtn = null;
+  }
+
+  btns.forEach(function(btn){
+    var url = btn.getAttribute('data-preview');
+    if (!url) { btn.disabled = true; btn.classList.add('disabled'); return; }
+    btn.addEventListener('click', function(){
+      if (currentBtn === btn) {
+        if (ap.paused) { ap.play(); btn.classList.add('playing'); }
+        else { stop(); }
+        return;
+      }
+      stop();
+      currentBtn = btn;
+      ap.src = url;
+      ap.play().then(function(){ btn.classList.add('playing'); }).catch(function(){ btn.classList.remove('playing'); });
+    });
+  });
+
+  // stop on route change unload
+  window.addEventListener('beforeunload', stop);
+})();
+
+// Scroll animations
+(function(){
+  const observerOptions = {
+    threshold: 0.1,
+    rootMargin: '0px 0px -50px 0px'
+  };
+  
+  const observer = new IntersectionObserver(function(entries) {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.style.animationPlayState = 'running';
+      }
+    });
+  }, observerOptions);
+  
+  // Observe all animated elements
+  document.querySelectorAll('.similar-artist-card, .album-card, .track-row').forEach(el => {
+    el.style.animationPlayState = 'paused';
+    observer.observe(el);
+  });
+})();
+</script>
+
+<script>
+(function(){
+  // Identify this page's artist
+  const AID = String('{{ meta.id }}');
+
+  // Find all monitor buttons for this artist on the page (hero + sticky)
+  function buttons(){
+    return Array.from(document.querySelectorAll(
+      '[data-monitor-button][data-type="artist"][data-entity-id="{{ meta.id }}"]'
+    ));
+  }
+
+  // Render helper
+  function setState(monitored){
+    buttons().forEach(btn => {
+      btn.classList.add('pill-btn');
+      if(monitored){
+        btn.classList.add('monitoring');
+        btn.textContent = 'Monitoring';
+        btn.setAttribute('aria-pressed', 'true');
+      }else{
+        btn.classList.remove('monitoring');
+        btn.textContent = 'Monitor';
+        btn.setAttribute('aria-pressed', 'false');
+      }
+    });
+  }
+
+  // 1) Initial state – ask server which artists are monitored
+  //    (tolerates both {data:{artists}} and {artists})
+  fetch('/api/monitors', { credentials: 'same-origin' })
+    .then(r => r.ok ? r.json() : Promise.reject(r.status))
+    .then(j => {
+      const artists = new Set((j?.data?.artists ?? j?.artists) || []);
+      setState(artists.has(AID));
+    })
+    .catch(() => {
+      // If unauth/redirect or JSON issue, keep current SSR state.
+      // Optional: you could set a default here if desired.
+    });
+
+  // 2) Live updates – react when monitor() succeeds
+  //    main.js should dispatch: window.dispatchEvent(new CustomEvent('monitor:changed', { detail: { kind, target, action } }))
+  window.addEventListener('monitor:changed', (ev) => {
+    const d = ev.detail || {};
+    if (d.kind === 'artist' && String(d.target) === AID) {
+      setState(d.action === 'add');
+    }
+  });
+})();
+</script>
+
+{% endblock %}

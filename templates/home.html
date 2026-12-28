@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
+
+<section class="hero" data-parallax>
+<style>
+/* Deemix button: match Search pill but with 50% opacity */
+.btn-deemix{
+  background: rgba(255, 0, 92, 0.5); /* pink @ 50% */
+  color:#fff;
+  border: none;
+  border-radius: 999px;
+  padding: 10px 18px;
+  font-weight: 700;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: .35rem;
+  box-shadow: 0 0 0 1px rgba(255,255,255,0.06) inset;
+}
+.btn-deemix:hover{ filter: brightness(1.04); }
+</style>
+
+  <div class="hero-bg"></div>
+  <div class="hero-inner">
+    <div class="hero-eyebrow">Spotlight</div>
+    {% set greetings_pool = [
+  "Welcome back, let's find your next vibe.",
+  "Good to see you — ready for some music?",
+  "Welcome! Your soundtrack starts here.",
+  "Hey there, DJ of your life.",
+  "Your next favorite track is waiting…",
+  "Press play on happiness.",
+  "Your music world, your way.",
+  "A warm welcome this week — let's make it sound better.",
+  "New season, new music. Welcome!"
+] %}
+<h1 class="hero-title">{{ greetings_pool | random }}</h1>
+    {% set subs_pool = [
+  "Pick a playlist to start listening.",
+  "Hand-picked tracks and fresh releases for you.",
+  "Spin up something new today.",
+  "Discover hits, deep cuts, and everything between.",
+  "Queue it up and enjoy."
+] %}
+<p class="hero-sub">{{ subs_pool | random }}</p>
+    
+<div class="hero-cta" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:6px">
+  <span class="fineprint" style="opacity:.8">Powered by</span>
+  <a class="btn" href="https://deemix.org/" target="_blank" rel="noopener" title="deemix.org">
+    <span style="font-weight:700">Deemix</span>
+    <span class="fineprint" style="margin-left:6px;opacity:.8"></span>
+  </a>
+  <a class="btn btn-ghost" href="https://digitalec.github.io/deemon/" target="_blank" rel="noopener" title="Deemon">
+    <span style="font-weight:700">Deemon</span>
+  </a>
+</div>
+
+  </div>
+</section>
+
+<div class="ticker" id="dynamicTicker">
+  <div class="track">
+    {% for label, query in quick_links %}
+      <a href="{{ url_for('search_view') }}?q={{ query|urlencode }}">{{ label }}</a>
+      {% if not loop.last %}<span>·</span>{% endif %}
+    {% endfor %}
+  </div>
+</div>
+
+<section class="section">
+  <div class="section-head">
+    <h2 class="section-title">Spotlight: Trending Artists</h2>
+  </div>
+  <div class="avatar-row scroll-x" data-skeleton-imgs>
+    {% for a in (trending_artists or [])[:12] %}
+      <a class="avatar-card" href="{{ url_for('artist_page', aid=a.id) }}">
+        <img loading="lazy" class="avatar" sizes="(max-width: 600px) 45vw, 250px" src="{{ a.picture_medium or a.picture or a.picture_small }}" alt="{{ a.name }}">
+        <div class="name">{{ a.name }}</div>
+      </a>
+    {% else %}
+      {% for i in range(10) %}
+      <div class="avatar-card skeleton">
+        <div class="avatar"></div>
+        <div class="line"></div>
+      </div>
+      {% endfor %}
+    {% endfor %}
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <h2 class="section-title">Trending now</h2>
+  </div>
+  <div class="album-row scroll-x" data-skeleton-imgs>
+    {% for al in (trending_albums or [])[:20] %}
+      <a class="album-card" href="{{ url_for('album_page', aid=al.id) }}">
+        <img loading="lazy" class="thumb" sizes="(max-width: 600px) 45vw, 250px" src="{{ al.cover_big or al.cover_medium or al.cover }}" alt="{{ al.title }}">
+        <div class="title">{{ al.title }}</div>
+        <div class="meta">
+          {% if al.release_date %}{{ al.release_date[:4] }}{% elif al.artist %}
+          <a href="{{ url_for('artist_page', aid=al.artist.id) }}">{{ al.artist.name }}</a>
+          {% else %}—{% endif %}
+        </div>
+      </a>
+    {% else %}
+      {% for i in range(12) %}
+      <div class="album-card skeleton">
+        <div class="thumb"></div>
+        <div class="line"></div><div class="line short"></div>
+      </div>
+      {% endfor %}
+    {% endfor %}
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <h2 class="section-title">Random Community Playlists</h2>
+  </div>
+  <div class="album-row scroll-x" data-skeleton-imgs>
+    {% for p in (community_playlists or [])[:20] %}
+      <a class="album-card" href="{{ url_for('playlist_page', pid=p.id) }}">
+        <img loading="lazy" class="thumb" sizes="(max-width: 600px) 45vw, 250px" src="{{ p.picture_big or p.picture_xl or p.picture }}" alt="{{ p.title }}">
+        <div class="title">{{ p.title }}</div>
+        <div class="meta">{{ p.nb_tracks }} tracks</div>
+      </a>
+    {% else %}
+      {% for i in range(12) %}
+      <div class="album-card skeleton">
+        <div class="thumb"></div>
+        <div class="line"></div><div class="line short"></div>
+      </div>
+      {% endfor %}
+    {% endfor %}
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <h2 class="section-title">Recently Downloaded</h2>
+    <div class="hint">Auto-updates after downloads</div>
+  </div>
+  <div class="grid" data-skeleton-imgs>
+    {% for t in (recent_downloads or [])[:12] %}
+      <div class="tile" {% if t.preview %}data-preview="{{ t.preview }}"{% endif %}
+           data-cover="{{ t.album.cover_medium or t.album.cover }}"
+           data-title="{{ t.title }}" data-sub="{{ t.artist.name }}">
+        <img loading="lazy" class="thumb" sizes="(max-width: 600px) 45vw, 250px" src="{{ t.album.cover_medium or t.album.cover }}" alt="{{ t.title }}">
+        <div class="tile-title">{{ t.title }}</div>
+        <div class="tile-sub">{{ t.artist.name }}</div>
+      </div>
+    {% else %}
+      {% for i in range(8) %}
+      <div class="tile skeleton">
+        <div class="thumb"></div>
+        <div class="line"></div><div class="line short"></div>
+      </div>
+      {% endfor %}
+    {% endfor %}
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <h2 class="section-title">Discover</h2>
+    <div class="hint">Hand-picked playlists</div>
+  </div>
+  <div class="playlist-row scroll-x">
+    {% for p in (featured_playlists or [])[:12] %}
+      <a class="playlist-card" href="{{ url_for('playlist_page', pid=p.id) }}">
+        <img loading="lazy" class="thumb" sizes="(max-width: 600px) 45vw, 250px" src="{{ p.picture_medium or p.picture or p.picture_big }}" alt="{{ p.title }}">
+        <div class="title">{{ p.title }}</div>
+        <button class="mini pill-btn" type="button" onclick="downloadUrl('https://www.deezer.com/playlist/{{ p.id }}')">Download</button>
+      </a>
+    {% else %}
+      {% for i in range(10) %}
+      <div class="playlist-card skeleton">
+        <div class="thumb"></div>
+        <div class="line"></div>
+      </div>
+      {% endfor %}
+    {% endfor %}
+  </div>
+</section>
+
+<script src="{{ url_for('static', filename='js/home.js') }}"></script>
+
+<script>
+/* Auto-refresh ticker subjects every 30s */
+(function(){
+  const allLinks = [
+    ['New today','new releases'],
+    ['Top 100 Mix','top 100'],
+    ['Latin Hits','latin hits'],
+    ['Throwback Vibes','throwback'],
+    ['Chill Nights','chill'],
+    ['Puerto Rico Vibes','puerto rico'],
+    ['Reggaeton Heat','reggaeton'],
+    ['Salsa Classics','salsa classics'],
+    ['Lo-Fi Beats','lofi'],
+    ['Holiday Cheer','christmas'],
+    ['Workout Energy','workout'],
+    ['Romantic Nights','romantic'],
+    ['Trending Now','trending'],
+    ['Jazz Essentials','jazz'],
+    ['Hip Hop 2000s','hip hop 2000s']
+  ];
+  const searchUrl = '/search';
+  function shuffle(arr){ return arr.map(a=>[Math.random(),a]).sort((a,b)=>a[0]-b[0]).map(a=>a[1]); }
+  function refreshTicker(){
+    const ticker = document.getElementById('dynamicTicker');
+    if(!ticker) return;
+    const track = ticker.querySelector('.track');
+    const subset = shuffle(allLinks).slice(0,7);
+    track.innerHTML = subset.map((x,i)=>
+      `<a href="${searchUrl}?q=${encodeURIComponent(x[1])}">${x[0]}</a>${i<subset.length-1?' <span>·</span>':''}`
+    ).join('');
+  }
+  setInterval(refreshTicker, 30000);
+})();
+</script>
+
+<script id="heroGreetingRandomizer">
+document.addEventListener("DOMContentLoaded", () => {
+  const titleEl = document.querySelector(".hero-title");
+  const subEl = document.querySelector(".hero-sub");
+  if (!titleEl) return;
+  const titles = [
+    "Welcome back, let's find your next vibe.",
+    "Good to see you — ready for some music?",
+    "Welcome! Your soundtrack starts here.",
+    "Hey there, DJ of your life.",
+    "Your next favorite track is waiting…",
+    "Press play on happiness.",
+    "Your music world, your way.",
+    "A warm welcome this week — let's make it sound better.",
+    "New season, new music. Welcome!"
+  ];
+  const subs = [
+    "Pick a playlist to start listening.",
+    "Hand-picked tracks and fresh releases for you.",
+    "Spin up something new today.",
+    "Discover hits, deep cuts, and everything between.",
+    "Queue it up and enjoy."
+  ];
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  titleEl.textContent = pick(titles);
+  if (subEl) subEl.textContent = pick(subs);
+});
+</script>
+
+{% endblock %}

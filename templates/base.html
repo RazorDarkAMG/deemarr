@@ -1,0 +1,715 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="csrf-token" content="{{ csrf_token() }}"/>
+  <title>Deemon Remote</title>
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}"/>
+  <link rel="shortcut icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}"/>
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='favicon.png') }}"/>
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+  
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/themes.css') }}"/>
+  
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/hamburger.css') }}"/>
+  
+  <link rel="preconnect" href="https://cdns-files.dzcdn.net"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/download-queue.css') }}">
+
+  <style>
+    @font-face {
+      font-family: 'Helvetica Neue';
+      src: local('Helvetica Neue'), local('HelveticaNeue');
+      font-weight: 300 900;
+    }
+    body { font-family: 'Helvetica Neue', Arial, sans-serif; }
+  </style>
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/toast.css') }}">
+
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/artist_links_white.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/monitoring.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/visual_upgrades.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/date-modal.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/csv-import.css') }}">
+</head>
+
+<body class="theme-{{ theme|default('dark') }}">
+
+<div class="hamburger-menu" id="hamburgerMenu">
+  <button class="hamburger-toggle" id="hamburgerToggle" aria-label="Menu">
+    <span class="hamburger-line"></span>
+    <span class="hamburger-line"></span>
+    <span class="hamburger-line"></span>
+  </button>
+</div>
+
+<nav class="side-nav" id="sideNav">
+  <div class="nav-container">
+    <div class="nav-header">
+      <div class="hamburger-icons">
+        <div class="hamburger-icon">
+          <span></span><span></span><span></span>
+        </div>
+        <div class="hamburger-icon">
+          <span></span><span></span><span></span>
+        </div>
+      </div>
+      <h2 class="nav-brand">Menu</h2>
+    </div>
+    
+    {% if request.endpoint != 'welcome' %}
+    <div class="nav-links">
+      <a href="{{ url_for('home') }}" class="nav-link {{ 'active' if request.endpoint=='home' else '' }}">
+        <span class="nav-text">Home</span>
+        <span class="nav-arrow">></span>
+      </a>
+      <a href="{{ url_for('genres_home') }}" class="nav-link {{ 'active' if request.endpoint=='genres_home' else '' }}">
+        <span class="nav-text">Genres</span>
+        <span class="nav-arrow">></span>
+      </a>
+      <a href="{{ url_for('monitoring_dashboard') }}" class="nav-link {{ 'active' if request.endpoint=='monitoring_dashboard' else '' }}">
+        <span class="nav-text">Monitoring</span>
+        <span class="nav-arrow">></span>
+      </a>
+      <a href="{{ url_for('youtube') }}" class="nav-link {{ 'active' if request.endpoint=='youtube' else '' }}">
+        <span class="nav-text">YouTube</span>
+        <span class="nav-arrow">></span>
+      </a>
+      <a href="{{ url_for('upload') }}" class="nav-link {{ 'active' if request.endpoint=='upload' else '' }}">
+        <span class="nav-text">Upload</span>
+        <span class="nav-arrow">></span>
+      </a>
+      <a href="{{ url_for('settings') }}" class="nav-link {{ 'active' if request.endpoint=='settings' else '' }}">
+        <span class="nav-text">Settings</span>
+        <span class="nav-arrow">></span>
+      </a>
+      <a href="{{ url_for('logout') }}" class="nav-link">
+        <span class="nav-text">Logout</span>
+        <span class="nav-arrow">></span>
+      </a>
+    </div>
+    {% else %}
+    <div class="nav-links">
+      <span class="nav-link disabled">
+        <span class="nav-text">Complete Setup First</span>
+      </span>
+    </div>
+    {% endif %}
+    
+    {% if request.endpoint != 'welcome' %}
+    <div class="nav-search">
+      <form action="{{ url_for('search_view') }}" method="get">
+        <input name="q" type="search" placeholder="Search artists, albums..." value="{{ q|default('') }}"/>
+        <button type="submit">Search</button>
+      </form>
+    </div>
+    {% endif %}
+
+    <button class="floating-close" id="floatingCloseBtn" aria-label="Close Menu">
+      <span class="close-icon">×</span>
+    </button>
+  </div>
+</nav>
+
+<div class="nav-overlay" id="navOverlay"></div>
+
+<header class="topbar">
+  <div class="brand">Deemon Remote</div>
+  
+  {% if request.endpoint != 'welcome' %}
+  <form class="searchbar desktop-only" action="{{ url_for('search_view') }}" method="get">
+    <input name="q" type="search" placeholder="Quick Search artists, albums, playlists…" value="{{ q|default('') }}"/>
+    <button type="submit">Search</button>
+  </form>
+  {% else %}
+  <div class="searchbar desktop-only" style="opacity: 0.5;">
+    <input type="search" placeholder="Search will be available after setup" disabled/>
+    <button type="button" disabled>Search</button>
+  </div>
+  {% endif %}
+</header>
+
+<main class="content">
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="footer">
+  <span>© Deemon Remote</span>
+  {% if request.endpoint != 'welcome' %}
+  <div class="footer-buttons">
+    <button id="refreshCacheBtn" title="Check now">Check now</button>
+    <button id="checkByDateBtn" title="Check by date" class="btn-secondary">Check by Date</button>
+    <button id="importCsvBtn" title="Import artists from CSV" class="btn-secondary">Import CSV</button>
+  </div>
+  {% endif %}
+</footer>
+
+<script defer src="{{ url_for('static', filename='js/main.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/monitoring.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/download.js') }}"></script>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const hamburgerToggle = document.getElementById('hamburgerToggle');
+  const sideNav = document.getElementById('sideNav');
+  const floatingCloseBtn = document.getElementById('floatingCloseBtn');
+  const navOverlay = document.getElementById('navOverlay');
+  
+  function openMenu() {
+    sideNav.classList.add('active');
+    navOverlay.classList.add('active');
+    document.body.style.overflow = 'hidden';
+    hamburgerToggle.classList.add('active');
+  }
+  
+  function closeMenu() {
+    sideNav.classList.remove('active');
+    navOverlay.classList.remove('active');
+    document.body.style.overflow = '';
+    hamburgerToggle.classList.remove('active');
+  }
+  
+  function toggleMenu() {
+    if (sideNav.classList.contains('active')) {
+      closeMenu();
+    } else {
+      openMenu();
+    }
+  }
+  
+  hamburgerToggle.addEventListener('click', toggleMenu);
+  floatingCloseBtn.addEventListener('click', closeMenu);
+  navOverlay.addEventListener('click', closeMenu);
+  
+  // Close menu on escape key
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape' && sideNav.classList.contains('active')) {
+      closeMenu();
+    }
+  });
+  
+  // Close menu when clicking a link (optional, for single-page apps)
+  const navLinks = document.querySelectorAll('.side-nav .nav-link');
+  navLinks.forEach(link => {
+    // This is useful for SPAs. For traditional MPA, it's less critical
+    // as the page reloads anyway. But it provides a good UX for a brief moment.
+    link.addEventListener('click', function() {
+      if (sideNav.classList.contains('active')) {
+        closeMenu();
+      }
+    });
+  });
+});
+</script>
+
+<div id="floating-player" class="floating-player hidden" aria-live="polite">
+  <div class="fp-cover">
+    <img id="fp-cover" alt="cover"/>
+    <div class="eq">
+      <span></span><span></span><span></span><span></span>
+    </div>
+  </div>
+  <div class="fp-meta">
+    <div id="fp-title" class="fp-title">—</div>
+    <div id="fp-sub" class="fp-sub">—</div>
+  </div>
+  <div class="fp-controls">
+    <button id="fp-play" aria-label="Play/Pause">▶</button>
+    <button id="fp-close" aria-label="Close">×</button>
+  </div>
+  <audio id="fp-audio" preload="none" crossorigin="anonymous"></audio>
+</div>
+<script defer src="{{ url_for('static', filename='js/player.js') }}"></script>
+
+<!-- Date Picker Modal -->
+<div class="date-modal-overlay" id="dateModalOverlay">
+  <div class="date-modal">
+    <h3>Check Releases by Date</h3>
+    <p>Enter a date to refresh releases from that specific day. This uses deemon's time-machine feature to check what was released on your chosen date.</p>
+    <input 
+      type="date" 
+      id="dateInput" 
+      class="date-modal-input"
+    />
+    <div class="date-modal-buttons">
+      <button class="date-modal-btn date-modal-btn-secondary" id="dateCancelBtn">Cancel</button>
+      <button class="date-modal-btn date-modal-btn-primary" id="dateSubmitBtn">Check Releases</button>
+    </div>
+  </div>
+</div>
+
+<!-- CSV Import Modal -->
+<div class="date-modal-overlay" id="csvModalOverlay">
+  <div class="date-modal">
+    <h3>Import Artists from CSV</h3>
+    <p>Upload a CSV file containing artist IDs to monitor. The file should have columns: <code>id</code>, <code>name</code> (optional)</p>
+    
+    <div class="csv-upload-area" id="csvUploadArea">
+      <input type="file" id="csvFileInput" accept=".csv" style="display: none;">
+      <div class="csv-drop-zone" id="csvDropZone">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <polyline points="17 8 12 3 7 8"></polyline>
+          <line x1="12" y1="3" x2="12" y2="15"></line>
+        </svg>
+        <p>Drop CSV file here or <span class="csv-browse-link">browse</span></p>
+        <small>Only .csv files are accepted</small>
+      </div>
+      <div class="csv-file-info" id="csvFileInfo" style="display: none;">
+        <div class="csv-file-name" id="csvFileName"></div>
+        <button class="csv-remove-btn" id="csvRemoveBtn">×</button>
+      </div>
+    </div>
+    
+    <div class="csv-progress" id="csvProgress" style="display: none;">
+      <div class="csv-progress-bar">
+        <div class="csv-progress-fill" id="csvProgressFill"></div>
+      </div>
+      <div class="csv-progress-text" id="csvProgressText"></div>
+    </div>
+    
+    <div class="date-modal-buttons">
+      <button class="date-modal-btn date-modal-btn-secondary" id="csvCancelBtn">Cancel</button>
+      <button class="date-modal-btn date-modal-btn-primary" id="csvSubmitBtn" disabled>Import Artists</button>
+    </div>
+  </div>
+</div>
+
+<script defer src="{{ url_for('static', filename='js/toast.js') }}"></script>
+<script>
+  // CSRF helper
+  function csrftoken(){
+    var m = document.querySelector('meta[name="csrf-token"]');
+    return m && m.content ? m.content : '';
+  }
+
+  if (window.toast && typeof toast.configure === 'function') {
+    toast.configure({
+      position: 'top-right',
+      max: 5,
+      duration: 4000,
+      pauseOnHover: true,
+      duplicate: false
+    });
+    window.notify = function(msg, ms){
+      toast.info(String(msg || ''), { duration: Math.max(800, ms || 4000) });
+    };
+  } else {
+    window.notify = function (msg) { alert(String(msg || '')); };
+  }
+
+  // Optional: tie the "Check now" button to an API + toasts
+  (function(){
+    var btn = document.getElementById('refreshCacheBtn');
+    if (!btn) return;
+    btn.addEventListener('click', function(){
+      {% if request.endpoint != 'welcome' %}
+      var req = fetch('{{ url_for("api_refresh_cache") }}', {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrftoken() }
+      });
+      if (window.toast && toast.promise){
+        toast.promise(req, {
+          loading: 'Refreshing cache…',
+          success: 'Cache refreshed',
+          error: 'Could not refresh cache'
+        });
+      }
+      req.then(function(r){ return r.json(); })
+        .then(function(j){
+          if (!j.ok && window.toast) toast.error(j.error || 'Refresh failed');
+        })
+        .catch(function(){});
+      {% endif %}
+    });
+  })();
+
+  // Date Picker Modal functionality
+  (function() {
+    const checkByDateBtn = document.getElementById('checkByDateBtn');
+    const dateModalOverlay = document.getElementById('dateModalOverlay');
+    const dateInput = document.getElementById('dateInput');
+    const dateSubmitBtn = document.getElementById('dateSubmitBtn');
+    const dateCancelBtn = document.getElementById('dateCancelBtn');
+    
+    if (!checkByDateBtn) return;
+    
+    // Set max date to today
+    const today = new Date();
+    const todayStr = today.toISOString().split('T')[0];
+    dateInput.setAttribute('max', todayStr);
+    
+    // Set default date to yesterday
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    dateInput.value = yesterday.toISOString().split('T')[0];
+    
+    // Open modal
+    checkByDateBtn.addEventListener('click', function() {
+      dateModalOverlay.classList.add('active');
+      setTimeout(function() {
+        dateInput.focus();
+      }, 100);
+    });
+    
+    // Close modal
+    function closeModal() {
+      dateModalOverlay.classList.remove('active');
+    }
+    
+    dateCancelBtn.addEventListener('click', closeModal);
+    
+    dateModalOverlay.addEventListener('click', function(e) {
+      if (e.target === dateModalOverlay) {
+        closeModal();
+      }
+    });
+    
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && dateModalOverlay.classList.contains('active')) {
+        closeModal();
+      }
+    });
+    
+    // Submit date
+    dateSubmitBtn.addEventListener('click', function() {
+      const selectedDate = dateInput.value;
+      
+      if (!selectedDate) {
+        if (window.toast) {
+          toast.error('Please select a date');
+        } else {
+          alert('Please select a date');
+        }
+        return;
+      }
+      
+      // Validate date is not in the future
+      const selected = new Date(selectedDate);
+      const now = new Date();
+      now.setHours(23, 59, 59, 999); // End of today
+      
+      if (selected > now) {
+        if (window.toast) {
+          toast.error('Cannot check future dates');
+        } else {
+          alert('Cannot check future dates');
+        }
+        return;
+      }
+      
+      closeModal();
+      
+      {% if request.endpoint != 'welcome' %}
+      const req = fetch('{{ url_for("api_refresh_by_date") }}', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrftoken()
+        },
+        body: JSON.stringify({ date: selectedDate })
+      });
+      
+      if (window.toast && toast.promise) {
+        toast.promise(req, {
+          loading: 'Checking releases from ' + selectedDate + '...',
+          success: 'Successfully checked releases from ' + selectedDate,
+          error: 'Failed to check releases'
+        });
+      }
+      
+      req.then(r => r.json())
+        .then(j => {
+          if (!j.ok && window.toast) {
+            toast.error(j.error || 'Refresh failed');
+          } else if (j.ok && window.toast) {
+            console.log('Deemon output:', j.stdout);
+          }
+        })
+        .catch(err => {
+          if (window.toast) {
+            toast.error('Network error: ' + err.message);
+          }
+        });
+      {% endif %}
+    });
+    
+    // Allow Enter key to submit
+    dateInput.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter') {
+        dateSubmitBtn.click();
+      }
+    });
+  })();
+
+  // CSV Import Modal functionality
+  (function() {
+    const importCsvBtn = document.getElementById('importCsvBtn');
+    const csvModalOverlay = document.getElementById('csvModalOverlay');
+    const csvFileInput = document.getElementById('csvFileInput');
+    const csvDropZone = document.getElementById('csvDropZone');
+    const csvFileInfo = document.getElementById('csvFileInfo');
+    const csvFileName = document.getElementById('csvFileName');
+    const csvRemoveBtn = document.getElementById('csvRemoveBtn');
+    const csvSubmitBtn = document.getElementById('csvSubmitBtn');
+    const csvCancelBtn = document.getElementById('csvCancelBtn');
+    const csvProgress = document.getElementById('csvProgress');
+    const csvProgressFill = document.getElementById('csvProgressFill');
+    const csvProgressText = document.getElementById('csvProgressText');
+    const browseLi = csvDropZone.querySelector('.csv-browse-link');
+    
+    if (!importCsvBtn) return;
+    
+    let selectedFile = null;
+    
+    // Open modal
+    importCsvBtn.addEventListener('click', function() {
+      csvModalOverlay.classList.add('active');
+    });
+    
+    // Close modal
+    function closeModal() {
+      csvModalOverlay.classList.remove('active');
+      resetUpload();
+    }
+    
+    function resetUpload() {
+      selectedFile = null;
+      csvFileInput.value = '';
+      csvDropZone.style.display = 'block';
+      csvFileInfo.style.display = 'none';
+      csvProgress.style.display = 'none';
+      csvSubmitBtn.disabled = true;
+      csvDropZone.classList.remove('drag-over');
+    }
+    
+    csvCancelBtn.addEventListener('click', closeModal);
+    
+    csvModalOverlay.addEventListener('click', function(e) {
+      if (e.target === csvModalOverlay) {
+        closeModal();
+      }
+    });
+    
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && csvModalOverlay.classList.contains('active')) {
+        closeModal();
+      }
+    });
+    
+    // Browse link click
+    browseLi.addEventListener('click', function() {
+      csvFileInput.click();
+    });
+    
+    // Drag and drop
+    csvDropZone.addEventListener('dragover', function(e) {
+      e.preventDefault();
+      csvDropZone.classList.add('drag-over');
+    });
+    
+    csvDropZone.addEventListener('dragleave', function() {
+      csvDropZone.classList.remove('drag-over');
+    });
+    
+    csvDropZone.addEventListener('drop', function(e) {
+      e.preventDefault();
+      csvDropZone.classList.remove('drag-over');
+      
+      const files = e.dataTransfer.files;
+      if (files.length > 0) {
+        handleFileSelect(files[0]);
+      }
+    });
+    
+    // File input change
+    csvFileInput.addEventListener('change', function() {
+      if (csvFileInput.files.length > 0) {
+        handleFileSelect(csvFileInput.files[0]);
+      }
+    });
+    
+    // Remove file
+    csvRemoveBtn.addEventListener('click', function() {
+      resetUpload();
+    });
+    
+    // Handle file selection
+    function handleFileSelect(file) {
+      // Validate file type
+      if (!file.name.toLowerCase().endsWith('.csv')) {
+        if (window.toast) {
+          toast.error('Only .CSV format accepted');
+        } else {
+          alert('Only .CSV format accepted');
+        }
+        return;
+      }
+      
+      selectedFile = file;
+      csvFileName.textContent = file.name + ' (' + formatFileSize(file.size) + ')';
+      csvDropZone.style.display = 'none';
+      csvFileInfo.style.display = 'flex';
+      csvSubmitBtn.disabled = false;
+    }
+    
+    function formatFileSize(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+    
+    // Submit CSV
+    csvSubmitBtn.addEventListener('click', function() {
+      if (!selectedFile) return;
+      
+      const reader = new FileReader();
+      
+      reader.onload = function(e) {
+        const csvContent = e.target.result;
+        
+        // Parse CSV
+        const lines = csvContent.split('\n').filter(line => line.trim());
+        if (lines.length < 2) {
+          if (window.toast) {
+            toast.error('CSV file is empty or invalid');
+          } else {
+            alert('CSV file is empty or invalid');
+          }
+          return;
+        }
+        
+        // Parse header
+        const header = lines[0].toLowerCase().split(',').map(h => h.trim());
+        const idIndex = header.indexOf('id');
+        const nameIndex = header.indexOf('name');
+        
+        if (idIndex === -1) {
+          if (window.toast) {
+            toast.error('CSV must have an "id" column');
+          } else {
+            alert('CSV must have an "id" column');
+          }
+          return;
+        }
+        
+        // Parse artists
+        const artists = [];
+        for (let i = 1; i < lines.length; i++) {
+          const values = lines[i].split(',').map(v => v.trim());
+          const id = values[idIndex];
+          const name = nameIndex !== -1 ? values[nameIndex] : 'Artist ' + id;
+          
+          if (id) {
+            artists.push({ id, name });
+          }
+        }
+        
+        if (artists.length === 0) {
+          if (window.toast) {
+            toast.error('No valid artists found in CSV');
+          } else {
+            alert('No valid artists found in CSV');
+          }
+          return;
+        }
+        
+        // Show progress
+        csvFileInfo.style.display = 'none';
+        csvProgress.style.display = 'block';
+        csvSubmitBtn.disabled = true;
+        csvCancelBtn.disabled = true;
+        
+        // Import artists one by one
+        importArtists(artists);
+      };
+      
+      reader.onerror = function() {
+        if (window.toast) {
+          toast.error('Failed to read CSV file');
+        } else {
+          alert('Failed to read CSV file');
+        }
+      };
+      
+      reader.readAsText(selectedFile);
+    });
+    
+    // Import artists sequentially
+    async function importArtists(artists) {
+      let successful = 0;
+      let failed = 0;
+      
+      for (let i = 0; i < artists.length; i++) {
+        const artist = artists[i];
+        const progress = ((i + 1) / artists.length) * 100;
+        
+        csvProgressFill.style.width = progress + '%';
+        csvProgressText.textContent = 'Importing ' + (i + 1) + ' of ' + artists.length + ': ' + artist.name;
+        
+        try {
+          {% if request.endpoint != 'welcome' %}
+          const response = await fetch('{{ url_for("api_monitor") }}', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRFToken': csrftoken()
+            },
+            body: JSON.stringify({
+              kind: 'artist',
+              target: artist.id,
+              action: 'add'
+            })
+          });
+          
+          const result = await response.json();
+          if (result.ok) {
+            successful++;
+          } else {
+            failed++;
+            console.error('Failed to import artist ' + artist.id + ':', result.error);
+          }
+          {% endif %}
+        } catch (err) {
+          failed++;
+          console.error('Error importing artist ' + artist.id + ':', err);
+        }
+        
+        // Small delay to avoid overwhelming the server
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      
+      // Show results
+      csvProgressText.textContent = 'Import complete: ' + successful + ' successful, ' + failed + ' failed';
+      csvCancelBtn.disabled = false;
+      csvCancelBtn.textContent = 'Close';
+      
+      if (window.toast) {
+        if (failed === 0) {
+          toast.success('Successfully imported ' + successful + ' artists');
+        } else {
+          toast.warning('Imported ' + successful + ' artists, ' + failed + ' failed');
+        }
+      }
+      
+      // Auto-close after 3 seconds if all successful
+      if (failed === 0) {
+        setTimeout(function() {
+          closeModal();
+          // Refresh the page to show new monitored artists
+          if (window.location.pathname.includes('/monitoring')) {
+            window.location.reload();
+          }
+        }, 3000);
+      }
+    }
+  })();
+</script>
+
+</body>
+</html>

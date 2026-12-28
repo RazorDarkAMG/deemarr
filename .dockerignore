@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+.env
+
+# Git & CI
+.git/
+.gitignore
+.github/
+
+# Docker & Docs
+Dockerfile
+docker-compose.yml
+.dockerignore
+README.md
+QUICK_START_GUIDE.md
+
+# Runtime data & logs
+data/
+logs/
+*.log
+*.bak
+*.backup.*
+*.bat
+app_data/config.json
+app_data/cache.json*
+app_data/monitored.json
+app_data/artists.csv
+app_data/download_history.json
+app_data/uploads/
+app_data/temp/

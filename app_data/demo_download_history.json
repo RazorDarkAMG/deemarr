@@ -1,0 +1,35 @@
+[
+  {
+    "id": 1,
+    "file_path": "/demo/music/Artist - Song1.mp3",
+    "filename": "Artist - Song1.mp3",
+    "title": "Amazing Song",
+    "artist": "Demo Artist",
+    "album": "Demo Album",
+    "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "download_time": "2024-11-04T10:30:00Z",
+    "file_size": "5.2 MB"
+  },
+  {
+    "id": 2,
+    "file_path": "/demo/music/Another Artist - Cool Track.mp3",
+    "filename": "Another Artist - Cool Track.mp3", 
+    "title": "Cool Track",
+    "artist": "Another Artist",
+    "album": "Cool Album",
+    "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "download_time": "2024-11-04T09:15:00Z",
+    "file_size": "4.8 MB"
+  },
+  {
+    "id": 3,
+    "file_path": "/demo/music/Rock Band - Epic Song.mp3",
+    "filename": "Rock Band - Epic Song.mp3",
+    "title": "Epic Song",
+    "artist": "Rock Band",
+    "album": "Rock Collection",
+    "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    "download_time": "2024-11-03T20:45:00Z",
+    "file_size": "6.1 MB"
+  }
+]

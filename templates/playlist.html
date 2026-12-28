@@ -1,0 +1,1140 @@
+{% extends "base.html" %}
+{% block content %}
+
+<!-- Skeleton Loader (shown while loading) -->
+<div class="playlist-skeleton loading hide-when-loaded" data-skeleton-imgs>
+  <div class="playlist-head-skeleton">
+    <div class="skeleton" style="width: 260px; height: 260px; border-radius: 12px;"></div>
+    <div style="flex: 1;">
+      <div class="skeleton skel-text xl" style="margin-bottom: 12px;"></div>
+      <div class="skeleton skel-text l" style="margin-bottom: 20px; width: 60%;"></div>
+      <div style="display: flex; gap: 10px; margin-bottom: 20px;">
+        <div class="skeleton" style="width: 140px; height: 44px; border-radius: 999px;"></div>
+        <div class="skeleton" style="width: 180px; height: 44px; border-radius: 999px;"></div>
+      </div>
+    </div>
+  </div>
+  
+  <div style="margin-top: 30px;">
+    <div class="skeleton skel-text l" style="width: 120px; margin-bottom: 20px;"></div>
+    {% for i in range(8) %}
+    <div style="display: flex; gap: 15px; padding: 15px; margin-bottom: 8px;">
+      <div class="skeleton" style="width: 50px; height: 50px; border-radius: 8px;"></div>
+      <div style="flex: 1;">
+        <div class="skeleton skel-text" style="margin-bottom: 8px;"></div>
+        <div class="skeleton skel-text short"></div>
+      </div>
+      <div class="skeleton" style="width: 40px; height: 20px;"></div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- Real Content (shown when loaded) -->
+<div class="playlist-content show-when-loaded fade-in" data-skeleton-imgs>
+<div class="playlist-head">
+  <img class="album-cover" id="album-cover" src="{{ meta.picture_xl or meta.picture_big or meta.picture }}" alt="{{ meta.title }}" crossorigin="anonymous"/>
+  <div class="album-meta">
+    <div class="album-title">{{ meta.title }}</div>
+    <div class="album-sub">{{ (meta.creator.name if meta.creator else 'Unknown') }} • {{ meta.nb_tracks }} tracks</div>
+    <div class="album-actions">
+      <button class="btn btn-red" 
+        data-deezer-url="https://www.deezer.com/playlist/{{ meta.id }}"
+        data-title="{{ meta.title }}"
+        data-type="playlist"
+        type="button">
+        Download
+      </button>
+      <button class="btn btn-secondary" onclick="showAlbumDownloadModal()" type="button">Download as Album</button>
+      <button class="btn pill-btn"
+        data-monitor-button
+        data-type="playlist"
+        data-entity-id="{{ meta.id }}"
+        onclick="monitor('playlist','{{ meta.id }}','add')">
+        Monitor
+      </button>
+      <button class="btn" onclick="monitor('playlist','{{ meta.id }}','remove')" type="button">Remove</button>
+    </div>
+    <div class="desc">{{ meta.description }}</div>
+  </div>
+</div>
+<p class="fineprint">Touch track cover to hear a sample</p>
+
+<h3 class="subhead">Tracks</h3>
+<div class="list">
+  {% for t in tracks %}
+    <div class="row" data-preview="{{ t.preview }}" data-cover="{{ t.album.cover_medium or t.album.cover_big or t.album.cover_xl or t.album.cover }}" data-title="{{ t.title }}" data-sub="{{ t.artist.name }}">
+      <img class="thumb" src="{{ t.album.cover_small or t.album.cover or t.album.cover_medium or t.album.cover_big or t.album.cover_xl }}" alt="{{ t.title }}" style="cursor: pointer;" title="Click to preview"/>
+      <div class="row-main">
+        <div class="title">{{ t.title }}</div>
+        <div class="sub"><a class="artist-link" href="{{ url_for('artist_page', aid=t.artist.id) }}">{{ t.artist.name }}</a></div>
+      </div>
+      <div class="row-right">
+        <span>{{ (t.duration//60) }}:{{ "%02d"|format(t.duration%60) }}</span>
+        <button class="download-icon-btn" 
+          data-deezer-url="https://www.deezer.com/track/{{ t.id }}"
+          data-title="{{ t.title }}"
+          data-type="track"
+          title="Download track"
+          aria-label="Download {{ t.title }}">
+          <svg class="download-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12 3V16M12 16L8 12M12 16L16 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M3 20H21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  {% endfor %}
+</div>
+</div>
+
+<!-- Enhanced Album Download Modal -->
+<div id="albumDownloadModal" class="modal-overlay" style="display: none;">
+  <div class="modal">
+    <h3>Download as Album</h3>
+    <form id="albumDownloadForm">
+      <div class="form-group">
+        <label>Album Name</label>
+        <input type="text" id="albumName" name="albumName" placeholder="Enter album name" value="{{ meta.title }}" required>
+      </div>
+      
+      <div class="form-group">
+        <label>Artist Name</label>
+        <input type="text" id="artistName" name="artistName" placeholder="Enter artist name" value="{{ (meta.creator.name if meta.creator else 'Unknown') }}" required>
+      </div>
+      
+      <div class="form-group">
+        <label>Genre (Optional)</label>
+        <input type="text" id="genre" name="genre" placeholder="e.g. Pop, Rock, Hip-Hop">
+      </div>
+      
+      <div class="form-group">
+        <label>Year (Optional)</label>
+        <input type="number" id="year" name="year" placeholder="2024" min="1900" max="2030">
+      </div>
+      
+      <div class="form-group">
+        <label>Album Art (Optional)</label>
+        <div class="album-art-options">
+          <div class="album-art-option">
+            <label class="radio-label">
+              <input type="radio" name="album_art_source" value="playlist" checked>
+              <span class="radio-mark"></span>
+              Use Playlist Cover
+            </label>
+          </div>
+          <div class="album-art-option">
+            <label class="radio-label">
+              <input type="radio" name="album_art_source" value="upload">
+              <span class="radio-mark"></span>
+              Upload Custom Image
+            </label>
+          </div>
+        </div>
+        <div class="file-input-container" id="custom-upload-container" style="display: none;">
+          <input type="file" id="albumArt" name="albumArt" accept="image/*" class="file-input" onchange="previewAlbumArt(this)">
+          <label for="albumArt" class="file-input-label">
+            Choose Album Art Image
+          </label>
+        </div>
+        <img id="coverPreview" class="cover-preview" alt="Cover preview">
+      </div>
+      
+      <div class="modal-actions">
+        <button type="button" class="modal-btn btn-cancel" onclick="hideAlbumDownloadModal()">Cancel</button>
+        <button type="submit" class="modal-btn btn-download-album">
+          <span class="btn-text">Start Download</span>
+          <span class="spinner" style="display: none;"></span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<style>
+/* Enhanced Standard Playlist Theme Styles */
+.playlist-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 2rem;
+  padding: 2rem;
+  margin-bottom: 2rem;
+  background: rgba(13, 17, 23, 0.8);
+  backdrop-filter: blur(20px);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  animation: slideInUp 0.8s ease-out;
+  position: relative;
+  overflow: hidden;
+}
+
+.playlist-head::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, rgba(220, 38, 38, 0.05) 0%, transparent 50%);
+  pointer-events: none;
+}
+
+.album-cover {
+  width: 260px;
+  height: 260px;
+  border-radius: 12px;
+  object-fit: cover;
+  flex-shrink: 0;
+  animation: coverFloat 6s ease-in-out infinite;
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.6);
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  transition: all 0.3s ease;
+  position: relative;
+  z-index: 2;
+}
+
+.album-cover:hover {
+  transform: scale(1.02) translateY(-5px);
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.7);
+  border-color: rgba(220, 38, 38, 0.3);
+}
+
+@keyframes coverFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+}
+
+.album-meta {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  z-index: 2;
+}
+
+.album-title {
+  font-size: 2.5rem;
+  font-weight: 800;
+  margin-bottom: 0.5rem;
+  color: #ffffff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  animation: titlePulse 3s ease-in-out infinite;
+}
+
+@keyframes titlePulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.9; }
+}
+
+.album-sub {
+  font-size: 1.1rem;
+  color: rgba(255, 255, 255, 0.8);
+  margin-bottom: 1.5rem;
+  font-weight: 500;
+}
+
+.album-actions {
+  display: flex;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+
+.btn {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 25px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  text-decoration: none;
+  display: inline-block;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+  transition: left 0.6s;
+}
+
+.btn:hover::before {
+  left: 100%;
+}
+
+.btn-red {
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+  color: white;
+  box-shadow: 0 4px 15px rgba(220, 38, 38, 0.3);
+}
+
+.btn-red:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(220, 38, 38, 0.4);
+}
+
+.btn-secondary {
+  background: linear-gradient(135deg, #4b5563, #374151);
+  color: white;
+  box-shadow: 0 4px 15px rgba(75, 85, 99, 0.3);
+}
+
+.btn-secondary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(75, 85, 99, 0.4);
+}
+
+.pill-btn {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(10px);
+}
+
+.pill-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: translateY(-2px);
+}
+
+.desc {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  max-width: 600px;
+}
+
+.fineprint {
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.9rem;
+  margin-bottom: 1rem;
+  font-style: italic;
+}
+
+.subhead {
+  color: #ffffff;
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-bottom: 1rem;
+  padding-left: 0.5rem;
+  border-left: 4px solid #dc2626;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.subhead::before {
+  content: '♪';
+  color: #dc2626;
+  font-size: 1.8rem;
+  animation: noteFloat 2s ease-in-out infinite;
+}
+
+@keyframes noteFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-3px); }
+}
+
+.list {
+  background: rgba(13, 17, 23, 0.6);
+  backdrop-filter: blur(15px);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  animation: slideInUp 0.8s ease-out 0.2s both;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+
+.row:last-child {
+  border-bottom: none;
+}
+
+.row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(220, 38, 38, 0.1), transparent);
+  transition: left 0.6s ease;
+}
+
+.row:hover::before {
+  left: 100%;
+}
+
+.row:hover {
+  background: rgba(255, 255, 255, 0.08);
+  transform: translateX(8px);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+.thumb {
+  width: 50px;
+  height: 50px;
+  border-radius: 8px;
+  object-fit: cover;
+  margin-right: 1rem;
+  flex-shrink: 0;
+  transition: all 0.3s ease;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.row:hover .thumb {
+  transform: scale(1.1) rotate(2deg);
+  box-shadow: 0 4px 15px rgba(220, 38, 38, 0.3);
+}
+
+.row-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 0.25rem;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  transition: color 0.3s ease;
+}
+
+.row:hover .title {
+  color: #dc2626;
+}
+
+.sub {
+  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.artist-link {
+  color: rgba(255, 255, 255, 0.7);
+  text-decoration: none;
+  transition: color 0.3s ease;
+}
+
+.artist-link:hover {
+  color: #dc2626;
+  text-decoration: underline;
+}
+
+.row-right {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.9rem;
+  flex-shrink: 0;
+  font-family: 'Courier New', monospace;
+  font-weight: 500;
+}
+
+.download-icon-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0.5rem;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transform: translateX(10px);
+  transition: all 0.3s ease;
+  color: #dc2626;
+  width: 36px;
+  height: 36px;
+}
+
+.row:hover .download-icon-btn {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.download-icon-btn:hover {
+  background: rgba(220, 38, 38, 0.1);
+  color: #ef4444;
+  transform: translateX(0) scale(1.1);
+}
+
+.download-icon {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2;
+  transition: all 0.2s ease;
+}
+
+.download-icon-btn:hover .download-icon {
+  stroke-width: 2.5;
+}
+
+/* Enhanced Modal Styles */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(10px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 1000;
+  animation: fadeIn 0.3s ease;
+}
+
+.modal {
+  background: #1a1a1a;
+  border: 1px solid #2a2a2a;
+  border-radius: 16px;
+  padding: 2rem;
+  max-width: 500px;
+  width: 90%;
+  animation: slideInUp 0.4s ease;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+  position: relative;
+  overflow: hidden;
+}
+
+.modal::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, rgba(220, 38, 38, 0.05) 0%, transparent 50%);
+  pointer-events: none;
+}
+
+.modal h3 {
+  margin-bottom: 1.5rem;
+  font-size: 1.5rem;
+  color: #fff;
+  text-align: center;
+  position: relative;
+  z-index: 1;
+}
+
+.form-group {
+  margin-bottom: 1.2rem;
+  position: relative;
+  z-index: 1;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 0.5rem;
+  font-weight: 600;
+  color: #e5e5e5;
+}
+
+.form-group input {
+  width: 100%;
+  padding: 0.8rem;
+  border-radius: 8px;
+  border: 1px solid #2a2a2a;
+  background: #0f0f0f;
+  color: #fff;
+  font-size: 0.95rem;
+  transition: all 0.3s ease;
+}
+
+.form-group input:focus {
+  outline: none;
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.2);
+  background: #1a1a1a;
+}
+
+.form-group input::placeholder {
+  color: #666;
+}
+
+.album-art-options {
+  margin-bottom: 1rem;
+}
+
+.album-art-option {
+  margin-bottom: 0.5rem;
+}
+
+.radio-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  color: #e5e5e5;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.radio-label input[type="radio"] {
+  width: auto;
+  margin: 0;
+}
+
+.radio-mark {
+  width: 16px;
+  height: 16px;
+  border: 2px solid #2a2a2a;
+  border-radius: 50%;
+  position: relative;
+  transition: border-color 0.3s ease;
+}
+
+.radio-label input[type="radio"]:checked + .radio-mark {
+  border-color: #dc2626;
+}
+
+.radio-label input[type="radio"]:checked + .radio-mark::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #dc2626;
+}
+
+.file-input-container {
+  position: relative;
+  overflow: hidden;
+  display: inline-block;
+  width: 100%;
+}
+
+.file-input-label {
+  display: block;
+  padding: 0.8rem;
+  background: #0f0f0f;
+  border: 1px solid #2a2a2a;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.3s ease;
+  color: #888;
+}
+
+.file-input-label:hover {
+  background: #1a1a1a;
+  border-color: #dc2626;
+}
+
+.file-input {
+  position: absolute;
+  left: -9999px;
+}
+
+.cover-preview {
+  max-width: 100px;
+  max-height: 100px;
+  border-radius: 8px;
+  margin-top: 0.5rem;
+  display: none;
+  border: 1px solid #2a2a2a;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 1rem;
+  margin-top: 2rem;
+  justify-content: center;
+}
+
+.modal-btn {
+  padding: 0.8rem 1.5rem;
+  border-radius: 8px;
+  border: none;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  text-decoration: none;
+  display: inline-block;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.modal-btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+  transition: left 0.5s;
+}
+
+.modal-btn:hover::before {
+  left: 100%;
+}
+
+.btn-cancel {
+  background: #1a1a1a;
+  color: #fff;
+  border: 1px solid #2a2a2a;
+}
+
+.btn-cancel:hover {
+  background: #2a2a2a;
+  transform: translateY(-1px);
+}
+
+.btn-download-album {
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+  color: white;
+  box-shadow: 0 4px 15px rgba(220, 38, 38, 0.3);
+}
+
+.btn-download-album:hover {
+  background: linear-gradient(135deg, #b91c1c, #991b1b);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 25px rgba(220, 38, 38, 0.4);
+}
+
+.spinner {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid #2a2a2a;
+  border-radius: 50%;
+  border-top-color: #dc2626;
+  animation: spin 1s ease-in-out infinite;
+  margin-left: 0.5rem;
+}
+
+/* Skeleton loader styles */
+.playlist-skeleton {
+  opacity: 0.7;
+  padding: 2rem;
+}
+
+.playlist-head-skeleton {
+  display: flex;
+  gap: 2rem;
+  align-items: flex-start;
+  margin-bottom: 2rem;
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #0f0f0f 25%, #1a1a1a 50%, #0f0f0f 75%);
+  background-size: 200% 100%;
+  animation: shimmer 2s ease-in-out infinite;
+  border-radius: 12px;
+}
+
+.skel-text {
+  height: 12px;
+  margin-bottom: 4px;
+}
+
+.skel-text.xl {
+  height: 36px;
+}
+
+.skel-text.l {
+  height: 20px;
+}
+
+.skel-text.short {
+  width: 60%;
+}
+
+/* Animations */
+@keyframes slideInUp {
+  from {
+    transform: translateY(30px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .playlist-head {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 1.5rem;
+    padding: 1.5rem;
+  }
+  
+  .album-cover {
+    width: 220px;
+    height: 220px;
+  }
+  
+  .album-title {
+    font-size: 2rem;
+  }
+  
+  .album-actions {
+    justify-content: center;
+  }
+  
+  .row {
+    padding: 0.8rem 1rem;
+  }
+  
+  .thumb {
+    width: 45px;
+    height: 45px;
+  }
+  
+  .row-right {
+    gap: 0.5rem;
+  }
+  
+  .download-icon-btn {
+    width: 32px;
+    height: 32px;
+  }
+  
+  .download-icon {
+    width: 16px;
+    height: 16px;
+  }
+  
+  .playlist-head-skeleton {
+    flex-direction: column;
+    align-items: center;
+  }
+}
+</style>
+
+<script>
+// Global variables
+const playlistId = {{ meta.id }};
+const tracks = {{ tracks|tojson }};
+
+document.addEventListener('DOMContentLoaded', function() {
+  // Setup track preview functionality with floating player
+  setupTrackPreviews();
+  
+  // Hide skeleton loader after short delay
+  setTimeout(() => {
+    document.querySelectorAll('.hide-when-loaded').forEach(el => {
+      el.style.display = 'none';
+    });
+  }, 500);
+});
+
+// Track preview functionality using the floating player
+function setupTrackPreviews() {
+  const trackItems = document.querySelectorAll('.track-item, .row');
+  
+  trackItems.forEach(item => {
+    const trackCover = item.querySelector('.thumb');
+    const previewUrl = item.getAttribute('data-preview');
+    const trackTitle = item.getAttribute('data-title');
+    const trackArtist = item.getAttribute('data-sub');
+    const coverUrl = item.getAttribute('data-cover');
+    
+    if (trackCover && previewUrl) {
+      trackCover.addEventListener('click', function() {
+        playPreviewInFloatingPlayer(previewUrl, trackTitle, trackArtist, coverUrl);
+      });
+      
+      trackCover.style.cursor = 'pointer';
+      trackCover.title = 'Click to preview';
+    }
+  });
+}
+
+function playPreviewInFloatingPlayer(previewUrl, title, artist, coverUrl) {
+  if (!previewUrl || previewUrl === 'null' || previewUrl === '') {
+    if (window.toast && toast.error) {
+      toast.error('Preview not available for this track');
+    }
+    return;
+  }
+  
+  // Get floating player elements
+  const floatingPlayer = document.getElementById('floating-player');
+  const fpCover = document.getElementById('fp-cover');
+  const fpTitle = document.getElementById('fp-title');
+  const fpSub = document.getElementById('fp-sub');
+  const fpAudio = document.getElementById('fp-audio');
+  const fpPlay = document.getElementById('fp-play');
+  
+  if (!floatingPlayer || !fpAudio) {
+    console.error('Floating player not found');
+    return;
+  }
+  
+  // Set track metadata
+  if (fpCover && coverUrl) {
+    fpCover.src = coverUrl;
+    fpCover.alt = title;
+  }
+  if (fpTitle) fpTitle.textContent = title || 'Unknown Track';
+  if (fpSub) fpSub.textContent = artist || 'Unknown Artist';
+  
+  // Set audio source
+  fpAudio.src = previewUrl;
+  
+  // Show the floating player first
+  floatingPlayer.classList.remove('hidden');
+  
+  // Try to play the preview
+  const playPromise = fpAudio.play();
+  
+  if (playPromise !== undefined) {
+    playPromise.then(() => {
+      if (fpPlay) {
+        fpPlay.textContent = '⏸';
+        fpPlay.setAttribute('aria-label', 'Pause');
+      }
+    }).catch(error => {
+      console.log('Autoplay prevented:', error);
+      if (fpPlay) {
+        fpPlay.textContent = '▶';
+        fpPlay.setAttribute('aria-label', 'Play');
+      }
+    });
+  }
+  
+  // Auto-pause after 30 seconds
+  setTimeout(() => {
+    if (fpAudio && !fpAudio.paused) {
+      fpAudio.pause();
+      if (fpPlay) {
+        fpPlay.textContent = '▶';
+        fpPlay.setAttribute('aria-label', 'Play');
+      }
+    }
+  }, 30000);
+}
+
+// Modal functions
+function showAlbumDownloadModal() {
+  document.getElementById('albumDownloadModal').style.display = 'flex';
+  document.body.style.overflow = 'hidden';
+  
+  // Setup album art source selection
+  setupAlbumArtSelection();
+}
+
+function setupAlbumArtSelection() {
+  const radioButtons = document.querySelectorAll('input[name="album_art_source"]');
+  const customUploadContainer = document.getElementById('custom-upload-container');
+  const coverPreview = document.getElementById('coverPreview');
+  
+  radioButtons.forEach(radio => {
+    radio.addEventListener('change', function() {
+      if (this.value === 'upload') {
+        customUploadContainer.style.display = 'block';
+      } else {
+        customUploadContainer.style.display = 'none';
+        coverPreview.style.display = 'none';
+        const fileInput = document.getElementById('albumArt');
+        if (fileInput) {
+          fileInput.value = '';
+          const label = fileInput.nextElementSibling;
+          if (label) label.textContent = 'Choose Album Art Image';
+        }
+      }
+    });
+  });
+}
+
+function hideAlbumDownloadModal() {
+  document.getElementById('albumDownloadModal').style.display = 'none';
+  document.body.style.overflow = '';
+  
+  document.getElementById('albumDownloadForm').reset();
+  document.getElementById('coverPreview').style.display = 'none';
+}
+
+function previewAlbumArt(input) {
+  const preview = document.getElementById('coverPreview');
+  const label = input.nextElementSibling;
+  
+  if (input.files && input.files[0]) {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      preview.src = e.target.result;
+      preview.style.display = 'block';
+      label.textContent = input.files[0].name;
+    };
+    reader.readAsDataURL(input.files[0]);
+  } else {
+    preview.style.display = 'none';
+    label.textContent = 'Choose Album Art Image';
+  }
+}
+
+// Handle album download form submission
+document.getElementById('albumDownloadForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  
+  const formData = new FormData(this);
+  const albumName = formData.get('albumName').trim();
+  const artistName = formData.get('artistName').trim();
+  const genre = formData.get('genre').trim();
+  const year = formData.get('year');
+  const albumArtSource = formData.get('album_art_source');
+  const albumArt = formData.get('albumArt');
+  
+  if (!albumName || !artistName) {
+    if (window.toast && toast.error) {
+      toast.error('Album name and artist name are required');
+    }
+    return;
+  }
+  
+  const submitBtn = this.querySelector('button[type="submit"]');
+  const btnText = submitBtn.querySelector('.btn-text');
+  const spinner = submitBtn.querySelector('.spinner');
+  
+  btnText.style.display = 'none';
+  spinner.style.display = 'inline-block';
+  submitBtn.disabled = true;
+  
+  try {
+    let albumArtData = null;
+    
+    if (albumArtSource === 'playlist') {
+      const playlistCover = document.getElementById('album-cover');
+      if (playlistCover && playlistCover.src) {
+        try {
+          const canvas = document.createElement('canvas');
+          const ctx = canvas.getContext('2d');
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          
+          albumArtData = await new Promise((resolve, reject) => {
+            img.onload = function() {
+              canvas.width = this.naturalWidth;
+              canvas.height = this.naturalHeight;
+              ctx.drawImage(this, 0, 0);
+              resolve(canvas.toDataURL('image/jpeg', 0.9));
+            };
+            img.onerror = () => {
+              console.log('Could not load playlist cover for album art');
+              resolve(null);
+            };
+            img.src = playlistCover.src;
+          });
+        } catch (error) {
+          console.log('Error converting playlist cover:', error);
+          albumArtData = null;
+        }
+      }
+    } else if (albumArtSource === 'upload' && albumArt && albumArt.size > 0) {
+      albumArtData = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => resolve(e.target.result);
+        reader.readAsDataURL(albumArt);
+      });
+    }
+    
+    const albumData = {
+      playlist_id: playlistId,
+      album_name: albumName,
+      artist_name: artistName,
+      genre: genre,
+      year: year ? parseInt(year) : null,
+      album_art_data: albumArtData,
+      album_art_source: albumArtSource,
+      tracks: tracks.map((track, index) => ({
+        id: track.id,
+        title: track.title,
+        artist: track.artist.name,
+        duration: track.duration,
+        track_number: index + 1,
+        preview: track.preview
+      }))
+    };
+    
+    const response = await fetch('/api/download-playlist-as-album', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': window.csrftoken ? window.csrftoken() : ''
+      },
+      body: JSON.stringify(albumData)
+    });
+    
+    const result = await response.json();
+    
+    if (result.ok) {
+      const artSource = albumArtSource === 'playlist' ? 'using playlist cover' : 'with custom art';
+      if (window.toast && toast.success) {
+        toast.success(`Album "${albumName}" by ${artistName} downloaded! (${tracks.length} tracks, ${artSource})`);
+      }
+      hideAlbumDownloadModal();
+    } else {
+      if (window.toast && toast.error) {
+        toast.error(`Failed to download album: ${result.error || 'Unknown error'}`);
+      }
+    }
+    
+  } catch (error) {
+    console.error('Album download error:', error);
+    if (window.toast && toast.error) {
+      toast.error(`Error downloading album: ${error.message}`);
+    }
+  } finally {
+    btnText.style.display = 'inline';
+    spinner.style.display = 'none';
+    submitBtn.disabled = false;
+  }
+});
+
+// Modal event listeners
+document.getElementById('albumDownloadModal').addEventListener('click', function(e) {
+  if (e.target === this) {
+    hideAlbumDownloadModal();
+  }
+});
+
+document.addEventListener('keydown', function(e) {
+  if (e.key === 'Escape') {
+    hideAlbumDownloadModal();
+  }
+});
+</script>
+
+{% endblock %}

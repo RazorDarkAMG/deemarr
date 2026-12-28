@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<div style="max-width:360px;margin:60px auto;background:#121212;border:1px solid #1f1f1f;border-radius:12px;padding:18px;">
+  <h3 style="margin:0 0 12px 0;">Sign in</h3>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div style="margin-bottom:10px;">
+      <label>Username</label><br>
+      <input name="username" style="width:100%;padding:8px;background:#0b0b0b;border:1px solid #2b2b2b;border-radius:8px;color:#eee">
+    </div>
+    <div style="margin-bottom:16px;">
+      <label>Password</label><br>
+      <input name="password" type="password" style="width:100%;padding:8px;background:#0b0b0b;border:1px solid #2b2b2b;border-radius:8px;color:#eee">
+    
+    </div>
+    {% if twofa_on %}
+    <div style="margin-bottom:16px;">
+      <label>Authenticator code</label><br>
+      <input name="otp" inputmode="numeric" autocomplete="one-time-code" style="width:100%;padding:8px;background:#0b0b0b;border:1px solid #2b2b2b;border-radius:8px;color:#eee">
+    </div>
+    {% endif %}
+    {% if error %}<div class="badge" style="background:#7f1d1d;margin-bottom:10px;">{{ error }}</div>{% endif %}
+    <button class="btn btn-green" type="submit">Login</button>
+    <a class="btn" href="{{ url_for('home') }}" style="margin-left:8px;">Cancel</a>
+  </form>
+</div>
+{% endblock %}

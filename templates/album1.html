@@ -1,0 +1,537 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+/* Spotify-Inspired Design */
+:root {
+  --spotify-green: #1DB954;
+  --spotify-dark: #121212;
+  --spotify-darker: #000000;
+  --spotify-light: #181818;
+  --spotify-gray: #535353;
+  --spotify-white: #FFFFFF;
+  --spotify-text-gray: #B3B3B3;
+}
+
+body {
+  background: var(--spotify-dark);
+  color: var(--spotify-white);
+}
+
+.album-page {
+  min-height: 100vh;
+  background: linear-gradient(180deg, rgba(0,0,0,0) 0%, var(--spotify-dark) 100%);
+}
+
+/* Skeleton loader */
+.album-skeleton {
+  padding: 2rem;
+}
+
+.album-skeleton .skeleton {
+  background: linear-gradient(90deg, #1a1a1a 25%, #2a2a2a 50%, #1a1a1a 75%);
+  background-size: 200% 100%;
+  animation: shimmer 2s ease-in-out infinite;
+  border-radius: 4px;
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.album-skeleton .skel-cover {
+  width: 232px;
+  height: 232px;
+  margin-bottom: 24px;
+}
+
+/* Header with gradient overlay */
+.album-header {
+  position: relative;
+  padding: 24px 32px 32px;
+  background: linear-gradient(180deg, rgba(var(--dominant-rgb), 0.6) 0%, rgba(18, 18, 18, 0.4) 100%);
+  display: flex;
+  gap: 24px;
+  align-items: flex-end;
+}
+
+.album-cover-shadow {
+  position: relative;
+  filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.5));
+}
+
+.album-cover {
+  width: 232px;
+  height: 232px;
+  border-radius: 0;
+  object-fit: cover;
+  box-shadow: 0 4px 60px rgba(0, 0, 0, 0.5);
+}
+
+.album-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.album-type {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.album-title {
+  font-size: 96px;
+  font-weight: 900;
+  line-height: 1;
+  margin: 12px 0;
+  letter-spacing: -0.04em;
+}
+
+.album-meta-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.artist-picture {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.artist-link {
+  color: var(--spotify-white);
+  text-decoration: none;
+  font-weight: 700;
+  transition: color 0.2s;
+}
+
+.artist-link:hover {
+  color: var(--spotify-green);
+  text-decoration: underline;
+}
+
+.meta-separator {
+  color: var(--spotify-text-gray);
+}
+
+/* Action bar */
+.action-bar {
+  padding: 24px 32px;
+  background: var(--spotify-dark);
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+
+.btn-red {
+  background: transparent;
+  border: 1px solid var(--spotify-gray);
+  color: var(--spotify-white);
+  padding: 8px 32px;
+  border-radius: 500px;
+  font-weight: 700;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.btn-red:hover {
+  border-color: var(--spotify-white);
+  transform: scale(1.04);
+}
+
+/* Tracks section */
+.tracks-section {
+  padding: 0 32px 32px;
+  background: var(--spotify-dark);
+}
+
+.tracks-header {
+  display: grid;
+  grid-template-columns: 16px 4fr 2fr 1fr 16px;
+  gap: 16px;
+  padding: 8px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  margin-bottom: 16px;
+  color: var(--spotify-text-gray);
+  font-size: 12px;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.fineprint {
+  color: var(--spotify-text-gray);
+  font-size: 13px;
+  margin-bottom: 16px;
+  font-style: italic;
+}
+
+.track-row {
+  display: grid;
+  grid-template-columns: 16px 4fr 2fr 1fr 16px;
+  gap: 16px;
+  padding: 8px 16px;
+  border-radius: 4px;
+  transition: background 0.2s;
+  cursor: pointer;
+  align-items: center;
+  height: 56px;
+}
+
+.track-row:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.track-number {
+  color: var(--spotify-text-gray);
+  font-size: 16px;
+  text-align: right;
+}
+
+.track-row:hover .track-number {
+  display: none;
+}
+
+.track-info {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.track-thumb {
+  width: 40px;
+  height: 40px;
+  border-radius: 0;
+  object-fit: cover;
+}
+
+.track-details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.track-title {
+  color: var(--spotify-white);
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.track-row:hover .track-title {
+  color: var(--spotify-green);
+}
+
+.track-artist {
+  color: var(--spotify-text-gray);
+  font-size: 14px;
+}
+
+.track-artist:hover {
+  color: var(--spotify-white);
+  text-decoration: underline;
+}
+
+.track-album {
+  color: var(--spotify-text-gray);
+  font-size: 14px;
+}
+
+.track-duration {
+  color: var(--spotify-text-gray);
+  font-size: 14px;
+  text-align: right;
+}
+
+.track-download-btn {
+  background: transparent;
+  border: none;
+  color: var(--spotify-text-gray);
+  font-size: 20px;
+  cursor: pointer;
+  opacity: 1;
+  transition: all 0.2s;
+  padding: 4px;
+}
+
+.track-row:hover .track-download-btn {
+  opacity: 1;
+  color: var(--spotify-white);
+}
+
+.track-download-btn:hover {
+  color: var(--spotify-white);
+  transform: scale(1.1);
+}
+
+/* Similar albums */
+.similar-section {
+  padding: 32px;
+  background: var(--spotify-dark);
+}
+
+.section-title {
+  font-size: 24px;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+
+.similar-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 24px;
+}
+
+.similar-card {
+  background: var(--spotify-light);
+  padding: 16px;
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--spotify-white);
+  transition: background 0.2s;
+}
+
+.similar-card:hover {
+  background: #282828;
+}
+
+.similar-thumb {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 0;
+  object-fit: cover;
+  margin-bottom: 16px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.similar-title {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.similar-meta {
+  font-size: 14px;
+  color: var(--spotify-text-gray);
+}
+
+@media (max-width: 768px) {
+  .album-header {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  
+  .album-title {
+    font-size: 48px;
+  }
+  
+  .tracks-header {
+    display: none;
+  }
+  
+  .track-row {
+    grid-template-columns: 1fr auto;
+    gap: 12px;
+  }
+  
+  .track-album,
+  .track-number {
+    display: none;
+  }
+}
+</style>
+
+<!-- Skeleton -->
+<div class="album-skeleton loading hide-when-loaded" data-skeleton-imgs>
+  <div style="display: flex; gap: 24px; padding: 32px;">
+    <div class="skeleton skel-cover"></div>
+    <div style="flex: 1;">
+      <div class="skeleton" style="width: 60px; height: 14px; margin-bottom: 16px;"></div>
+      <div class="skeleton" style="width: 100%; max-width: 400px; height: 96px; margin-bottom: 16px;"></div>
+      <div class="skeleton" style="width: 300px; height: 20px;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Real Content -->
+<div class="album-page show-when-loaded fade-in" data-skeleton-imgs>
+  <div class="album-header" id="albumHeader">
+    <div class="album-cover-shadow">
+      <img class="album-cover" src="{{ meta.cover_xl or meta.cover_big or meta.cover }}" alt="{{ meta.title }}" id="albumCover"/>
+    </div>
+    
+    <div class="album-info">
+      <div class="album-type">Album</div>
+      <h1 class="album-title">{{ meta.title }}</h1>
+      <div class="album-meta-line">
+        {% if meta.artist.picture_medium or meta.artist.picture_big or meta.artist.picture %}
+        <img class="artist-picture" src="{{ meta.artist.picture_medium or meta.artist.picture_big or meta.artist.picture }}" alt="{{ meta.artist.name }}"/>
+        {% endif %}
+        <a class="artist-link" href="{{ url_for('artist_page', aid=meta.artist.id) }}">{{ meta.artist.name }}</a>
+        <span class="meta-separator">•</span>
+        <span>{{ meta.release_date[:4] if meta.release_date else '—' }}</span>
+        <span class="meta-separator">•</span>
+        <span>{{ meta.tracks.data|length }} songs</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="action-bar">
+    <button class="btn btn-red" 
+      data-deezer-url="https://www.deezer.com/album/{{ meta.id }}"
+      data-title="{{ meta.title }}"
+      data-type="album"
+      type="button">
+      Download Album
+    </button>
+  </div>
+
+  <div class="tracks-section">
+    <p class="fineprint">Touch track cover to hear a sample</p>
+    <div class="tracks-header">
+      <div>#</div>
+      <div>Title</div>
+      <div>Album</div>
+      <div>⏱</div>
+      <div></div>
+    </div>
+    
+    {% for t in meta.tracks.data %}
+    <div class="track-row"
+         data-preview="{{ t.preview }}" 
+         data-cover="{{ meta.cover_medium or meta.cover_big or meta.cover_xl or meta.cover }}" 
+         data-title="{{ t.title }}" 
+         data-sub="{{ meta.artist.name }}">
+      <div class="track-number">{{ loop.index }}</div>
+      <div class="track-info">
+        <img class="track-thumb" src="{{ meta.cover_small or meta.cover }}" alt="{{ t.title }}"/>
+        <div class="track-details">
+          <div class="track-title">{{ t.title }}</div>
+          <div class="track-artist">{{ meta.artist.name }}</div>
+        </div>
+      </div>
+      <div class="track-album">{{ meta.title }}</div>
+      <div class="track-duration">{{ (t.duration//60) }}:{{ "%02d"|format(t.duration%60) }}</div>
+      <button class="track-download-btn" 
+        data-deezer-url="https://www.deezer.com/track/{{ t.id }}"
+        data-title="{{ t.title }}"
+        data-type="track"
+        type="button" 
+        title="Download track">⬇</button>
+    </div>
+    {% endfor %}
+  </div>
+
+  {% if similar_albums and similar_albums|length > 0 %}
+  <div class="similar-section">
+    <h2 class="section-title">More by {{ meta.artist.name }}</h2>
+    <div class="similar-grid">
+      {% for a in similar_albums[:5] %}
+      <a class="similar-card" href="{{ url_for('album_page', aid=a.id) }}">
+        <img class="similar-thumb" loading="lazy" src="{{ a.cover_medium or a.cover_big or a.cover }}" alt="{{ a.title }}">
+        <div class="similar-title">{{ a.title }}</div>
+        <div class="similar-meta">{{ a.release_date[:4] if a.release_date else '—' }} • Album</div>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const img = document.getElementById('albumCover');
+  const header = document.getElementById('albumHeader');
+  
+  function extractDominantColor(img) {
+    try {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = 100;
+      canvas.height = 100;
+      
+      ctx.drawImage(img, 0, 0, 100, 100);
+      const imageData = ctx.getImageData(0, 0, 100, 100);
+      const data = imageData.data;
+      
+      let r = 0, g = 0, b = 0, count = 0;
+      
+      for (let i = 0; i < data.length; i += 16) {
+        r += data[i];
+        g += data[i + 1];
+        b += data[i + 2];
+        count++;
+      }
+      
+      r = Math.floor(r / count);
+      g = Math.floor(g / count);
+      b = Math.floor(b / count);
+      
+      document.documentElement.style.setProperty('--dominant-rgb', `${r}, ${g}, ${b}`);
+      header.style.background = `linear-gradient(180deg, rgba(${r}, ${g}, ${b}, 0.6) 0%, rgba(18, 18, 18, 0.4) 100%)`;
+    } catch (e) {
+      console.log('Color extraction failed');
+    }
+  }
+  
+  if (img.complete) {
+    extractDominantColor(img);
+  } else {
+    img.addEventListener('load', () => extractDominantColor(img));
+  }
+  
+  // Track preview functionality
+  let currentAudio = null;
+  
+  document.querySelectorAll('.track-row').forEach(row => {
+    const thumb = row.querySelector('.track-thumb');
+    
+    if (thumb) {
+      thumb.style.cursor = 'pointer';
+      
+      thumb.addEventListener('click', function(e) {
+        e.stopPropagation();
+        
+        const preview = row.getAttribute('data-preview');
+        
+        if (!preview) return;
+        
+        // If clicking the same track, toggle play/pause
+        if (currentAudio && currentAudio.src === preview) {
+          if (currentAudio.paused) {
+            currentAudio.play();
+          } else {
+            currentAudio.pause();
+          }
+        } else {
+          // Stop current audio if playing
+          if (currentAudio) {
+            currentAudio.pause();
+            currentAudio = null;
+          }
+          
+          // Play new audio
+          currentAudio = new Audio(preview);
+          currentAudio.play();
+        }
+      });
+    }
+  });
+});
+</script>
+
+{% endblock %}

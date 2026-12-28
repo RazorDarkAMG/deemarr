@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="csrf-token" content="{{ csrf_token() }}"/>
+  <title>Deemon Remote - Setup</title>
+
+  <!-- Basic styles for welcome page -->
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #0a0a0a;
+      color: #ffffff;
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* Simple header for setup */
+    .setup-header {
+      background: #1a1a1a;
+      border-bottom: 1px solid #2a2a2a;
+      padding: 15px 0;
+      margin-bottom: 20px;
+    }
+
+    .setup-header .brand {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #dc2626;
+      text-align: center;
+    }
+
+    .setup-header .subtitle {
+      text-align: center;
+      color: #888;
+      font-size: 0.9rem;
+      margin-top: 5px;
+    }
+
+    main {
+      min-height: calc(100vh - 100px);
+    }
+
+    /* Simple footer */
+    .setup-footer {
+      background: #1a1a1a;
+      border-top: 1px solid #2a2a2a;
+      padding: 15px 0;
+      text-align: center;
+      color: #666;
+      font-size: 0.9rem;
+      margin-top: 40px;
+    }
+  </style>
+</head>
+
+<body>
+  <header class="setup-header">
+    <div class="container">
+      <div class="brand">🎵 Deemon Remote</div>
+      <div class="subtitle">Initial Setup Wizard</div>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+  <footer class="setup-footer">
+    <div class="container">
+      <span>© Deemon Remote - Setting up your music experience</span>
+    </div>
+  </footer>
+</body>
+</html>

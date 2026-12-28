@@ -1,0 +1,393 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="genres-wrapper">
+  <div class="genres-header">
+    <h1>Browse Genres</h1>
+    <div class="search-hint">Discover music by style and mood</div>
+    <div class="floating-particles">
+      <div class="particle"></div>
+      <div class="particle"></div>
+      <div class="particle"></div>
+      <div class="particle"></div>
+    </div>
+  </div>
+  
+  <div class="genres-container">
+    {% for g in genres %}
+      <a href="{{ url_for('genre_page', name=g.name) }}" class="genre-card" data-genre="{{ loop.index }}">
+        <div class="genre-bg"></div>
+        <div class="genre-glow"></div>
+        <div class="genre-content">
+          <span class="genre-name">{{ g.name }}</span>
+          <div class="genre-icon">
+            <div class="pulse-ring"></div>
+            <div class="genre-dot"></div>
+          </div>
+        </div>
+        <div class="hover-trail"></div>
+      </a>
+    {% endfor %}
+  </div>
+</div>
+
+<style>
+:root {
+  --primary-red: #dc2626;
+  --secondary-blue: #3b82f6;
+  --accent-purple: #8b5cf6;
+  --accent-green: #10b981;
+  --accent-orange: #f59e0b;
+  --accent-pink: #ec4899;
+}
+
+.genres-wrapper {
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 20px;
+  position: relative;
+}
+
+.genres-header {
+  text-align: center;
+  margin-bottom: 50px;
+  position: relative;
+}
+
+.genres-header h1 {
+  font-size: 2.8rem;
+  font-weight: 700;
+  margin: 0 0 8px 0;
+  background: linear-gradient(135deg, #fff 0%, #e5e5e5 50%, #fff 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  letter-spacing: -0.02em;
+  animation: titleGlow 3s ease-in-out infinite alternate;
+}
+
+@keyframes titleGlow {
+  0% { filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.3)); }
+  100% { filter: drop-shadow(0 0 15px rgba(255, 255, 255, 0.6)); }
+}
+
+.search-hint {
+  color: #888;
+  font-size: 1rem;
+  font-weight: 400;
+  animation: fadeInGlow 2s ease-in-out;
+}
+
+@keyframes fadeInGlow {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+.floating-particles {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.particle {
+  position: absolute;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  animation: float 8s infinite ease-in-out;
+}
+
+.particle:nth-child(1) {
+  background: var(--primary-red);
+  top: 20%;
+  left: 20%;
+  animation-delay: 0s;
+}
+
+.particle:nth-child(2) {
+  background: var(--secondary-blue);
+  top: 40%;
+  right: 30%;
+  animation-delay: 2s;
+}
+
+.particle:nth-child(3) {
+  background: var(--accent-purple);
+  bottom: 30%;
+  left: 40%;
+  animation-delay: 4s;
+}
+
+.particle:nth-child(4) {
+  background: var(--accent-green);
+  top: 60%;
+  right: 20%;
+  animation-delay: 6s;
+}
+
+@keyframes float {
+  0%, 100% { 
+    transform: translateY(0px) scale(1); 
+    opacity: 0.4; 
+  }
+  50% { 
+    transform: translateY(-30px) scale(1.2); 
+    opacity: 1; 
+  }
+}
+
+.genres-container {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 24px;
+  padding: 0;
+}
+
+.genre-card {
+  position: relative;
+  height: 120px;
+  background: linear-gradient(135deg, #1a1a1a 0%, #0f0f0f 100%);
+  border: 1px solid #2a2a2a;
+  border-radius: 16px;
+  text-decoration: none;
+  overflow: hidden;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  cursor: pointer;
+}
+
+/* Dynamic colors based on genre index */
+.genre-card:nth-child(6n+1) { --card-color: var(--primary-red); }
+.genre-card:nth-child(6n+2) { --card-color: var(--secondary-blue); }
+.genre-card:nth-child(6n+3) { --card-color: var(--accent-purple); }
+.genre-card:nth-child(6n+4) { --card-color: var(--accent-green); }
+.genre-card:nth-child(6n+5) { --card-color: var(--accent-orange); }
+.genre-card:nth-child(6n+6) { --card-color: var(--accent-pink); }
+
+.genre-card:hover {
+  transform: translateY(-8px) scale(1.02);
+  border-color: var(--card-color);
+  box-shadow: 
+    0 20px 40px rgba(0, 0, 0, 0.4),
+    0 0 0 1px var(--card-color),
+    0 0 30px rgba(var(--card-color), 0.3);
+}
+
+.genre-bg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: radial-gradient(circle at 80% 20%, rgba(255, 255, 255, 0.05) 0%, transparent 50%);
+  transition: all 0.4s ease;
+}
+
+.genre-card:hover .genre-bg {
+  background: radial-gradient(circle at 80% 20%, var(--card-color) 0%, transparent 70%);
+  opacity: 0.1;
+}
+
+.genre-glow {
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  right: -50%;
+  bottom: -50%;
+  background: conic-gradient(from 0deg, transparent, var(--card-color), transparent);
+  opacity: 0;
+  animation: rotate 3s linear infinite;
+  transition: opacity 0.4s ease;
+}
+
+.genre-card:hover .genre-glow {
+  opacity: 0.3;
+}
+
+@keyframes rotate {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.genre-content {
+  position: relative;
+  height: 100%;
+  padding: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 3;
+}
+
+.genre-name {
+  font-family: 'Orbitron', monospace;
+  font-size: 1.3rem;
+  font-weight: 700;
+  color: #e5e5e5;
+  transition: all 0.4s ease;
+  transform: translateX(0);
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.genre-card:hover .genre-name {
+  color: #fff;
+  transform: translateX(-8px);
+  text-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+}
+
+.genre-icon {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pulse-ring {
+  position: absolute;
+  width: 40px;
+  height: 40px;
+  border: 2px solid var(--card-color);
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(0.8);
+  transition: all 0.4s ease;
+}
+
+.genre-card:hover .pulse-ring {
+  opacity: 1;
+  transform: scale(1);
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+
+.genre-dot {
+  width: 12px;
+  height: 12px;
+  background: #444;
+  border-radius: 50%;
+  transition: all 0.4s ease;
+  position: relative;
+  z-index: 2;
+}
+
+.genre-card:hover .genre-dot {
+  background: var(--card-color);
+  box-shadow: 0 0 15px var(--card-color);
+  transform: scale(1.2);
+}
+
+.hover-trail {
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+  transition: left 0.6s ease;
+}
+
+.genre-card:hover .hover-trail {
+  left: 100%;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .genres-wrapper {
+    padding: 16px;
+  }
+  
+  .genres-header h1 {
+    font-size: 2.2rem;
+  }
+  
+  .genres-container {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 20px;
+  }
+  
+  .genre-card {
+    height: 100px;
+  }
+  
+  .genre-content {
+    padding: 24px;
+  }
+  
+  .genre-name {
+    font-size: 1.1rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .genres-container {
+    grid-template-columns: 1fr;
+  }
+  
+  .genre-card {
+    height: 90px;
+  }
+}
+
+/* Enhanced entrance animation */
+.genre-card {
+  opacity: 0;
+  animation: cardEntrance 0.8s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.genre-card:nth-child(1) { animation-delay: 0.1s; }
+.genre-card:nth-child(2) { animation-delay: 0.15s; }
+.genre-card:nth-child(3) { animation-delay: 0.2s; }
+.genre-card:nth-child(4) { animation-delay: 0.25s; }
+.genre-card:nth-child(5) { animation-delay: 0.3s; }
+.genre-card:nth-child(6) { animation-delay: 0.35s; }
+.genre-card:nth-child(n+7) { animation-delay: calc(0.4s + (var(--i, 0) * 0.05s)); }
+
+@keyframes cardEntrance {
+  0% {
+    opacity: 0;
+    transform: translateY(30px) rotateX(20deg);
+  }
+  50% {
+    opacity: 0.5;
+    transform: translateY(-5px) rotateX(5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotateX(0deg);
+  }
+}
+
+/* Additional sparkle effect */
+.genre-card::before {
+  content: '';
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 6px;
+  height: 6px;
+  background: var(--card-color);
+  border-radius: 50%;
+  opacity: 0;
+  transition: all 0.4s ease;
+  z-index: 4;
+}
+
+.genre-card:hover::before {
+  opacity: 1;
+  animation: sparkle 1.5s infinite;
+}
+
+@keyframes sparkle {
+  0%, 100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  50% { transform: scale(1.5) rotate(180deg); opacity: 0.5; }
+}
+</style>
+
+{% endblock %}

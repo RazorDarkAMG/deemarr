@@ -1,0 +1,435 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+/* Search page enhancements */
+.search-header {
+  margin-bottom: 24px;
+  padding: 20px 0;
+  border-bottom: 1px solid #2a2a2a;
+}
+
+.search-header h2 {
+  margin: 0 0 16px 0;
+}
+
+.search-filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.search-filter-btn {
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid #2a2a2a;
+  background: #0f0f0f;
+  color: #aaa;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.search-filter-btn:hover {
+  border-color: #444;
+  background: #1a1a1a;
+  color: #fff;
+}
+
+.search-filter-btn.active {
+  border-color: #ff2d55;
+  background: #ff2d55;
+  color: white;
+}
+
+.search-section {
+  margin-bottom: 40px;
+  animation: fadeIn 0.5s ease forwards;
+  opacity: 0;
+}
+
+.search-section:nth-child(1) { animation-delay: 0.1s; }
+.search-section:nth-child(2) { animation-delay: 0.2s; }
+.search-section:nth-child(3) { animation-delay: 0.3s; }
+
+@keyframes fadeIn {
+  to {
+    opacity: 1;
+  }
+}
+
+.subhead {
+  font-size: 20px;
+  font-weight: 800;
+  margin-bottom: 16px;
+  color: #fff;
+  padding-left: 4px;
+  border-left: 4px solid #ff2d55;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 16px;
+}
+
+.tile {
+  display: block;
+  text-decoration: none;
+  color: #fff;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  animation: scaleIn 0.4s ease backwards;
+}
+
+.tile:hover {
+  transform: translateY(-4px);
+}
+
+.tile img {
+  width: 100%;
+  aspect-ratio: 1/1;
+  object-fit: cover;
+  border-radius: 12px;
+  background: #111;
+  box-shadow: 0 8px 24px rgba(0,0,0,.4);
+  transition: all 0.3s ease;
+}
+
+.tile:hover img {
+  box-shadow: 0 12px 32px rgba(0,0,0,.6);
+  transform: scale(1.02);
+}
+
+.tile-title {
+  font-weight: 700;
+  margin-top: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.2s ease;
+}
+
+.tile:hover .tile-title {
+  color: #ff2d55;
+}
+
+.tile-sub {
+  color: #aaa;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Skeleton loaders */
+.search-skeleton {
+  opacity: 0.7;
+}
+
+.search-skeleton .skeleton-section {
+  margin-bottom: 40px;
+}
+
+.search-skeleton .skeleton {
+  background: linear-gradient(90deg, #0f0f0f 25%, #1a1a1a 50%, #0f0f0f 75%);
+  background-size: 200% 100%;
+  animation: shimmer 2s ease-in-out infinite;
+  border-radius: 12px;
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skel-title {
+  width: 150px;
+  height: 24px;
+  margin-bottom: 16px;
+}
+
+.skel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 16px;
+}
+
+.skel-card {
+  aspect-ratio: 1/1;
+  border-radius: 12px;
+}
+
+.skel-text {
+  height: 12px;
+  margin-top: 8px;
+  border-radius: 6px;
+}
+
+.skel-text.short {
+  width: 60%;
+  margin-top: 4px;
+}
+
+/* Empty state */
+.empty-state {
+  text-align: center;
+  padding: 60px 20px;
+  color: #666;
+}
+
+.empty-state-icon {
+  font-size: 48px;
+  margin-bottom: 16px;
+  opacity: 0.5;
+}
+
+.empty-state-text {
+  font-size: 16px;
+  margin-bottom: 8px;
+}
+
+.empty-state-hint {
+  font-size: 14px;
+  color: #888;
+}
+
+/* No results state */
+.no-results {
+  text-align: center;
+  padding: 80px 20px;
+  animation: fadeIn 0.5s ease;
+}
+
+.no-results-icon {
+  font-size: 64px;
+  margin-bottom: 20px;
+  opacity: 0.3;
+}
+
+.no-results-title {
+  font-size: 24px;
+  font-weight: 700;
+  margin-bottom: 12px;
+}
+
+.no-results-text {
+  color: #888;
+  font-size: 16px;
+  margin-bottom: 24px;
+}
+
+.no-results-suggestions {
+  color: #aaa;
+  font-size: 14px;
+  max-width: 500px;
+  margin: 0 auto;
+  line-height: 1.6;
+}
+</style>
+
+<!-- Skeleton Loader (shown while loading) -->
+<div class="search-skeleton loading hide-when-loaded">
+  <div class="search-header">
+    <div class="skeleton" style="width: 200px; height: 32px; margin-bottom: 16px;"></div>
+    <div style="display: flex; gap: 8px;">
+      <div class="skeleton" style="width: 80px; height: 36px; border-radius: 999px;"></div>
+      <div class="skeleton" style="width: 80px; height: 36px; border-radius: 999px;"></div>
+      <div class="skeleton" style="width: 80px; height: 36px; border-radius: 999px;"></div>
+    </div>
+  </div>
+  
+  {% for section in ['Artists', 'Albums', 'Playlists'] %}
+  <div class="skeleton-section">
+    <div class="skeleton skel-title"></div>
+    <div class="skel-grid">
+      {% for i in range(6) %}
+      <div>
+        <div class="skeleton skel-card"></div>
+        <div class="skeleton skel-text"></div>
+        <div class="skeleton skel-text short"></div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Real Content -->
+<div class="search-content show-when-loaded fade-in">
+  <div class="search-header">
+    <h2 class="section-title">Search{% if q %}: "{{ q }}"{% endif %}</h2>
+    
+    {% if q and (results.artists or results.albums or results.playlists) %}
+    <div class="search-filters">
+      <button class="search-filter-btn active" data-filter="all">All</button>
+      {% if results.artists %}
+      <button class="search-filter-btn" data-filter="artists">
+        Artists <span class="badge">{{ results.artists|length }}</span>
+      </button>
+      {% endif %}
+      {% if results.albums %}
+      <button class="search-filter-btn" data-filter="albums">
+        Albums <span class="badge">{{ results.albums|length }}</span>
+      </button>
+      {% endif %}
+      {% if results.playlists %}
+      <button class="search-filter-btn" data-filter="playlists">
+        Playlists <span class="badge">{{ results.playlists|length }}</span>
+      </button>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  {% if q %}
+    <div id="searchRoot" class="search-root">
+      {% if not results.artists and not results.albums and not results.playlists %}
+        <!-- No results found -->
+        <div class="no-results">
+          <div class="no-results-icon">🔍</div>
+          <div class="no-results-title">No results found for "{{ q }}"</div>
+          <div class="no-results-text">We couldn't find any artists, albums, or playlists matching your search.</div>
+          <div class="no-results-suggestions">
+            Try adjusting your search terms or browse our featured content on the home page.
+          </div>
+        </div>
+      {% else %}
+        {% if results.artists %}
+          <div class="search-section" data-section="artists">
+            <h3 class="subhead">Artists</h3>
+            <div class="grid">
+              {% for a in results.artists %}
+                <a class="tile" 
+                   href="{{ url_for('artist_page', aid=a.id) }}"
+                   data-type="artist"
+                   data-id="{{ a.id }}"
+                   data-name="{{ a.name }}"
+                   style="animation-delay: {{ loop.index0 * 0.05 }}s;">
+                  <img loading="lazy" decoding="async" src="{{ a.picture_xl or a.picture_big or a.picture }}" alt="{{ a.name }}">
+                  <div class="tile-title">{{ a.name }}</div>
+                  <div class="tile-sub">Artist</div>
+                </a>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+
+        {% if results.albums %}
+          <div class="search-section" data-section="albums">
+            <h3 class="subhead">Albums</h3>
+            <div class="grid">
+              {% for a in results.albums %}
+                <a class="tile" 
+                   href="{{ url_for('album_page', aid=a.id) }}"
+                   data-type="album"
+                   data-id="{{ a.id }}"
+                   data-name="{{ a.title }}"
+                   style="animation-delay: {{ loop.index0 * 0.05 }}s;">
+                  <img loading="lazy" decoding="async" src="{{ a.cover_xl or a.cover_big or a.cover }}" alt="{{ a.title }}">
+                  <div class="tile-title">{{ a.title }}</div>
+                  <div class="tile-sub">{{ a.artist.name }}</div>
+                </a>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+
+        {% if results.playlists %}
+          <div class="search-section" data-section="playlists">
+            <h3 class="subhead">Playlists</h3>
+            <div class="grid">
+              {% for p in results.playlists %}
+                <a class="tile" 
+                   href="{{ url_for('playlist_page', pid=p.id) }}"
+                   data-type="playlist"
+                   data-id="{{ p.id }}"
+                   data-name="{{ p.title }}"
+                   style="animation-delay: {{ loop.index0 * 0.05 }}s;">
+                  <img loading="lazy" decoding="async" src="{{ p.picture_xl or p.picture_big or p.picture }}" alt="{{ p.title }}">
+                  <div class="tile-title">{{ p.title }}</div>
+                  <div class="tile-sub">{{ p.user.name }}</div>
+                </a>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+      {% endif %}
+    </div>
+  {% else %}
+    <!-- Empty state when no search query -->
+    <div class="empty-state">
+      <div class="empty-state-icon">🎵</div>
+      <div class="empty-state-text">Start your search</div>
+      <div class="empty-state-hint">Type a query above and press Search to find artists, albums, and playlists</div>
+    </div>
+  {% endif %}
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  // Filter functionality
+  const filterBtns = document.querySelectorAll('.search-filter-btn');
+  const sections = document.querySelectorAll('.search-section');
+  
+  filterBtns.forEach(btn => {
+    btn.addEventListener('click', function() {
+      const filter = this.dataset.filter;
+      
+      // Update active state
+      filterBtns.forEach(b => b.classList.remove('active'));
+      this.classList.add('active');
+      
+      // Show/hide sections
+      sections.forEach(section => {
+        const sectionType = section.dataset.section;
+        if (filter === 'all' || sectionType === filter) {
+          section.style.display = 'block';
+        } else {
+          section.style.display = 'none';
+        }
+      });
+    });
+  });
+  
+  // Add to recent searches if query exists
+  const query = "{{ q|safe }}";
+  if (query && window.InstantSearch) {
+    window.InstantSearch.addToRecent(query);
+  }
+  
+  // Hide skeleton after short delay
+  setTimeout(() => {
+    document.querySelectorAll('.hide-when-loaded').forEach(el => {
+      el.style.display = 'none';
+    });
+  }, 500);
+});
+</script>
+
+<style>
+.badge {
+  background: #2a2a2a;
+  border-radius: 999px;
+  padding: 2px 6px;
+  font-size: 10px;
+  margin-left: 4px;
+}
+
+.search-filter-btn.active .badge {
+  background: rgba(255, 255, 255, 0.2);
+}
+</style>
+
+{% endblock %}

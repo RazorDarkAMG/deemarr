@@ -1,0 +1,42 @@
+# Core Flask dependencies
+Flask==3.0.2
+waitress==3.0.0
+Werkzeug==3.0.1
+
+# HTTP and networking
+requests==2.32.3
+urllib3==2.1.0
+
+# Scheduling and async
+APScheduler==3.10.4
+python-dateutil==2.9.0.post0
+
+# Authentication and security
+Flask-Login==0.6.3
+Flask-WTF==1.2.1
+WTForms==3.1.1
+pyotp==2.9.0
+
+# YouTube download functionality
+yt-dlp>=2023.12.30
+mutagen==1.47.0
+eyed3==0.9.7
+
+# Audio processing for WAV conversion and volume adjustment
+pydub>=0.25.1
+ffmpeg-python>=0.2.0
+
+# System monitoring for batch uploads
+psutil>=5.9.0
+
+# Additional dependencies
+Jinja2==3.1.3
+MarkupSafe==2.1.3
+certifi==2023.11.17
+charset-normalizer==3.3.2
+idna==3.6
+six==1.16.0
+pytz==2023.3
+tzlocal==5.2
+click==8.1.7
+itsdangerous==2.1.2

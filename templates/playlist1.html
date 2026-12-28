@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="playlist-head">
+  <img class="album-cover" src="{{ meta.picture_xl or meta.picture_big or meta.picture }}" alt="{{ meta.title }}"/>
+  <div class="album-meta">
+    <div class="album-title">{{ meta.title }}</div>
+    <div class="album-sub">{{ (meta.creator.name if meta.creator else 'Unknown') }} • {{ meta.nb_tracks }} tracks</div>
+    <div class="album-actions">
+      <button class="btn btn-red" 
+        data-deezer-url="https://www.deezer.com/playlist/{{ meta.id }}"
+        data-title="{{ meta.title }}"
+        data-type="playlist"
+        type="button">
+        Download Playlist
+      </button>
+      <button class="btn pill-btn"
+        data-monitor-button
+        data-type="playlist"
+        data-entity-id="{{ meta.id }}"
+        onclick="monitor('playlist','{{ meta.id }}','add')">
+  Monitor
+</button>
+      <button class="btn" onclick="monitor('playlist','{{ meta.id }}','remove')" type="button">Remove</button>
+    </div>
+    <div class="desc">{{ meta.description }}</div>
+  </div>
+</div>
+<p class="fineprint">Touch track cover to hear a sample</p>
+
+
+<h3 class="subhead">Tracks</h3>
+<div class="list">
+  {% for t in tracks %}
+    <div class="row" data-preview="{{ t.preview }}" data-cover="{{ t.album.cover_medium or t.album.cover_big or t.album.cover_xl or t.album.cover }}" data-title="{{ t.title }}" data-sub="{{ t.artist.name }}">
+      <img class="thumb" src="{{ t.album.cover_small or t.album.cover or t.album.cover_medium or t.album.cover_big or t.album.cover_xl }}" alt="{{ t.title }}"/>
+      <div class="row-main">
+        <div class="title">{{ t.title }}</div>
+        <div class="sub"><a class="artist-link" href="{{ url_for('artist_page', aid=t.artist.id) }}">{{ t.artist.name }}</a></div>
+      </div>
+      <div class="row-right">{{ (t.duration//60) }}:{{ "%02d"|format(t.duration%60) }}</div>
+    </div>
+  {% endfor %}
+</div>
+{% endblock %}
+
+<!-- Skeleton Loader (auto-hidden when content loads) -->
+<section class="loading" aria-busy="true">
+  <div class="skel-row hide-when-loaded" aria-hidden="true">
+    {% for i in range(6) %}
+    <div class="skel-card skeleton">
+      <div class="skel-thumb"></div>
+      <div class="skel-text l"></div>
+      <div class="skel-text" style="width:70%"></div>
+    </div>
+    {% endfor %}
+  </div>
+</section>

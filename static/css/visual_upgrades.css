@@ -1,0 +1,38 @@
+:root{--card:#121212;--fg:#eee;--muted:#9aa0a6}
+
+
+/* === Search functional upgrades === */
+.search-toolbar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin: 8px 0 12px; }
+.search-toolbar .sort { background: var(--card); border:1px solid #2a2a2a; color: var(--fg); padding:6px 10px; border-radius: 10px; }
+.section { margin: 18px 0 10px; }
+.section h2 { font-weight: 900; letter-spacing:.2px; margin: 0 0 10px; }
+.search-root .search-grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap:18px; }
+.top-result { display:flex; align-items:center; gap:14px; border:1px solid #2a2a2a; background: #111; padding:12px; border-radius: 14px; margin: 8px 0 16px; }
+.top-result img { width:72px; height:72px; border-radius:12px; object-fit:cover; }
+.top-result .meta { display:flex; flex-direction:column; }
+.top-result .title { font-weight:900; }
+.top-result .sub { color: var(--muted); }
+.empty { border:1px dashed #333; border-radius:12px; padding:16px; text-align:center; color:var(--muted); }
+
+/* Floating mini player */
+.floating-player{position:fixed;right:16px;bottom:16px;display:flex;gap:10px;align-items:center;background:rgba(20,20,20,.95);border:1px solid #2a2a2a;border-radius:16px;padding:10px 12px;box-shadow:0 10px 30px rgba(0,0,0,.4);z-index:9998}
+.floating-player.hidden{display:none}
+.floating-player .fp-cover{position:relative;width:56px;height:56px;border-radius:10px;overflow:hidden}
+.floating-player .fp-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.floating-player .eq{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;gap:3px;pointer-events:none}
+.floating-player .eq span{width:3px;height:20%;background:#0bf;opacity:.9;animation:eq 1s infinite ease-in-out;animation-delay:calc(var(--i)*.1s)}
+.floating-player .eq span:nth-child(1){--i:0}.floating-player .eq span:nth-child(2){--i:1}.floating-player .eq span:nth-child(3){--i:2}.floating-player .eq span:nth-child(4){--i:3}
+@keyframes eq{0%,100%{height:15%}50%{height:80%}}
+.floating-player .fp-meta{min-width:160px;max-width:320px}
+.floating-player .fp-title{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.floating-player .fp-sub{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.floating-player .fp-controls{display:flex;gap:8px}
+.floating-player .fp-controls button{background:#121212;border:1px solid #2a2a2a;color:#fff;border-radius:999px;padding:6px 10px;cursor:pointer}
+.floating-player .fp-controls button:hover{background:#0a0a0a}
+
+.fineprint {
+  font-size: 11px;
+  color: var(--muted); /* dark gray */
+  font-style: italic;
+  margin: 6px 0 12px;
+}

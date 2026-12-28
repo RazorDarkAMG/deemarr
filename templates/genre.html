@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+/* Keep styles mostly the same, but remove play/download buttons styling */
+
+/* =============================================================
+   Genre Page — Alive Redesign (No Play/Download Buttons)
+   ============================================================= */
+
+:root{ --easing: cubic-bezier(.22,.61,.36,1); }
+
+/* HERO */
+.genre-hero{ position:relative; border-radius:16px; overflow:hidden;
+  background: radial-gradient(1200px 500px at 0% 0%, rgba(255,255,255,0.06), rgba(0,0,0,0)),
+    linear-gradient(135deg, var(--g1, #3a1a6f), var(--g2, #1a4a6f));
+  padding:24px; display:flex; gap:18px; align-items:flex-end; margin-bottom:18px;
+  min-height:240px; isolation:isolate; box-shadow:0 18px 40px rgba(0,0,0,.25);
+}
+.genre-hero .art{width:180px; height:180px; border-radius:14px; object-fit:cover; box-shadow:0 8px 28px rgba(0,0,0,.4); position:relative; z-index:2}
+.genre-hero .meta{display:flex; flex-direction:column; gap:10px; position:relative; z-index:2}
+.genre-hero .label{color:#cfcfcf; font-size:13px; letter-spacing:.06em; text-transform:uppercase}
+.genre-hero .title{font-weight:900; font-size:42px; line-height:1.05}
+.genre-hero .sub{color:#e8e8e8; font-size:13px; display:flex; flex-wrap:wrap; gap:10px; align-items:center}
+.genre-hero .hero-bg{ position:absolute; inset:0; background-size:cover; background-position:center; filter:blur(26px) saturate(120%); opacity:.22; transform:scale(1.12) translateZ(0); will-change: transform; animation: kenburns 30s var(--easing) infinite alternate; }
+
+@keyframes kenburns{ from{ transform:scale(1.08) translateY(-2%)} to{ transform:scale(1.18) translateY(2%)} }
+
+/* Section heads */
+.subhead{margin-top:14px}
+
+/* Grid */
+.grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(180px,1fr)); gap:14px}
+.tile{display:block; text-decoration:none; color:var(--fg); position:relative; overflow:hidden}
+.tile img{width:100%; aspect-ratio:1/1; object-fit:cover; border-radius:12px; transition:transform .25s var(--easing), box-shadow .25s var(--easing)}
+.tile:hover img{transform:translateY(-3px) scale(1.03); box-shadow:0 12px 34px rgba(0,0,0,.38)}
+.tile-title{font-weight:800; margin-top:8px}
+.tile-sub{color:var(--muted); font-size:12px}
+
+/* Badges */
+.badge-genre{position:absolute; top:8px; left:8px; background:rgba(0,0,0,.66); border:1px solid rgba(255,255,255,.1);
+  color:#fff; font-size:10px; border-radius:999px; padding:3px 7px; backdrop-filter:blur(4px)}
+
+/* Row scroll */
+.row-scroll{display:flex; gap:12px; overflow:auto; scroll-snap-type:x mandatory; padding-bottom:6px; margin-top:8px}
+.row-scroll::-webkit-scrollbar{height:8px}
+.row-scroll .person{scroll-snap-align:start; flex:0 0 auto; width:120px; text-align:center; color:var(--fg); text-decoration:none}
+.person img{width:100px; height:100px; border-radius:999px; object-fit:cover; display:block; margin:0 auto}
+.person .name{margin-top:6px; font-size:12px}
+.genre-chip{background:#171717; border:1px solid #262626; color:#ddd; padding:8px 12px; border-radius:999px; font-size:12px}
+
+.reveal{opacity:0; transform:translateY(10px); transition:opacity .35s var(--easing), transform .35s var(--easing)}
+.reveal.show{opacity:1; transform:translateY(0)}
+/* Sticky mini header */
+.mini-header{ position:sticky; top:0; z-index:50; backdrop-filter:saturate(140%) blur(8px); background:linear-gradient(to bottom, rgba(16,16,16,.7), rgba(16,16,16,.25)); border-bottom:1px solid rgba(255,255,255,.06); transform:translateY(-100%); opacity:0; transition:transform .4s var(--easing), opacity .4s var(--easing); }
+.mini-header.show{ transform:translateY(0); opacity:1 }
+.mini-header .inner{ display:flex; align-items:center; gap:12px; padding:10px 6px }
+.mini-header .chip{ background:#171717; border:1px solid #272727; color:#ddd; padding:6px 10px; border-radius:999px; font-size:12px; cursor:pointer }
+/* Tiny genre badge */
+.genre-badge{ display:inline-flex; align-items:center; gap:6px; margin-right:8px; padding:6px 10px; border-radius:999px; font-size:11px; color:#eaeaea; background:rgba(0,0,0,.45); border:1px solid rgba(255,255,255,.1); backdrop-filter:blur(6px) }
+.genre-badge::before{ content:""; width:8px; height:8px; border-radius:999px; background:linear-gradient(135deg, var(--g1,#7b5cff), var(--g2,#00d3ff)); box-shadow:0 0 0 0 rgba(123,92,255,.55); }
+</style>
+
+{# Sticky mini-header chips #}
+<div class="mini-header" id="miniHeader">
+  <div class="inner">
+    <span class="genre-badge">{{ genre_name or 'Genre' }}</span>
+    <button class="chip" onclick="scrollToSection('#popularArtists')">Artists</button>
+    <button class="chip" onclick="scrollToSection('#curatedPlaylists')">Playlists</button>
+    <button class="chip" onclick="scrollToSection('#genreAlbums')">Albums</button>
+  </div>
+</div>
+
+{# ===== HERO ===== #}
+<div class="genre-hero" style="--g1: {{ hero_g1 or '#3a1a6f' }}; --g2: {{ hero_g2 or '#1a4a6f' }}">
+  {% set hero_img = (featured_artist.picture_xl if featured_artist else None) or genre_image %}
+  {% if hero_img %}<div class="hero-bg" style="background-image:url('{{ hero_img }}')"></div>{% endif %}
+  {% if hero_img %}<img class="art" src="{{ hero_img }}" alt="{{ genre_name or 'Genre' }}">{% endif %}
+  <div class="meta">
+    <div class="label">Genre</div>
+    <div class="title">{{ genre_name or 'Genre' }}</div>
+    <div class="sub">
+      {% if featured_artist %} Featuring <a href="{{ url_for('artist_page', aid=featured_artist.id) }}">{{ featured_artist.name }}</a> · {% endif %}
+      {{ suggested_albums|length if suggested_albums else 0 }} albums ·
+      {{ top_artists|length if top_artists else 0 }} artists
+    </div>
+  </div>
+</div>
+
+{# ====== POPULAR ARTISTS ====== #}
+{% if top_artists %}
+<h3 class="subhead" id="artistsHead">Popular Artists</h3>
+<div class="row-scroll reveal" id="popularArtists">
+  {% for ar in top_artists %}
+    <a class="person" href="{{ url_for('artist_page', aid=ar.id) }}">
+      <img loading="lazy" decoding="async" src="{{ ar.picture_medium or ar.picture or ar.picture_small }}" alt="{{ ar.name }}">
+      <div class="name">{{ ar.name }}</div>
+    </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+{# ====== CURATED PLAYLISTS ====== #}
+{% if curated_playlists %}
+<h3 class="subhead" id="playlistsHead">Curated Playlists</h3>
+<div class="grid reveal" id="curatedPlaylists">
+  {% for p in curated_playlists %}
+    <a class="tile" href="{{ url_for('playlist_page', pid=p.id) }}">
+      <img loading="lazy" decoding="async" src="{{ p.picture_xl or p.picture_big or p.picture }}" alt="{{ p.title }}">
+      <span class="badge-genre">{{ genre_name }}</span>
+      <div class="tile-title" title="{{ p.title }}">{{ p.title }}</div>
+      <div class="tile-sub">{{ (p.nb_tracks|string + ' tracks') if p.nb_tracks else 'Playlist' }}</div>
+    </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+{# ====== TOP ALBUMS ====== #}
+{% if suggested_albums %}
+<h3 class="subhead" id="albumsHead">Top Albums in {{ genre_name or 'this genre' }}</h3>
+<div class="grid reveal" id="genreAlbums">
+  {% for a in suggested_albums %}
+    <a class="tile" href="{{ url_for('album_page', aid=a.id) }}">
+      <img loading="lazy" decoding="async" src="{{ a.cover_xl or a.cover_big or a.cover }}" alt="{{ a.title }}">
+      <span class="badge-genre">{{ a.genre or genre_name }}</span>
+      <div class="tile-title" title="{{ a.title }}">{{ a.title }}</div>
+      <div class="tile-sub" title="{{ a.artist.name }}">{{ a.artist.name }}</div>
+    </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+{# ====== RELATED GENRES ====== #}
+{% if related_genres %}
+<h3 class="subhead">Discover More</h3>
+<div class="row-scroll reveal">
+  {% for g in related_genres %}
+    <a class="genre-chip" href="{{ url_for('genre_page', name=g.name) }}">{{ g.name }}</a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<script>
+// Sticky mini-header toggle + smooth scroll
+(function(){
+  const header = document.getElementById('miniHeader');
+  const hero = document.querySelector('.genre-hero');
+  function onScroll(){
+    const y = window.scrollY; const revealAt = (hero?.offsetHeight || 200) - 40;
+    if (y > revealAt) header?.classList.add('show'); else header?.classList.remove('show');
+  }
+  window.addEventListener('scroll', onScroll, {passive:true}); onScroll();
+})();
+function scrollToSection(sel){ const el = document.querySelector(sel); if(!el) return; const top = el.getBoundingClientRect().top + window.scrollY - 64; window.scrollTo({top, behavior:'smooth'}); }
+
+// Reveal on scroll
+(function(){
+  const io = new IntersectionObserver((entries)=>{ entries.forEach(e => { if(e.isIntersecting) e.target.classList.add('show'); }) }, {threshold: .12});
+  document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+})();
+</script>
+
+{% endblock %}

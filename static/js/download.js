@@ -1,0 +1,295 @@
+/* =====================================================
+   === ENHANCED DOWNLOAD.JS - Progress Tracking ===
+   ===================================================== */
+
+(function(){
+  'use strict';
+  
+  // === DEBUG LOGGING ===
+  console.log('[DOWNLOAD.JS] Script loaded and initializing...');
+  console.log('[DOWNLOAD.JS] Document ready state:', document.readyState);
+  
+  /* === DOWNLOAD BUTTON HANDLER === */
+  document.addEventListener('click', async function(e){
+    console.log('[DOWNLOAD.JS] Click event captured', {
+      target: e.target.tagName,
+      classList: e.target.className
+    });
+    
+    const btn = e.target.closest('.dl-btn, .pill-btn, [data-download], [data-deezer-url], .btn-red, .track-download-btn');
+    
+    if (btn) {
+      console.log('[DOWNLOAD.JS] Download button matched!', {
+        classList: btn.className,
+        hasUrl: !!btn.dataset.deezerUrl,
+        url: btn.dataset.deezerUrl || btn.getAttribute('data-deezer-url')
+      });
+    }
+    
+    if(!btn) return;
+    
+    // Prevent double-clicks
+    if (btn.classList.contains('downloading')) return;
+    
+    const url = btn.dataset.deezerUrl || 
+                btn.getAttribute('data-deezer-url') || 
+                btn.dataset.url;
+    
+    // Get metadata for better UI
+    const title = btn.dataset.title || btn.getAttribute('aria-label') || 'Item';
+    const type = btn.dataset.type || 'album';
+    
+    console.log('[DOWNLOAD.JS] Extracted data', { url, title, type });
+    
+    if(!url){ 
+      console.error('[DOWNLOAD.JS] ERROR - No URL found!');
+      console.error('[DOWNLOAD.JS] Button element:', btn);
+      console.error('[DOWNLOAD.JS] Button attributes:', Array.from(btn.attributes).map(a => ({ name: a.name, value: a.value })));
+      if (window.toast && toast.error) {
+        toast.error('No download URL found');
+      } else if (window.notify) {
+        notify('No URL to download');
+      }
+      return; 
+    }
+    
+    console.log('Download initiated:', { url, title, type });
+    
+    // Check if DownloadQueue is available
+    if (window.DownloadQueue) {
+      window.DownloadQueue.add({ url, title, type });
+      
+      // Visual feedback on button
+      const originalText = btn.textContent;
+      const originalHTML = btn.innerHTML;
+      
+      btn.classList.add('downloading');
+      btn.innerHTML = '<span class="loading-spinner"></span> Queued';
+      
+      setTimeout(() => {
+        btn.classList.remove('downloading');
+        btn.innerHTML = originalHTML;
+      }, 2000);
+      
+      return;
+    }
+    
+    // Fallback to direct download
+    directDownload(btn, url, title);
+    
+  }, false);
+  
+  /* === DIRECT DOWNLOAD (Fallback) === */
+  async function directDownload(btn, url, title) {
+    const originalText = btn.textContent;
+    const originalHTML = btn.innerHTML;
+    
+    btn.classList.add('downloading');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="loading-spinner"></span> Downloading';
+    
+    if (window.notify) {
+      notify('Queued: ' + (title || url));
+    }
+    
+    try {
+      const response = await fetch('/api/download', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCSRFToken()
+        },
+        body: JSON.stringify({ url })
+      });
+      
+      if (!response.ok) {
+        throw new Error('HTTP ' + response.status);
+      }
+      
+      const data = await response.json();
+      
+      if (data.ok) {
+        // Success
+        btn.classList.remove('downloading');
+        btn.classList.add('download-success');
+        btn.innerHTML = '✓ Downloaded';
+        
+        if (window.toast && toast.success) {
+          toast.success('Download completed: ' + title);
+        } else if (window.notify) {
+          notify('Downloaded: ' + title);
+        }
+        
+        setTimeout(() => {
+          btn.classList.remove('download-success');
+          btn.innerHTML = originalHTML;
+          btn.disabled = false;
+        }, 3000);
+      } else {
+        throw new Error(data.error || data.stderr || 'Download failed');
+      }
+      
+    } catch (err) {
+      // Error
+      btn.classList.remove('downloading');
+      btn.classList.add('download-error');
+      btn.innerHTML = '✗ Failed';
+      
+      if (window.toast && toast.error) {
+        toast.error('Download failed: ' + err.message);
+      } else if (window.notify) {
+        notify('Download error: ' + err.message, 2600);
+      }
+      
+      setTimeout(() => {
+        btn.classList.remove('download-error');
+        btn.innerHTML = originalHTML;
+        btn.disabled = false;
+      }, 3000);
+    }
+  }
+  
+  /* === PLAYLIST AS ALBUM DOWNLOAD === */
+  document.addEventListener('click', async function(e){
+    const btn = e.target.closest('[data-playlist-as-album]');
+    if (!btn) return;
+    
+    e.preventDefault();
+    e.stopPropagation();
+    
+    const playlistId = btn.dataset.playlistId;
+    if (!playlistId) return;
+    
+    // Show modal or form for album metadata
+    showPlaylistAsAlbumModal(playlistId);
+  });
+  
+  function showPlaylistAsAlbumModal(playlistId) {
+    // This would need a corresponding modal in the HTML
+    // For now, just log that it was clicked
+    console.log('Playlist as album clicked:', playlistId);
+    
+    if (window.notify) {
+      notify('Playlist as album feature - please set album name and artist', 3000);
+    }
+  }
+  
+  /* === BATCH DOWNLOAD HANDLER === */
+  window.batchDownload = async function(urls, titles = []) {
+    if (!Array.isArray(urls) || urls.length === 0) {
+      if (window.notify) notify('No URLs provided for batch download');
+      return;
+    }
+    
+    if (window.toast && toast.info) {
+      toast.info(`Starting batch download of ${urls.length} items`);
+    }
+    
+    for (let i = 0; i < urls.length; i++) {
+      const url = urls[i];
+      const title = titles[i] || `Item ${i + 1}`;
+      
+      if (window.DownloadQueue) {
+        window.DownloadQueue.add({ 
+          url, 
+          title, 
+          type: 'album' 
+        });
+      } else {
+        // Fallback: sequential downloads with delay
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        try {
+          await fetch('/api/download', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'X-CSRFToken': getCSRFToken()
+            },
+            body: JSON.stringify({ url })
+          });
+        } catch (err) {
+          console.error('Batch download error:', err);
+        }
+      }
+    }
+    
+    if (window.toast && toast.success) {
+      toast.success(`Queued ${urls.length} items for download`);
+    }
+  };
+  
+  /* === DOWNLOAD STATUS INDICATOR === */
+  function createDownloadIndicator(parentElement, title) {
+    const indicator = document.createElement('div');
+    indicator.className = 'download-indicator';
+    indicator.innerHTML = `
+      <div class="download-indicator-header">
+        <span class="download-indicator-title">${escapeHtml(title)}</span>
+        <span class="download-indicator-status">Downloading...</span>
+      </div>
+      <div class="download-progress-bar">
+        <div class="download-progress-fill" style="width: 0%"></div>
+      </div>
+    `;
+    
+    if (parentElement) {
+      parentElement.appendChild(indicator);
+    } else {
+      document.body.appendChild(indicator);
+    }
+    
+    return {
+      element: indicator,
+      setProgress(percent) {
+        const fill = indicator.querySelector('.download-progress-fill');
+        if (fill) fill.style.width = `${percent}%`;
+      },
+      setStatus(status) {
+        const statusEl = indicator.querySelector('.download-indicator-status');
+        if (statusEl) statusEl.textContent = status;
+      },
+      remove() {
+        indicator.classList.add('fade-out');
+        setTimeout(() => indicator.remove(), 300);
+      }
+    };
+  }
+  
+  /* === UTILITIES === */
+  function getCSRFToken() {
+    try {
+      const meta = document.querySelector('meta[name="csrf-token"]');
+      if (meta && meta.content) return meta.content;
+      
+      const match = document.cookie.match(/csrf_token=([^;]+)/);
+      return match ? decodeURIComponent(match[1]) : '';
+    } catch (e) {
+      return '';
+    }
+  }
+  
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+  
+  /* === DOWNLOAD QUEUE PANEL TOGGLE === */
+  document.addEventListener('click', function(e){
+    const btn = e.target.closest('[data-toggle-queue]');
+    if (!btn) return;
+    
+    const panel = document.getElementById('downloadQueuePanel');
+    if (!panel) return;
+    
+    panel.classList.toggle('active');
+  });
+  
+  /* === EXPOSE API === */
+  window.downloadAPI = {
+    directDownload,
+    createDownloadIndicator,
+    batchDownload: window.batchDownload
+  };
+  
+})();

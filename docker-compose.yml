@@ -1,0 +1,15 @@
+services:
+  deemonweb:
+    image: ghcr.io/razordarkamg/deemonweb:latest
+    container_name: deemonweb
+    user: "1000:100"
+    ports:
+      - "9444:9444"
+    environment:
+      - TZ=Europe/Paris
+      - DATA_DIR=/data
+      - APP_SECRET_KEY=${APP_SECRET_KEY:-change-me-in-production}
+    volumes:
+      - ./data:/data
+      - /chemin/vers/ta/musique:/music
+    restart: unless-stopped

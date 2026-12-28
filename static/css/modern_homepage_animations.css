@@ -1,0 +1,659 @@
+/* ==========================================
+   MODERN DEEMON REMOTE - HOMEPAGE ANIMATIONS
+   Updated animations for modern card-based design
+   ========================================== */
+
+/* === MODERN KEYFRAME ANIMATIONS === */
+@keyframes modernFadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(40px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes modernFadeInLeft {
+    from {
+        opacity: 0;
+        transform: translateX(-40px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes modernFadeInRight {
+    from {
+        opacity: 0;
+        transform: translateX(40px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes modernFadeIn {
+    from { 
+        opacity: 0; 
+        transform: scale(0.95);
+    }
+    to { 
+        opacity: 1; 
+        transform: scale(1);
+    }
+}
+
+@keyframes modernSlideInFromBottom {
+    from {
+        opacity: 0;
+        transform: translateY(60px) scale(0.95);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes modernSlideInFromRight {
+    from {
+        opacity: 0;
+        transform: translateX(60px) scale(0.95);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0) scale(1);
+    }
+}
+
+@keyframes modernPulse {
+    0%, 100% { 
+        transform: scale(1);
+        opacity: 1;
+    }
+    50% { 
+        transform: scale(1.05);
+        opacity: 0.8;
+    }
+}
+
+@keyframes modernFloat {
+    0%, 100% { 
+        transform: translateY(0px) rotate(0deg);
+    }
+    25% { 
+        transform: translateY(-5px) rotate(1deg);
+    }
+    50% { 
+        transform: translateY(-8px) rotate(0deg);
+    }
+    75% { 
+        transform: translateY(-3px) rotate(-1deg);
+    }
+}
+
+@keyframes modernShimmer {
+    0% {
+        background-position: -200px 0;
+        opacity: 0.6;
+    }
+    50% {
+        opacity: 1;
+    }
+    100% {
+        background-position: calc(200px + 100%) 0;
+        opacity: 0.6;
+    }
+}
+
+@keyframes modernRipple {
+    0% {
+        transform: scale(0);
+        opacity: 1;
+    }
+    100% {
+        transform: scale(4);
+        opacity: 0;
+    }
+}
+
+@keyframes modernGlow {
+    0%, 100% {
+        box-shadow: 0 0 5px rgba(255, 255, 255, 0.3),
+                    0 0 10px rgba(255, 255, 255, 0.2),
+                    0 0 15px rgba(255, 255, 255, 0.1);
+    }
+    50% {
+        box-shadow: 0 0 10px rgba(255, 255, 255, 0.4),
+                    0 0 20px rgba(255, 255, 255, 0.3),
+                    0 0 30px rgba(255, 255, 255, 0.2);
+    }
+}
+
+/* === MODERN CONTAINER ANIMATIONS === */
+.modern-container {
+    animation: modernFadeIn 0.8s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+/* === MODERN HEADER ANIMATIONS === */
+.modern-header {
+    animation: modernSlideInFromBottom 0.6s cubic-bezier(0.4, 0, 0.2, 1) 0.1s both;
+}
+
+.modern-logo {
+    animation: modernFadeInLeft 0.8s cubic-bezier(0.4, 0, 0.2, 1) 0.2s both;
+}
+
+.nav-pills {
+    animation: modernFadeInRight 0.8s cubic-bezier(0.4, 0, 0.2, 1) 0.3s both;
+}
+
+.nav-pill {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    overflow: hidden;
+}
+
+.nav-pill::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 100%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
+    transition: left 0.5s ease;
+}
+
+.nav-pill:hover::before {
+    left: 100%;
+}
+
+/* === MODERN SEARCH ANIMATIONS === */
+.modern-search-section {
+    animation: modernFadeInUp 0.6s cubic-bezier(0.4, 0, 0.2, 1) 0.4s both;
+}
+
+.modern-search-input {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.modern-search-input:focus {
+    transform: scale(1.02);
+}
+
+.search-mic {
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.search-mic:hover {
+    animation: modernPulse 0.6s ease-in-out;
+}
+
+.queue-indicator {
+    animation: modernFadeInLeft 0.6s cubic-bezier(0.4, 0, 0.2, 1) 0.5s both;
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.queue-indicator:hover {
+    animation: modernFloat 2s ease-in-out infinite;
+}
+
+/* === MODERN SECTION ANIMATIONS === */
+.modern-section-header {
+    animation: modernFadeInUp 0.6s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.modern-section-title {
+    animation: modernFadeInLeft 0.8s cubic-bezier(0.4, 0, 0.2, 1) 0.1s both;
+}
+
+.modern-section-subtitle {
+    animation: modernFadeIn 0.6s cubic-bezier(0.4, 0, 0.2, 1) 0.2s both;
+}
+
+/* === FEATURED CARDS ANIMATIONS === */
+.featured-grid {
+    animation: modernFadeInUp 0.8s cubic-bezier(0.4, 0, 0.2, 1) 0.3s both;
+}
+
+.featured-card {
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    animation: modernSlideInFromBottom 0.6s cubic-bezier(0.4, 0, 0.2, 1) both;
+    position: relative;
+    overflow: hidden;
+}
+
+/* Staggered animation for featured cards */
+.featured-card:nth-child(1) { animation-delay: 0.1s; }
+.featured-card:nth-child(2) { animation-delay: 0.15s; }
+.featured-card:nth-child(3) { animation-delay: 0.2s; }
+.featured-card:nth-child(4) { animation-delay: 0.25s; }
+.featured-card:nth-child(5) { animation-delay: 0.3s; }
+.featured-card:nth-child(6) { animation-delay: 0.35s; }
+
+.featured-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(45deg, transparent 30%, rgba(255, 255, 255, 0.1) 50%, transparent 70%);
+    transform: translateX(-100%) translateY(-100%);
+    transition: transform 0.6s ease;
+}
+
+.featured-card:hover::before {
+    transform: translateX(100%) translateY(100%);
+}
+
+.featured-card:hover {
+    transform: translateY(-12px) scale(1.03);
+    animation: modernGlow 2s ease-in-out infinite;
+}
+
+.featured-card-image {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.featured-card:hover .featured-card-image {
+    transform: scale(1.1) rotate(5deg);
+}
+
+.modern-play-button {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    overflow: hidden;
+}
+
+.modern-play-button::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.3) 0%, transparent 70%);
+    transform: scale(0);
+    transition: transform 0.3s ease;
+}
+
+.modern-play-button:active::before {
+    transform: scale(1);
+    animation: modernRipple 0.6s ease-out;
+}
+
+/* === ARTIST GRID ANIMATIONS === */
+.modern-artist-grid {
+    animation: modernFadeInUp 0.8s cubic-bezier(0.4, 0, 0.2, 1) 0.4s both;
+}
+
+.modern-artist-card {
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    animation: modernSlideInFromRight 0.6s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+/* Staggered animation for artist cards */
+.modern-artist-card:nth-child(1) { animation-delay: 0.1s; }
+.modern-artist-card:nth-child(2) { animation-delay: 0.15s; }
+.modern-artist-card:nth-child(3) { animation-delay: 0.2s; }
+.modern-artist-card:nth-child(4) { animation-delay: 0.25s; }
+.modern-artist-card:nth-child(5) { animation-delay: 0.3s; }
+.modern-artist-card:nth-child(6) { animation-delay: 0.35s; }
+.modern-artist-card:nth-child(7) { animation-delay: 0.4s; }
+.modern-artist-card:nth-child(8) { animation-delay: 0.45s; }
+
+.modern-artist-card:hover {
+    transform: translateY(-12px) scale(1.05);
+}
+
+.modern-artist-avatar {
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+}
+
+.modern-artist-avatar::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: 50%;
+    background: linear-gradient(45deg, rgba(255, 255, 255, 0.2), transparent, rgba(255, 255, 255, 0.2));
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.modern-artist-card:hover .modern-artist-avatar::after {
+    opacity: 1;
+    animation: spin 2s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+.modern-artist-card:hover .modern-artist-avatar {
+    transform: scale(1.1);
+    box-shadow: 0 8px 25px rgba(255, 255, 255, 0.2);
+}
+
+/* === ALBUM GRID ANIMATIONS === */
+.modern-album-grid {
+    animation: modernFadeInUp 0.8s cubic-bezier(0.4, 0, 0.2, 1) 0.5s both;
+}
+
+.modern-album-card {
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    animation: modernSlideInFromBottom 0.6s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+/* Staggered animation for album cards */
+.modern-album-card:nth-child(1) { animation-delay: 0.1s; }
+.modern-album-card:nth-child(2) { animation-delay: 0.15s; }
+.modern-album-card:nth-child(3) { animation-delay: 0.2s; }
+.modern-album-card:nth-child(4) { animation-delay: 0.25s; }
+.modern-album-card:nth-child(5) { animation-delay: 0.3s; }
+.modern-album-card:nth-child(6) { animation-delay: 0.35s; }
+.modern-album-card:nth-child(7) { animation-delay: 0.4s; }
+.modern-album-card:nth-child(8) { animation-delay: 0.45s; }
+
+.modern-album-card:hover {
+    transform: translateY(-12px) scale(1.03);
+}
+
+.modern-album-artwork {
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    overflow: hidden;
+}
+
+.modern-album-artwork::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, transparent 50%, rgba(255, 255, 255, 0.1) 100%);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+
+.modern-album-card:hover .modern-album-artwork::before {
+    opacity: 1;
+}
+
+.modern-album-card:hover .modern-album-artwork {
+    transform: scale(1.05) rotate(2deg);
+}
+
+/* === DOWNLOADS GRID ANIMATIONS === */
+.modern-downloads-grid {
+    animation: modernFadeInUp 0.8s cubic-bezier(0.4, 0, 0.2, 1) 0.6s both;
+}
+
+.modern-download-card {
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    animation: modernSlideInFromBottom 0.6s cubic-bezier(0.4, 0, 0.2, 1) both;
+    position: relative;
+}
+
+/* Staggered animation for download cards */
+.modern-download-card:nth-child(1) { animation-delay: 0.1s; }
+.modern-download-card:nth-child(2) { animation-delay: 0.15s; }
+.modern-download-card:nth-child(3) { animation-delay: 0.2s; }
+.modern-download-card:nth-child(4) { animation-delay: 0.25s; }
+.modern-download-card:nth-child(5) { animation-delay: 0.3s; }
+.modern-download-card:nth-child(6) { animation-delay: 0.35s; }
+.modern-download-card:nth-child(7) { animation-delay: 0.4s; }
+.modern-download-card:nth-child(8) { animation-delay: 0.45s; }
+
+.modern-download-card::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: linear-gradient(45deg, transparent, rgba(255, 255, 255, 0.05), transparent);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+}
+
+.modern-download-card:hover::after {
+    opacity: 1;
+}
+
+.modern-download-card:hover {
+    transform: translateY(-8px) scale(1.02);
+}
+
+/* === CONTROL BUTTONS ANIMATIONS === */
+.modern-control-btn {
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    overflow: hidden;
+}
+
+.modern-control-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.2) 0%, transparent 70%);
+    transform: scale(0);
+    transition: transform 0.2s ease;
+}
+
+.modern-control-btn:active::before {
+    transform: scale(1);
+}
+
+.modern-control-btn:hover {
+    transform: translateY(-4px) scale(1.1);
+    animation: modernPulse 1s ease-in-out infinite;
+}
+
+/* === SKELETON LOADING ANIMATIONS === */
+.modern-skeleton {
+    background: linear-gradient(90deg, 
+        rgba(255, 255, 255, 0.05) 25%, 
+        rgba(255, 255, 255, 0.1) 50%, 
+        rgba(255, 255, 255, 0.05) 75%);
+    background-size: 200px 100%;
+    animation: modernShimmer 1.8s infinite ease-in-out;
+}
+
+.modern-skeleton::after {
+    animation: modernShimmer 1.8s infinite ease-in-out;
+}
+
+/* === SCROLL ANIMATIONS === */
+.modern-artist-grid,
+.scroll-x {
+    scroll-behavior: smooth;
+}
+
+/* Custom scrollbar animations */
+.modern-artist-grid::-webkit-scrollbar-thumb,
+.scroll-x::-webkit-scrollbar-thumb {
+    transition: all 0.3s ease;
+}
+
+.modern-artist-grid::-webkit-scrollbar-thumb:hover,
+.scroll-x::-webkit-scrollbar-thumb:hover {
+    transform: scaleY(1.2);
+}
+
+/* === IMAGE LOADING ANIMATIONS === */
+.modern-artist-avatar,
+.modern-album-artwork,
+.featured-card-image,
+.modern-download-artwork {
+    opacity: 0;
+    transition: opacity 0.5s ease-in-out;
+}
+
+.modern-artist-avatar.loaded,
+.modern-album-artwork.loaded,
+.featured-card-image.loaded,
+.modern-download-artwork.loaded {
+    opacity: 1;
+    animation: modernFadeIn 0.5s ease-out;
+}
+
+/* === INTERSECTION OBSERVER ANIMATIONS === */
+.scroll-reveal {
+    animation: modernSlideInFromBottom 0.8s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.scroll-reveal-left {
+    animation: modernFadeInLeft 0.8s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+.scroll-reveal-right {
+    animation: modernFadeInRight 0.8s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+
+/* === HOVER GLOW EFFECTS === */
+.featured-card:hover,
+.modern-artist-card:hover,
+.modern-album-card:hover {
+    box-shadow: 
+        0 20px 40px rgba(0, 0, 0, 0.3),
+        0 0 20px rgba(255, 255, 255, 0.1),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+/* === BUTTON RIPPLE EFFECTS === */
+.nav-pill,
+.modern-control-btn,
+.modern-play-button {
+    position: relative;
+    overflow: hidden;
+}
+
+.ripple {
+    position: absolute;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.3);
+    transform: scale(0);
+    animation: modernRipple 0.6s linear;
+    pointer-events: none;
+}
+
+/* === DYNAMIC CSS VARIABLES FOR STAGGER === */
+.featured-card {
+    animation-delay: calc(var(--i, 0) * 0.05s);
+}
+
+.modern-artist-card {
+    animation-delay: calc(var(--i, 0) * 0.03s);
+}
+
+.modern-album-card {
+    animation-delay: calc(var(--i, 0) * 0.04s);
+}
+
+.modern-download-card {
+    animation-delay: calc(var(--i, 0) * 0.05s);
+}
+
+/* === PERFORMANCE OPTIMIZATIONS === */
+.featured-card,
+.modern-artist-card,
+.modern-album-card,
+.modern-download-card,
+.nav-pill,
+.modern-control-btn {
+    will-change: transform, opacity;
+    backface-visibility: hidden;
+    transform-origin: center;
+    contain: layout style paint;
+}
+
+/* === THEME-SPECIFIC ANIMATIONS === */
+.theme-dark .modern-skeleton {
+    background: linear-gradient(90deg, 
+        rgba(255, 255, 255, 0.03) 25%, 
+        rgba(255, 255, 255, 0.08) 50%, 
+        rgba(255, 255, 255, 0.03) 75%);
+}
+
+/* === REDUCED MOTION SUPPORT === */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+
+    .modern-skeleton,
+    .modernShimmer {
+        animation: none !important;
+    }
+
+    .modernFloat,
+    .modernPulse,
+    .modernGlow {
+        animation: none !important;
+    }
+}
+
+/* === MOBILE OPTIMIZATIONS === */
+@media (max-width: 768px) {
+    /* Reduce animation complexity on mobile for performance */
+    .featured-card::before,
+    .modern-album-artwork::before,
+    .modern-artist-avatar::after {
+        display: none;
+    }
+
+    /* Simpler hover effects on mobile */
+    .featured-card:hover,
+    .modern-artist-card:hover,
+    .modern-album-card:hover {
+        transform: translateY(-4px) scale(1.01);
+        animation: none;
+    }
+
+    /* Disable complex animations on low-end devices */
+    @media (max-width: 480px) {
+        .modernFloat,
+        .modernGlow,
+        .modernPulse {
+            animation: none !important;
+        }
+    }
+}
+
+/* === HIGH CONTRAST MODE === */
+@media (prefers-contrast: high) {
+    .featured-card,
+    .modern-artist-card,
+    .modern-album-card,
+    .modern-download-card {
+        border: 2px solid rgba(255, 255, 255, 0.3);
+    }
+
+    .modern-skeleton {
+        border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+}
+
+/* === PRINT STYLES === */
+@media print {
+    *,
+    *::before,
+    *::after {
+        animation: none !important;
+        transition: none !important;
+        transform: none !important;
+        opacity: 1 !important;
+    }
+}

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="section">
+  <h2 class="section-title">{{ gcfg.name }}</h2>
+  {% if playlists %}
+  <h3 class="subhead">Featured Playlists</h3>
+  <div class="hscroll">
+    {% for p in playlists %}
+      <a class="tile" href="{{ url_for('playlist_page', pid=p.id) }}">
+        <img src="{{ p.picture_medium or p.picture }}" alt="{{ p.title }}">
+        <div class="tile-title">{{ p.title }}</div>
+        <div class="tile-sub">{{ p.nb_tracks }} tracks</div>
+      </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if artists %}
+  <h3 class="subhead">Top Artists</h3>
+  <div class="hscroll">
+    {% for a in artists %}
+      <a class="tile" href="{{ url_for('artist_page', aid=a.id) }}">
+        <img src="{{ a.picture_medium or a.picture }}" alt="{{ a.name }}">
+        <div class="tile-title">{{ a.name }}</div>
+        <div class="tile-sub">{{ a.nb_fan }} fans</div>
+      </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if albums %}
+  <h3 class="subhead">Top Albums</h3>
+  <div class="album-grid">
+    {% for a in albums %}
+      <a class="tile" href="{{ url_for('album_page', aid=a.id) }}">
+        <img src="{{ a.cover_medium or a.cover or a.cover_big }}" alt="{{ a.title }}">
+        <div class="tile-title">{{ a.title }}</div>
+        <div class="tile-sub">{{ a.artist.name }}</div>
+      </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if tracks %}
+  <h3 class="subhead">Trending Tracks</h3>
+  <div class="list">
+    {% for t in tracks %}
+      <div class="row">
+        <img class="thumb" src="{{ t.album.cover_small or t.album.cover }}" alt="{{ t.title }}">
+        <div class="row-main">
+          <div class="title">{{ loop.index }}. {{ t.title }}</div>
+          <div class="sub"><a class="artist-link" href="{{ url_for('artist_page', aid=t.artist.id) }}">{{ t.artist.name }}</a></div>
+        </div>
+        <div class="row-right">{{ (t.duration//60) }}:{{ "%02d"|format(t.duration%60) }}</div>
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

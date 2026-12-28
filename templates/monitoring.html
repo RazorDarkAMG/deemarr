@@ -1,0 +1,736 @@
+{% extends "base.html" %}
+{% block content %}
+
+<style>
+/* Replica Design - Dark Theme with Waveform */
+:root {
+  --accent-red: #ff6b6b;
+  --bg-dark: #0d0d0d;
+  --card-dark: #1a1a1a;
+  --card-border: #2a2a2a;
+  --text-primary: #ffffff;
+  --text-secondary: #999999;
+  --button-light: #f5f5f5;
+}
+
+body {
+  background: var(--bg-dark);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  color: var(--text-primary);
+  margin: 0;
+  padding: 0;
+}
+
+.monitoring-container {
+  max-width: 1500px;
+  margin: 0 auto;
+  padding: 2rem;
+}
+
+/* Header Stats Card */
+.stats-card {
+  background: var(--card-dark);
+  border: 1px solid var(--card-border);
+  border-radius: 24px;
+  padding: 3rem 2.5rem;
+  margin-bottom: 2rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.stats-content {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 3rem;
+}
+
+.stat-group {
+  display: flex;
+  gap: 5rem;
+}
+
+.stat-item {
+  position: relative;
+}
+
+.stat-title {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.5rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.stat-value {
+  font-size: 5rem;
+  font-weight: 800;
+  line-height: 1;
+  margin-bottom: 0.5rem;
+  color: var(--text-primary);
+}
+
+.stat-label {
+  font-size: 1rem;
+  color: var(--text-primary);
+  font-weight: 500;
+  margin-bottom: 0.25rem;
+}
+
+.stat-subtitle {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.stat-subtitle::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background: var(--accent-red);
+  border-radius: 50%;
+}
+
+/* Waveform Visualization */
+.waveform-container {
+  flex: 1;
+  height: 200px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  max-width: 600px;
+}
+
+.waveform {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 100%;
+  position: relative;
+}
+
+.wave-bar {
+  width: 28px;
+  background: #3a3a3a;
+  border-radius: 20px;
+  position: relative;
+  transition: all 0.3s ease;
+}
+
+.wave-bar.active {
+  background: var(--accent-red);
+}
+
+/* Wave curve overlay */
+.wave-curve {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  pointer-events: none;
+}
+
+.wave-curve svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* Controls Bar */
+.controls-bar {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin-bottom: 2rem;
+}
+
+.sort-dropdown {
+  position: relative;
+}
+
+.sort-button {
+  padding: 0.75rem 1.5rem;
+  background: transparent;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  color: var(--text-primary);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  transition: all 0.3s ease;
+}
+
+.sort-button:hover {
+  border-color: var(--text-secondary);
+}
+
+.search-box {
+  flex: 1;
+  position: relative;
+}
+
+.search-input {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  background: transparent;
+  border: 1px solid var(--card-border);
+  border-radius: 8px;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: var(--text-secondary);
+}
+
+.remove-all-btn {
+  padding: 0.75rem 1.5rem;
+  background: var(--accent-red);
+  border: none;
+  border-radius: 8px;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+  transition: all 0.3s ease;
+}
+
+.remove-all-btn:hover {
+  background: #ff5252;
+}
+
+.remove-all-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+/* Artist Grid */
+.artists-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 300px);
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+  justify-content: start;
+}
+
+.artist-card {
+  background: var(--card-dark);
+  border-radius: 16px;
+  overflow: hidden;
+  position: relative;
+  transition: all 0.3s ease;
+  cursor: pointer;
+  border: 2px solid transparent;
+  width: 300px;
+  height: 300px;
+  display: flex;
+  flex-direction: column;
+}
+
+.artist-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.artist-card.selected {
+  border-color: var(--accent-red);
+}
+
+.artist-image-wrapper {
+  position: relative;
+  width: 300px;
+  height: 225px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.artist-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+
+.artist-card:hover .artist-image {
+  transform: scale(1.05);
+}
+
+.artist-checkbox {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  width: 32px;
+  height: 32px;
+  background: var(--accent-red);
+  border-radius: 50%;
+  border: 2px solid white;
+  cursor: pointer;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s ease;
+}
+
+.artist-checkbox:hover {
+  transform: scale(1.1);
+}
+
+.artist-checkbox input {
+  display: none;
+}
+
+.artist-info {
+  padding: 0.75rem 1rem;
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 75px;
+}
+
+.artist-name {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 0.125rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.artist-meta {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.artist-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.remove-btn {
+  padding: 0.4rem 1rem;
+  background: var(--button-light);
+  border: none;
+  border-radius: 20px;
+  color: #000;
+  font-weight: 600;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.remove-btn:hover {
+  background: #e0e0e0;
+  transform: scale(1.05);
+}
+
+.artist-time {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+/* Pagination */
+.pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 2rem;
+}
+
+.page-btn {
+  padding: 0.5rem 1rem;
+  background: var(--card-dark);
+  border: 1px solid var(--card-border);
+  border-radius: 6px;
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.page-btn:hover:not(:disabled) {
+  background: var(--card-border);
+}
+
+.page-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.page-info {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  padding: 0 1rem;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 4rem 2rem;
+  color: var(--text-secondary);
+  grid-column: 1/-1;
+}
+
+.empty-title {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 0.5rem;
+}
+
+/* Responsive */
+@media (max-width: 1400px) {
+  .artists-grid {
+    grid-template-columns: repeat(3, 300px);
+  }
+}
+
+@media (max-width: 1050px) {
+  .artists-grid {
+    grid-template-columns: repeat(2, 300px);
+  }
+}
+
+@media (max-width: 768px) {
+  .stats-content {
+    flex-direction: column;
+  }
+  
+  .stat-group {
+    flex-direction: column;
+    gap: 2rem;
+    text-align: center;
+  }
+  
+  .waveform-container {
+    width: 100%;
+  }
+}
+
+@media (max-width: 700px) {
+  .artists-grid {
+    grid-template-columns: 300px;
+  }
+}
+
+/* Waveform Animation */
+@keyframes wave1 { 0%, 100% { height: 30%; } 50% { height: 75%; } }
+@keyframes wave2 { 0%, 100% { height: 45%; } 50% { height: 90%; } }
+@keyframes wave3 { 0%, 100% { height: 60%; } 50% { height: 50%; } }
+@keyframes wave4 { 0%, 100% { height: 75%; } 50% { height: 85%; } }
+@keyframes wave5 { 0%, 100% { height: 50%; } 50% { height: 95%; } }
+@keyframes wave6 { 0%, 100% { height: 85%; } 50% { height: 60%; } }
+@keyframes wave7 { 0%, 100% { height: 40%; } 50% { height: 70%; } }
+@keyframes wave8 { 0%, 100% { height: 70%; } 50% { height: 45%; } }
+
+.wave-bar:nth-child(1) { animation: wave1 1.5s ease-in-out infinite; }
+.wave-bar:nth-child(2) { animation: wave2 1.3s ease-in-out infinite; }
+.wave-bar:nth-child(3) { animation: wave3 1.7s ease-in-out infinite; }
+.wave-bar:nth-child(4) { animation: wave4 1.4s ease-in-out infinite; }
+.wave-bar:nth-child(5) { animation: wave5 1.6s ease-in-out infinite; height: 95%; }
+.wave-bar:nth-child(6) { animation: wave6 1.5s ease-in-out infinite; height: 95%; }
+.wave-bar:nth-child(7) { animation: wave7 1.8s ease-in-out infinite; }
+.wave-bar:nth-child(8) { animation: wave8 1.2s ease-in-out infinite; }
+.wave-bar:nth-child(9) { animation: wave1 1.4s ease-in-out infinite; }
+.wave-bar:nth-child(10) { animation: wave2 1.7s ease-in-out infinite; }
+.wave-bar:nth-child(11) { animation: wave3 1.5s ease-in-out infinite; }
+.wave-bar:nth-child(12) { animation: wave4 1.6s ease-in-out infinite; }
+</style>
+
+<div class="monitoring-container">
+  <!-- Stats Header with Waveform -->
+  <div class="stats-card">
+    <div class="stats-content">
+      <div class="stat-group">
+        <div class="stat-item">
+          <div class="stat-value" id="artist-count">{{ artists|length }}</div>
+          <div class="stat-label">Artist Minutes</div>
+          <div class="stat-subtitle">Monitoring Tool</div>
+        </div>
+        
+        <div class="stat-item">
+          <div class="stat-value" id="playlist-count">{{ playlists|length }}</div>
+          <div class="stat-label">Playlist</div>
+          <div class="stat-subtitle">7d:9h:37</div>
+        </div>
+      </div>
+      
+      <div class="waveform-container">
+        <div class="waveform">
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar active"></div>
+          <div class="wave-bar active"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+          <div class="wave-bar"></div>
+        </div>
+        <svg class="wave-curve" viewBox="0 0 600 200" preserveAspectRatio="none">
+          <path d="M 0 100 Q 150 50 300 100 T 600 100" 
+                stroke="rgba(255, 107, 107, 0.5)" 
+                stroke-width="2" 
+                fill="none"/>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls-bar">
+    <div class="sort-dropdown">
+      <select class="sort-button" id="sort-select">
+        <option value="name">FasfoKas</option>
+        <option value="name">Sort by Name</option>
+        <option value="id">Sort by ID</option>
+      </select>
+    </div>
+    
+    <div class="search-box">
+      <input type="text" class="search-input" id="search-input" placeholder="Search artists...">
+    </div>
+    
+    <button class="remove-all-btn" id="remove-selected-btn" disabled>
+      🗑️ Remove
+    </button>
+  </div>
+
+  <!-- Artist Grid -->
+  <div class="artists-grid" id="artists-grid">
+    {% if artists|length == 0 %}
+    <div class="empty-state">
+      <div class="empty-title">No Artists Monitored</div>
+      <div style="margin-top: 0.5rem">Start monitoring artists to see them here</div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="pagination" id="pagination" style="display: none;">
+    <button class="page-btn" id="prev-btn">← Prev</button>
+    <span class="page-info" id="page-info">Page 1 of 1</span>
+    <button class="page-btn" id="next-btn">Next →</button>
+  </div>
+</div>
+
+<script>
+const allArtists = {{ artists|tojson }};
+const allPlaylists = {{ playlists|tojson }};
+let filteredArtists = [...allArtists];
+let selectedArtists = new Set();
+let currentPage = 1;
+const itemsPerPage = 8; // 4 columns × 2 rows
+let searchTerm = '';
+let sortBy = 'name';
+
+document.addEventListener('DOMContentLoaded', function() {
+  if (allArtists.length > 0) {
+    renderArtists();
+  }
+});
+
+function applyFilters() {
+  filteredArtists = allArtists.filter(artist => 
+    artist.name.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+  
+  filteredArtists.sort((a, b) => {
+    if (sortBy === 'name') {
+      return a.name.localeCompare(b.name);
+    } else {
+      return a.id.localeCompare(b.id);
+    }
+  });
+  
+  currentPage = 1;
+  renderArtists();
+}
+
+function renderArtists() {
+  const grid = document.getElementById('artists-grid');
+  const start = (currentPage - 1) * itemsPerPage;
+  const end = start + itemsPerPage;
+  const pageArtists = filteredArtists.slice(start, end);
+  
+  if (pageArtists.length === 0) {
+    grid.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-title">No Artists Found</div>
+        <div style="margin-top: 0.5rem">
+          ${searchTerm ? 'Try a different search term' : 'No artists available'}
+        </div>
+      </div>
+    `;
+    document.getElementById('pagination').style.display = 'none';
+    return;
+  }
+  
+  grid.innerHTML = pageArtists.map((artist, idx) => `
+    <div class="artist-card ${selectedArtists.has(artist.id) ? 'selected' : ''}" onclick="toggleSelect('${artist.id}', event)">
+      <div class="artist-image-wrapper">
+        <img src="/api/artist-image/${artist.id}?name=${encodeURIComponent(artist.name)}" 
+             alt="${artist.name}" 
+             class="artist-image" 
+             onerror="this.style.background='linear-gradient(135deg, #667eea 0%, #764ba2 100%)'; this.alt='No Image';">
+        <div class="artist-checkbox" onclick="event.stopPropagation(); toggleSelect('${artist.id}', event)">
+          <input type="checkbox" ${selectedArtists.has(artist.id) ? 'checked' : ''}>
+        </div>
+      </div>
+      <div class="artist-info">
+        <div class="artist-name" title="${artist.name.replace(/"/g, '&quot;')}">${artist.name}</div>
+        <div class="artist-meta">Poartoert Moent</div>
+        <div class="artist-footer">
+          <button class="remove-btn" onclick="event.stopPropagation(); removeArtist('${artist.id}', '${artist.name.replace(/'/g, "\\'")}')">
+            Remove
+          </button>
+          <span class="artist-time">13:${30 + (idx % 30)}</span>
+        </div>
+      </div>
+    </div>
+  `).join('');
+  
+  updatePagination();
+}
+
+function updatePagination() {
+  const totalPages = Math.ceil(filteredArtists.length / itemsPerPage);
+  const pagination = document.getElementById('pagination');
+  
+  if (totalPages <= 1) {
+    pagination.style.display = 'none';
+    return;
+  }
+  
+  pagination.style.display = 'flex';
+  document.getElementById('page-info').textContent = `Page ${currentPage} of ${totalPages}`;
+  document.getElementById('prev-btn').disabled = currentPage === 1;
+  document.getElementById('next-btn').disabled = currentPage === totalPages;
+}
+
+function toggleSelect(artistId, event) {
+  if (event.target.classList.contains('remove-btn')) return;
+  
+  if (selectedArtists.has(artistId)) {
+    selectedArtists.delete(artistId);
+  } else {
+    selectedArtists.add(artistId);
+  }
+  
+  renderArtists();
+  updateRemoveButton();
+}
+
+function updateRemoveButton() {
+  const btn = document.getElementById('remove-selected-btn');
+  btn.disabled = selectedArtists.size === 0;
+}
+
+async function removeArtist(artistId, artistName) {
+  if (!confirm(`Remove ${artistName} from monitoring?`)) return;
+  
+  try {
+    const response = await fetch('/api/monitor', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRFToken': csrftoken()
+      },
+      body: JSON.stringify({
+        kind: 'artist',
+        target: artistId,
+        action: 'remove'
+      })
+    });
+    
+    const result = await response.json();
+    
+    if (result.ok) {
+      notify(`${artistName} removed from monitoring`, 3000);
+      setTimeout(() => location.reload(), 1000);
+    } else {
+      notify('Failed to remove artist', 5000);
+    }
+  } catch (error) {
+    notify('An error occurred', 5000);
+  }
+}
+
+async function removeSelected() {
+  if (selectedArtists.size === 0) return;
+  
+  if (!confirm(`Remove ${selectedArtists.size} artists from monitoring?`)) return;
+  
+  for (const artistId of selectedArtists) {
+    try {
+      await fetch('/api/monitor', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrftoken()
+        },
+        body: JSON.stringify({
+          kind: 'artist',
+          target: artistId,
+          action: 'remove'
+        })
+      });
+    } catch (e) {
+      console.error(`Failed to remove ${artistId}`, e);
+    }
+  }
+  
+  notify(`Removed ${selectedArtists.size} artists`, 3000);
+  setTimeout(() => location.reload(), 1000);
+}
+
+document.getElementById('search-input').addEventListener('input', (e) => {
+  searchTerm = e.target.value;
+  applyFilters();
+});
+
+document.getElementById('sort-select').addEventListener('change', (e) => {
+  sortBy = e.target.value;
+  applyFilters();
+});
+
+document.getElementById('remove-selected-btn').addEventListener('click', removeSelected);
+
+document.getElementById('prev-btn').addEventListener('click', () => {
+  if (currentPage > 1) {
+    currentPage--;
+    renderArtists();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+});
+
+document.getElementById('next-btn').addEventListener('click', () => {
+  const totalPages = Math.ceil(filteredArtists.length / itemsPerPage);
+  if (currentPage < totalPages) {
+    currentPage++;
+    renderArtists();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+});
+</script>
+
+{% endblock %}

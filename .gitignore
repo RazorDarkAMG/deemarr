@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*$py.class
+venv/
+.venv/
+env/
+.env
+
+# Logs & backups
+logs/
+*.log
+*.bak
+*.backup.*
+*.bat
+
+# Runtime data & secrets
+data/
+app_data/config.json
+app_data/cache.json*
+app_data/monitored.json
+app_data/artists.csv
+app_data/download_history.json
+app_data/uploads/
+app_data/temp/
+
+# OS & editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

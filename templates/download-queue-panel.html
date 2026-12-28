@@ -1,0 +1,107 @@
+<!-- ============================================
+     === DOWNLOAD QUEUE PANEL ===
+     Add this before the closing </body> tag in base.html
+     ============================================ -->
+
+<!-- Download Queue Toggle Button -->
+<button class="download-queue-toggle" data-toggle-queue aria-label="Download Queue">
+  📥
+  <span class="download-queue-badge" id="downloadQueueBadge">0</span>
+</button>
+
+<!-- Download Queue Panel -->
+<div id="downloadQueuePanel">
+  <div class="queue-header">
+    <h3>Download Queue</h3>
+    <button class="queue-close-btn" data-toggle-queue aria-label="Close">×</button>
+  </div>
+  
+  <div class="queue-tabs">
+    <button class="queue-tab active" data-tab="queue">
+      Queue <span class="queue-count" id="queueCount">0</span>
+    </button>
+    <button class="queue-tab" data-tab="active">
+      Active <span class="queue-count" id="activeCount">0</span>
+    </button>
+    <button class="queue-tab" data-tab="history">
+      History
+    </button>
+  </div>
+  
+  <div class="queue-content">
+    <div class="queue-tab-content active" data-content="queue">
+      <div class="queue-list">
+        <div class="empty-state">No items in queue</div>
+      </div>
+    </div>
+    
+    <div class="queue-tab-content" data-content="active">
+      <div class="active-list">
+        <div class="empty-state">No active downloads</div>
+      </div>
+    </div>
+    
+    <div class="queue-tab-content" data-content="history">
+      <div class="history-list">
+        <div class="empty-state">No download history</div>
+      </div>
+    </div>
+  </div>
+  
+  <div class="queue-actions">
+    <button class="queue-action-btn" onclick="DownloadQueue.clear()">Clear Queue</button>
+    <button class="queue-action-btn danger" onclick="DownloadQueue.clearHistory()">Clear History</button>
+  </div>
+</div>
+
+<!-- Queue Tab Switching Script -->
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  // Tab switching for download queue
+  const queueTabs = document.querySelectorAll('.queue-tab');
+  const queueContents = document.querySelectorAll('.queue-tab-content');
+  
+  queueTabs.forEach(tab => {
+    tab.addEventListener('click', function() {
+      const targetTab = this.dataset.tab;
+      
+      // Remove active class from all tabs and contents
+      queueTabs.forEach(t => t.classList.remove('active'));
+      queueContents.forEach(c => c.classList.remove('active'));
+      
+      // Add active class to clicked tab
+      this.classList.add('active');
+      
+      // Show corresponding content
+      const content = document.querySelector(`.queue-tab-content[data-content="${targetTab}"]`);
+      if (content) {
+        content.classList.add('active');
+      }
+    });
+  });
+});
+</script>
+
+<style>
+/* Additional queue tab content styling */
+.queue-tab-content {
+  display: none;
+}
+
+.queue-tab-content.active {
+  display: block;
+}
+
+.queue-count {
+  background: #2a2a2a;
+  border-radius: 999px;
+  padding: 2px 6px;
+  font-size: 10px;
+  margin-left: 4px;
+}
+
+.queue-tab.active .queue-count {
+  background: rgba(255, 45, 85, 0.2);
+  color: #ff2d55;
+}
+</style>

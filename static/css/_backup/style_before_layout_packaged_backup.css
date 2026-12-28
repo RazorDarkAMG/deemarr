@@ -1,0 +1,190 @@
+:root {
+  --bg: #000;
+  --fg: #eee;
+  --muted: #9aa0a6;
+  --accent: #ff2d55; /* Apple Music pinkish red */
+  --card: #121212;
+  --card2: #0a0a0a;
+  --ring: #444;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.topbar {
+  display: flex; align-items: center; gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #222;
+  background: rgba(0,0,0,0.8);
+  position: sticky; top: 0; z-index: 50;
+  backdrop-filter: blur(6px);
+}
+.brand { font-weight: 700; letter-spacing: 0.3px; }
+.nav a { color: var(--fg); text-decoration: none; margin: 0 8px; opacity: .8; }
+.nav a.active, .nav a:hover { opacity: 1; color: var(--accent); }
+.searchbar { display: flex; gap: 8px; margin-left: auto; }
+.searchbar input { width: 38vw; max-width: 520px; padding: 8px 10px; border-radius: 999px; border: 1px solid #333; background:#0c0c0c; color: var(--fg); }
+.searchbar button { border: 0; border-radius: 999px; padding: 8px 12px; background: var(--accent); color: white; }
+
+.content { padding: 16px; }
+
+.section { margin-bottom: 24px; }
+.section-title { font-size: 22px; margin: 10px 4px; font-weight: 800; }
+
+.carousel { margin: 8px 0 20px; }
+.carousel-head { display:flex; align-items: baseline; justify-content: space-between; margin: 4px 6px; }
+.carousel-title { font-weight: 700; }
+.carousel-sub { color: var(--muted); font-size: 12px; }
+.carousel-ctrls .btn-link { color: var(--accent); text-decoration: none; }
+
+.carousel-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 180px;
+  gap: 14px;
+  overflow-x: auto;
+  padding-bottom: 8px;
+  scroll-snap-type: x proximity;
+}
+.tile { scroll-snap-align: start; text-decoration: none; color: var(--fg); }
+.tile img { width: 100%; aspect-ratio: 1/1; object-fit: cover; border-radius: 14px; background: #111; }
+.tile-title { font-weight: 700; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-sub { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.grid {
+  display: grid; gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+}
+.subhead { margin: 14px 6px; font-weight: 700; }
+
+.list .row {
+  display: grid; grid-template-columns: 56px 1fr auto auto; gap: 10px;
+  align-items: center; padding: 8px; border-bottom: 1px solid #141414;
+}
+.thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; }
+.row-main .title { font-weight: 700; }
+.row-main .sub { color: var(--muted); font-size: 12px; }
+.row-right { color: var(--muted); font-size: 12px; padding-right: 8px; }
+
+.btn { background: #1d1d1d; color: var(--fg); border: 1px solid #333; padding: 8px 12px; border-radius: 999px; cursor: pointer; }
+.btn:hover { border-color: var(--ring); }
+.btn-red { background: var(--accent); color: #fff; border: 0; }
+.btn-outline { background: transparent; border: 1px solid #333; color: var(--fg); }
+
+.quick-stats { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px; }
+.stat { background: var(--card); border-radius: 12px; padding: 12px; }
+.stat-num { font-weight: 800; font-size: 26px; }
+.stat-label { color: var(--muted); font-size: 12px; }
+
+.footer { display:flex; align-items:center; justify-content: space-between; padding: 10px 16px; border-top: 1px solid #222; color: var(--muted); }
+.footer button { border-radius: 8px; border: 1px solid #333; background: #0d0d0d; color: var(--fg); padding: 6px 10px; }
+
+/* Artist */
+.artist-head { display:flex; gap: 16px; align-items: center; }
+.artist-pic { width: 260px; height: 260px; border-radius: 16px; object-fit: cover; }
+.artist-meta .artist-name { font-size: 36px; font-weight: 900; }
+.artist-actions { display:flex; gap: 10px; margin-top: 8px; }
+
+/* Album / Playlist */
+.album-head, .playlist-head { display:flex; gap: 16px; align-items: center; }
+.album-cover { width: 260px; height: 260px; border-radius: 16px; object-fit: cover; }
+.album-meta .album-title { font-size: 28px; font-weight: 900; }
+.album-meta .album-sub { color: var(--muted); margin-top: 4px; }
+.album-actions { margin-top: 10px; display:flex; gap: 10px; }
+.desc { color: var(--muted); margin-top: 6px; }
+
+/* Toasts */
+.toast.success { background: #063b1d; border:1px solid #0b6b34; padding: 8px 10px; border-radius: 8px; display:inline-block; }
+
+/* Background themes (dark textures/patterns) */
+body.theme-carbon-fiber { background: radial-gradient(#0b0b0b 1px, transparent 1px), radial-gradient(#0b0b0b 1px, transparent 1px), #000; background-position: 0 0, 5px 5px; background-size:10px 10px,10px 10px; }
+body.theme-noir-dots { background: radial-gradient(#0a0a0a 2px, transparent 2px) 0 0/22px 22px, #000; }
+body.theme-stardust { background: radial-gradient(2px 2px at 20px 30px,#222 30%,transparent 30%), radial-gradient(2px 2px at 40px 70px,#1a1a1a 30%,transparent 30%), #000; background-size: 80px 80px; }
+body.theme-neon-ink { background: linear-gradient(135deg, #000 0%, #050505 100%); }
+body.theme-dark-grid { background: linear-gradient(transparent 98%, #0f0f0f 2%), linear-gradient(90deg, transparent 98%, #0f0f0f 2%), #000; background-size: 24px 24px; }
+body.theme-velvet-noise { background: repeating-linear-gradient(45deg,#050505,#050505 6px,#090909 6px,#090909 12px); }
+body.theme-mesh-waves { background: radial-gradient(60% 90% at 0% 0%, #0b0b0b, transparent), radial-gradient(80% 60% at 100% 0%, #111, transparent), radial-gradient(60% 80% at 50% 100%, #0d0d0d, #000); }
+body.theme-ink-smoke { background: radial-gradient(circle at 20% 30%, #0f0f0f, #000 40%), radial-gradient(circle at 80% 20%, #0a0a0a, #000 40%), radial-gradient(circle at 50% 80%, #111, #000 40%); }
+body.theme-midnight-fade { background: linear-gradient(180deg, #020202 0%, #0a0a0a 100%); }
+body.theme-deep-space { background: radial-gradient(circle at 30% 20%, #0a0a0a, transparent 30%), radial-gradient(circle at 70% 60%, #101010, transparent 40%), #000; }
+
+.muted { color: var(--muted); }
+
+
+/* ---- Artist link normalization ----
+   Keep artist names styled like normal text (no blue/purple visited states),
+   while preserving clickability to the artist page.
+*/
+a.artist-link,
+a.artist-link:link,
+a.artist-link:visited,
+a.artist-link:hover,
+a.artist-link:active {
+  color: var(--fg);
+  text-decoration: none;
+}
+
+a.artist-link:hover { filter: brightness(1.06); }
+
+
+/* === Skeleton loaders (added) === */
+.skeleton { position: relative; overflow: hidden; background: #0f0f0f; border-radius: 12px; }
+.skeleton::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.06), transparent);
+  transform: translateX(-100%);
+  animation: shimmer 1.3s infinite;
+}
+@keyframes shimmer { 100% { transform: translateX(100%); } }
+.skel-text { height: 12px; border-radius: 6px; background: #111; }
+.skel-text.l { height: 18px; }
+.skel-row { display: grid; grid-template-columns: repeat(6, minmax(140px,1fr)); gap: 16px; }
+.skel-card { border-radius: 12px; padding: 10px; background: #0a0a0a; display: grid; gap: 10px; }
+.skel-thumb { width: 100%; aspect-ratio: 1/1; border-radius: 10px; background: #111; }
+.hide-when-loaded { display: none; }
+.show-when-loaded { display: block; }
+.loading .hide-when-loaded { display: block; }
+.loading .show-when-loaded { display: none; }
+
+
+/* === Contrast tweaks (added) === */
+.btn, button, .chip, .pill {
+  color: #fff;
+}
+a { color: #9DD2FF; }
+a:hover { color: #B7E3FF; }
+.btn.primary { background: #2563eb; } /* Deep blue for contrast */
+.btn.warn { background: #b45309; }
+.btn.danger { background: #b91c1c; }
+.btn.success { background: #059669; }
+
+
+/* === Light utility layer (added) === */
+.container { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+.stack { display: grid; gap: 12px; }
+.stack-lg { display: grid; gap: 20px; }
+.row { display: flex; gap: 12px; align-items: center; }
+.grid { display: grid; gap: 16px; }
+.grid-2 { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.grid-3 { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.grid-4 { grid-template-columns: repeat(4, minmax(0,1fr)); }
+.card { background:#0b0b0b; border:1px solid #171717; border-radius: 14px; padding: 14px; }
+.shadow { box-shadow: 0 10px 25px rgba(0,0,0,.25); }
+.round { border-radius: 12px; }
+.badge { padding: 4px 8px; border-radius: 999px; font-size: 12px; background: #0f172a; color: #cbd5e1; }
+.m-0{margin:0}.mt-2{margin-top:8px}.mt-3{margin-top:12px}.mt-4{margin-top:16px}.mt-6{margin-top:24px}
+.p-2{padding:8px}.p-3{padding:12px}.p-4{padding:16px}.p-6{padding:24px}
+
+/* === Sample Player Fine Print === */
+.fineprint {
+  font-size: 11px;
+  color: var(--muted);
+  font-style: italic;
+  margin: 6px 0 12px;
+}
+

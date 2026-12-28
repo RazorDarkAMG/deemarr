@@ -1,0 +1,1278 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="settings-wrapper">
+  <div class="settings-header">
+    <h1>Settings</h1>
+    <p class="subtitle">Configure your music experience</p>
+  </div>
+
+  {% if saved %}
+    <div class="alert alert-success">
+      <i class="icon-check"></i>
+      Settings saved successfully!
+    </div>
+  {% endif %}
+
+  {% if error %}
+    <div class="alert alert-error">
+      <i class="icon-warning"></i>
+      {{ error }}
+    </div>
+  {% endif %}
+
+  <div class="settings-tabs">
+    <div class="tab-nav">
+      <button class="tab-btn active" data-tab="general">General</button>
+      <button class="tab-btn" data-tab="youtube">YouTube</button>
+      <button class="tab-btn" data-tab="upload">Upload</button>
+      <button class="tab-btn" data-tab="paths">Paths</button>
+      <button class="tab-btn" data-tab="integrations">Integrations</button>
+      <button class="tab-btn" data-tab="cache">Cache</button>
+      <button class="tab-btn" data-tab="security">Security</button>
+      <button class="tab-btn" data-tab="credentials">Credentials</button>
+    </div>
+
+    <!-- General Settings -->
+    <div class="tab-content active" id="general">
+      <div class="settings-section">
+        <h2>General Settings</h2>
+        <form method="post" class="settings-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="__action" value="save-general">
+          
+          <div class="form-group">
+            <label for="theme">Global Theme</label>
+            <select name="theme" id="theme" class="form-control">
+              <option value="dark" {% if cfg.get('theme') == 'dark' %}selected{% endif %}>Dark Mode</option>
+              <option value="light" {% if cfg.get('theme') == 'light' %}selected{% endif %}>Light Mode</option>
+              <option value="matrix-rain" {% if cfg.get('theme') == 'matrix-rain' %}selected{% endif %}>Matrix Rain (Dark + Animated)</option>
+              <option value="cosmic-drift" {% if cfg.get('theme') == 'cosmic-drift' %}selected{% endif %}>Cosmic Drift (Dark + Animated)</option>
+              <option value="cyber-grid" {% if cfg.get('theme') == 'cyber-grid' %}selected{% endif %}>Cyber Grid (Dark + Animated)</option>
+            </select>
+            <small class="form-help">Overall theme for the application interface</small>
+          </div>
+
+          <div class="form-group">
+            <label for="artist_theme">Artist Page Theme</label>
+            <select name="artist_theme" id="artist_theme" class="form-control">
+              <option value="standard" {% if cfg.get('artist_theme') == 'standard' %}selected{% endif %}>Standard</option>
+              <option value="spotlight" {% if cfg.get('artist_theme') == 'spotlight' %}selected{% endif %}>Spotlight</option>
+              <option value="studio" {% if cfg.get('artist_theme') == 'studio' %}selected{% endif %}>Studio</option>
+              <option value="backstage" {% if cfg.get('artist_theme') == 'backstage' %}selected{% endif %}>Backstage</option>
+              <option value="concert-hall" {% if cfg.get('artist_theme') == 'concert-hall' %}selected{% endif %}>Concert Hall</option>
+            </select>
+            <small class="form-help">Choose the layout style for artist pages</small>
+          </div>
+
+          <div class="form-group">
+            <label for="playlist_theme">Playlist Page Theme</label>
+            <select name="playlist_theme" id="playlist_theme" class="form-control">
+              <option value="standard" {% if cfg.get('playlist_theme') == 'standard' %}selected{% endif %}>Standard</option>
+              <option value="minimal" {% if cfg.get('playlist_theme') == 'minimal' %}selected{% endif %}>Minimal</option>
+              <option value="grid" {% if cfg.get('playlist_theme') == 'grid' %}selected{% endif %}>3D Grid</option>
+              <option value="dynamic" {% if cfg.get('playlist_theme') == 'dynamic' %}selected{% endif %}>Dynamic Colors</option>
+              <option value="dark-glitch" {% if cfg.get('playlist_theme') == 'dark-glitch' %}selected{% endif %}>Dark Glitch</option>
+            </select>
+            <small class="form-help">Choose the layout style for playlist pages</small>
+          </div>
+
+          <div class="form-group">
+            <label for="album_theme">Album Page Theme</label>
+            <select name="album_theme" id="album_theme" class="form-control">
+              <option value="standard" {% if cfg.get('album_theme') == 'standard' %}selected{% endif %}>Standard</option>
+              <option value="enhanced" {% if cfg.get('album_theme') == 'enhanced' %}selected{% endif %}>Enhanced</option>
+              <option value="animated" {% if cfg.get('album_theme') == 'animated' %}selected{% endif %}>Animated</option>
+              <option value="studio" {% if cfg.get('album_theme') == 'studio' %}selected{% endif %}>Studio</option>
+            </select>
+            <small class="form-help">Choose the layout style for album pages</small>
+          </div>
+
+          <div class="form-group">
+            <label for="featured_playlists">Featured Playlists</label>
+            <textarea name="featured_playlists" id="featured_playlists" class="form-control" rows="3" 
+                      placeholder="Enter playlist IDs or URLs, separated by commas">{{ (cfg.get('featured_playlists', []) | join(', ')) }}</textarea>
+            <small class="form-help">Add playlist IDs or full Deezer URLs, separated by commas</small>
+          </div>
+
+          <button type="submit" class="btn btn-primary">Save General Settings</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- YouTube Settings -->
+    <div class="tab-content" id="youtube">
+      <div class="settings-section">
+        <h2>YouTube Download Settings</h2>
+        <form method="post" class="settings-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="__action" value="save-youtube">
+          
+          <div class="form-group">
+            <label for="youtube_base_dir">Default Download Directory</label>
+            <input type="text" name="youtube_base_dir" id="youtube_base_dir" class="form-control" 
+                   value="{{ cfg.get('youtube', {}).get('base_music_dir', '/music') }}"
+                   placeholder="/music">
+            <small class="form-help">Base directory where YouTube downloads will be saved. Files will be organized as: Base\Artist\Album\</small>
+          </div>
+
+          <div class="form-group">
+            <label for="youtube_naming_pattern">File Naming Pattern</label>
+            <select name="youtube_naming_pattern" id="youtube_naming_pattern" class="form-control">
+              <option value="{artist} - {title}" {% if cfg.get('youtube', {}).get('naming_pattern', '{artist} - {title}') == '{artist} - {title}' %}selected{% endif %}>Artist - Title</option>
+              <option value="{title} - {artist}" {% if cfg.get('youtube', {}).get('naming_pattern') == '{title} - {artist}' %}selected{% endif %}>Title - Artist</option>
+              <option value="{title}" {% if cfg.get('youtube', {}).get('naming_pattern') == '{title}' %}selected{% endif %}>Title Only</option>
+              <option value="{artist} - {album} - {title}" {% if cfg.get('youtube', {}).get('naming_pattern') == '{artist} - {album} - {title}' %}selected{% endif %}>Artist - Album - Title</option>
+            </select>
+            <small class="form-help">Pattern for naming downloaded files</small>
+          </div>
+
+          <div class="form-group">
+            <label for="youtube_audio_quality">Audio Quality</label>
+            <select name="youtube_audio_quality" id="youtube_audio_quality" class="form-control">
+              <option value="320" {% if cfg.get('youtube', {}).get('audio_quality', '192') == '320' %}selected{% endif %}>320 kbps (Highest)</option>
+              <option value="256" {% if cfg.get('youtube', {}).get('audio_quality', '192') == '256' %}selected{% endif %}>256 kbps (Very High)</option>
+              <option value="192" {% if cfg.get('youtube', {}).get('audio_quality', '192') == '192' %}selected{% endif %}>192 kbps (High)</option>
+              <option value="128" {% if cfg.get('youtube', {}).get('audio_quality', '192') == '128' %}selected{% endif %}>128 kbps (Standard)</option>
+              <option value="96" {% if cfg.get('youtube', {}).get('audio_quality', '192') == '96' %}selected{% endif %}>96 kbps (Low)</option>
+            </select>
+            <small class="form-help">Bitrate for MP3 encoding</small>
+          </div>
+
+          <div class="form-group">
+            <label for="youtube_audio_format">Audio Format</label>
+            <select name="youtube_audio_format" id="youtube_audio_format" class="form-control">
+              <option value="mp3" {% if cfg.get('youtube', {}).get('audio_format', 'mp3') == 'mp3' %}selected{% endif %}>MP3 (Most Compatible)</option>
+              <option value="m4a" {% if cfg.get('youtube', {}).get('audio_format', 'mp3') == 'm4a' %}selected{% endif %}>M4A (Apple Devices)</option>
+              <option value="opus" {% if cfg.get('youtube', {}).get('audio_format', 'mp3') == 'opus' %}selected{% endif %}>Opus (Efficient)</option>
+              <option value="flac" {% if cfg.get('youtube', {}).get('audio_format', 'mp3') == 'flac' %}selected{% endif %}>FLAC (Lossless)</option>
+            </select>
+            <small class="form-help">Audio format for downloaded files</small>
+          </div>
+
+          <button type="submit" class="btn btn-primary youtube-save-btn">Save YouTube Settings</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Upload Settings -->
+    <div class="tab-content" id="upload">
+      <div class="settings-section">
+        <h2>Upload Settings</h2>
+        <form method="post" class="settings-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="__action" value="save-upload">
+          
+          <div class="form-group">
+            <label for="music_library_path">Music Library Path</label>
+            <input type="text" name="music_library_path" id="music_library_path" class="form-control" 
+                   value="{{ cfg.get('upload', {}).get('music_library_path', '/music') }}"
+                   placeholder="/music">
+            <small class="form-help">Base directory where uploaded music files will be organized in Artist/Album folders</small>
+          </div>
+
+          <div class="form-group">
+            <label for="max_file_size_mb">Maximum File Size (MB)</label>
+            <input type="number" name="max_file_size_mb" id="max_file_size_mb" class="form-control" 
+                   value="{{ cfg.get('upload', {}).get('max_file_size_mb', 100) }}"
+                   min="1" max="500" placeholder="100">
+            <small class="form-help">Maximum size for uploaded files in megabytes (1-500MB)</small>
+          </div>
+
+          <div class="form-group">
+            <label for="temp_upload_folder">Temporary Upload Folder</label>
+            <input type="text" name="temp_upload_folder" id="temp_upload_folder" class="form-control" 
+                   value="{{ cfg.get('upload', {}).get('temp_upload_folder', '/data/uploads') }}"
+                   placeholder="/data/uploads">
+            <small class="form-help">Temporary folder for files during upload and tag editing process</small>
+          </div>
+
+          <div class="form-group">
+            <label>Supported File Types</label>
+            <div class="checkbox-group">
+              {% set allowed_extensions = cfg.get('upload', {}).get('allowed_extensions', ['mp3', 'flac', 'wav']) %}
+              <label class="checkbox-label">
+                <input type="checkbox" name="allowed_extensions" value="mp3" 
+                       {% if 'mp3' in allowed_extensions %}checked{% endif %}>
+                <span class="checkmark"></span>
+                MP3 (with tag editing support)
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" name="allowed_extensions" value="flac" 
+                       {% if 'flac' in allowed_extensions %}checked{% endif %}>
+                <span class="checkmark"></span>
+                FLAC (lossless audio)
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" name="allowed_extensions" value="wav" 
+                       {% if 'wav' in allowed_extensions %}checked{% endif %}>
+                <span class="checkmark"></span>
+                WAV (uncompressed audio)
+              </label>
+            </div>
+            <small class="form-help">Select which audio file types are allowed for upload</small>
+          </div>
+
+          <!-- Universal Audio Processing Settings -->
+          <div class="form-section">
+            <h3>🎵 Universal Audio Processing</h3>
+            <p class="section-description">Configure how non-MP3 audio files are processed during upload</p>
+            
+            <div class="form-group">
+              <label class="checkbox-label">
+                <input type="checkbox" name="convert_wav_to_mp3" id="convert_wav_to_mp3"
+                       {% if cfg.get('upload', {}).get('wav_processing', {}).get('convert_to_mp3', true) %}checked{% endif %}>
+                <span class="checkmark"></span>
+                Convert WAV files to MP3 (320kbps)
+              </label>
+              <small class="form-help">Automatically convert WAV files to high-quality MP3 for better compatibility and storage efficiency</small>
+            </div>
+
+            <div class="form-group">
+              <label class="checkbox-label">
+                <input type="checkbox" name="normalize_volume" id="normalize_volume"
+                       {% if cfg.get('upload', {}).get('wav_processing', {}).get('normalize_volume', false) %}checked{% endif %}>
+                <span class="checkmark"></span>
+                Normalize audio volume
+              </label>
+              <small class="form-help">Automatically adjust audio levels to optimal volume (prevents clipping and quiet tracks)</small>
+            </div>
+
+            <div class="form-group">
+              <label for="volume_adjustment">Volume Adjustment (dB)</label>
+              <div class="volume-slider-container">
+                <input type="range" name="volume_adjustment_db" id="volume_adjustment" 
+                       min="-20" max="20" step="0.5" 
+                       value="{{ cfg.get('upload', {}).get('wav_processing', {}).get('volume_adjustment_db', 0) }}">
+                <span id="volumeDisplayValue">{{ cfg.get('upload', {}).get('wav_processing', {}).get('volume_adjustment_db', 0) }} dB</span>
+              </div>
+              <small class="form-help">Fine-tune volume: negative values = quieter, positive values = louder (-20dB to +20dB)</small>
+            </div>
+
+            {% set capabilities = get_tag_library_requirements() %}
+            {% if not capabilities.get('wav_conversion', false) %}
+            <div class="audio-warning">
+              <div class="warning-icon">⚠️</div>
+              <div class="warning-content">
+                <strong>Audio Conversion Not Available</strong>
+                <p>FFmpeg is required for WAV conversion. <a href="#" onclick="showFFmpegGuide()">Setup Guide</a></p>
+              </div>
+            </div>
+            {% endif %}
+          </div>
+
+          <button type="submit" class="btn btn-primary">Save Upload Settings</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Paths Settings -->
+    <div class="tab-content" id="paths">
+      <div class="settings-section">
+        <h2>File Paths</h2>
+        <form method="post" class="settings-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="__action" value="save-paths">
+          
+          <div class="form-group">
+            <label for="deemon_workdir">Deemon Working Directory</label>
+            <input type="text" name="deemon_workdir" id="deemon_workdir" class="form-control" 
+                   value="{{ cfg.get('paths', {}).get('deemon_workdir', '') }}"
+                   placeholder="/path/to/deemon/workdir">
+            <small class="form-help">Directory where Deemon stores its configuration and data</small>
+          </div>
+
+          <div class="form-group">
+            <label for="deemon_log">Deemon Log File</label>
+            <input type="text" name="deemon_log" id="deemon_log" class="form-control" 
+                   value="{{ cfg.get('paths', {}).get('deemon_log', '') }}"
+                   placeholder="/path/to/deemon.log">
+            <small class="form-help">Path to the Deemon log file for parsing recent downloads</small>
+          </div>
+
+          <div class="form-group">
+            <label for="temp_download_folder">Temporary Download Folder</label>
+            <input type="text" name="temp_download_folder" id="temp_download_folder" class="form-control" 
+                   value="{{ cfg.get('paths', {}).get('temp_download_folder', '/data/temp') }}"
+                   placeholder="/data/temp">
+            <small class="form-help">Temporary folder for processing album downloads before organizing</small>
+          </div>
+
+          <button type="submit" class="btn btn-primary">Save Path Settings</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Integrations Settings -->
+    <div class="tab-content" id="integrations">
+      <div class="settings-section">
+        <h2>API Integrations</h2>
+        <form method="post" class="settings-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="__action" value="save-integrations">
+          
+          <div class="form-group">
+            <label for="lastfm_api_key">Last.fm API Key</label>
+            <input type="text" name="lastfm_api_key" id="lastfm_api_key" class="form-control" 
+                   value="{{ cfg.get('integrations', {}).get('lastfm_api_key', '') }}"
+                   placeholder="Enter your Last.fm API key">
+            <small class="form-help">Required for artist biographies. Get one at <a href="https://www.last.fm/api/account/create" target="_blank">Last.fm API</a></small>
+          </div>
+
+          <div class="form-group">
+            <label for="lastfm_shared_secret">Last.fm Shared Secret</label>
+            <input type="text" name="lastfm_shared_secret" id="lastfm_shared_secret" class="form-control" 
+                   value="{{ cfg.get('integrations', {}).get('lastfm_shared_secret', '') }}"
+                   placeholder="Enter your Last.fm shared secret">
+            <small class="form-help">Optional: Required for advanced Last.fm features</small>
+          </div>
+
+          <div class="form-group">
+            <label for="deezer_arl">Deezer ARL Token</label>
+            <input type="password" name="deezer_arl" id="deezer_arl" class="form-control" 
+                   value="{{ cfg.get('deezer_arl', '') }}"
+                   placeholder="Enter your Deezer ARL token">
+            <small class="form-help">Required for downloading. Found in browser cookies when logged into Deezer</small>
+          </div>
+
+          <button type="submit" class="btn btn-primary">Save Integration Settings</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Cache Settings -->
+    <div class="tab-content" id="cache">
+      <div class="settings-section">
+        <h2>Cache Configuration</h2>
+        <form method="post" class="settings-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="__action" value="save-cache">
+          
+          <div class="form-group">
+            <label for="prewarm_minutes">Cache Prewarm Interval (minutes)</label>
+            <input type="number" name="prewarm_minutes" id="prewarm_minutes" class="form-control" 
+                   value="{{ cfg.get('cache', {}).get('prewarm_minutes', 5) }}"
+                   min="1" max="120">
+            <small class="form-help">How often to prewarm basic cache data (1-120 minutes)</small>
+          </div>
+
+          <div class="form-group">
+            <label for="homepage_refresh_minutes">Homepage Cache Refresh (minutes)</label>
+            <input type="number" name="homepage_refresh_minutes" id="homepage_refresh_minutes" class="form-control" 
+                   value="{{ cfg.get('cache', {}).get('homepage_refresh_minutes', 180) }}"
+                   min="15" max="1440">
+            <small class="form-help">How often to refresh homepage cache with fresh Deezer data (15 minutes - 24 hours). Default: 180 minutes (3 hours)</small>
+          </div>
+
+          <div class="form-group">
+            <label for="homepage_limit">Homepage Items Limit</label>
+            <input type="number" name="homepage_limit" id="homepage_limit" class="form-control" 
+                   value="{{ cfg.get('cache', {}).get('homepage_limit', 12) }}"
+                   min="5" max="50">
+            <small class="form-help">Maximum number of items to show in each homepage section (5-50)</small>
+          </div>
+
+          <button type="submit" class="btn btn-primary">Save Cache Settings</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Security Settings -->
+    <div class="tab-content" id="security">
+      <div class="settings-section">
+        <h2>Security Options</h2>
+        <form method="post" class="settings-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="__action" value="save-security">
+          
+          <div class="form-group">
+            <label class="checkbox-label">
+              <input type="checkbox" name="require_login" value="true" 
+                     {% if cfg.get('security', {}).get('require_login', True) %}checked{% endif %}>
+              <span class="checkmark"></span>
+              Require Login
+            </label>
+            <small class="form-help">When enabled, users must log in to access the application</small>
+          </div>
+
+          <button type="submit" class="btn btn-primary">Save Security Settings</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Credentials Settings -->
+    <div class="tab-content" id="credentials">
+      <div class="settings-section">
+        <h2>Login Credentials</h2>
+        <form method="post" class="settings-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="__action" value="save-credentials">
+          
+          <div class="form-group">
+            <label for="new_username">New Username</label>
+            <input type="text" name="new_username" id="new_username" class="form-control" 
+                   placeholder="Enter new username (leave blank to keep current)">
+            <small class="form-help">Must be at least 3 characters, letters/numbers/hyphens/underscores only</small>
+          </div>
+
+          <div class="form-group">
+            <label for="new_password">New Password</label>
+            <input type="password" name="new_password" id="new_password" class="form-control" 
+                   placeholder="Enter new password (leave blank to keep current)">
+            <small class="form-help">Must be at least 6 characters long</small>
+          </div>
+
+          <div class="form-group">
+            <label for="confirm_password">Confirm New Password</label>
+            <input type="password" name="confirm_password" id="confirm_password" class="form-control" 
+                   placeholder="Confirm new password">
+            <small class="form-help">Must match the new password above</small>
+          </div>
+
+          <div class="alert alert-warning">
+            <i class="icon-warning"></i>
+            <strong>Warning:</strong> Changing credentials will log you out. You'll need to log back in with the new credentials.
+          </div>
+
+          <button type="submit" class="btn btn-primary">Update Credentials</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+.settings-wrapper {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.settings-header {
+  text-align: center;
+  margin-bottom: 40px;
+}
+
+.settings-header h1 {
+  font-size: 2.5rem;
+  font-weight: 700;
+  margin: 0 0 8px 0;
+  color: #fff;
+}
+
+.subtitle {
+  color: #888;
+  font-size: 1.1rem;
+  margin: 0;
+}
+
+.alert {
+  padding: 15px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.alert-success {
+  background: rgba(16, 185, 129, 0.1);
+  border: 1px solid rgba(16, 185, 129, 0.3);
+  color: #10b981;
+}
+
+.alert-error {
+  background: rgba(239, 68, 68, 0.1);
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  color: #ef4444;
+}
+
+.alert-warning {
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  color: #f59e0b;
+}
+
+.settings-tabs {
+  background: #1a1a1a;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid #2a2a2a;
+}
+
+.tab-nav {
+  display: flex;
+  background: #0f0f0f;
+  border-bottom: 1px solid #2a2a2a;
+  overflow-x: auto;
+}
+
+.tab-btn {
+  background: none;
+  border: none;
+  padding: 15px 20px;
+  color: #888;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+  border-bottom: 3px solid transparent;
+  position: relative;
+}
+
+.tab-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.tab-btn.active {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+  border-bottom-color: #dc2626;
+}
+
+/* YouTube tab special styling */
+.tab-btn[data-tab="youtube"] {
+  color: #fc3c44;
+  font-weight: 700;
+}
+
+.tab-btn[data-tab="youtube"]:hover {
+  background: rgba(252, 60, 68, 0.1);
+}
+
+.tab-btn[data-tab="youtube"].active {
+  border-bottom-color: #fc3c44;
+  background: rgba(252, 60, 68, 0.05);
+}
+
+.tab-content {
+  display: none;
+  padding: 30px;
+}
+
+.tab-content.active {
+  display: block;
+}
+
+.settings-section h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 0 0 20px 0;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Theme preview icons */
+.settings-section h2::before {
+  content: '';
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, #dc2626, #ef4444);
+}
+
+#general .settings-section h2::before {
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+}
+
+#youtube .settings-section h2::before {
+  background: linear-gradient(135deg, #fc3c44, #ff6b6b);
+}
+
+#paths .settings-section h2::before {
+  background: linear-gradient(135deg, #059669, #10b981);
+}
+
+#integrations .settings-section h2::before {
+  background: linear-gradient(135deg, #ea580c, #f97316);
+}
+
+#cache .settings-section h2::before {
+  background: linear-gradient(135deg, #0284c7, #0ea5e9);
+}
+
+#security .settings-section h2::before {
+  background: linear-gradient(135deg, #dc2626, #ef4444);
+}
+
+#credentials .settings-section h2::before {
+  background: linear-gradient(135deg, #7c3aed, #a855f7);
+}
+
+.settings-form {
+  max-width: 600px;
+}
+
+.form-group {
+  margin-bottom: 20px;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+  color: #e5e5e5;
+}
+
+.form-control {
+  width: 100%;
+  padding: 12px;
+  background: #0f0f0f;
+  border: 1px solid #2a2a2a;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 14px;
+  transition: all 0.2s ease;
+}
+
+.form-control:focus {
+  outline: none;
+  border-color: #dc2626;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.1);
+  background: #1a1a1a;
+}
+
+/* YouTube settings special focus color */
+#youtube .form-control:focus {
+  border-color: #fc3c44;
+  box-shadow: 0 0 0 3px rgba(252, 60, 68, 0.1);
+}
+
+.form-control::placeholder {
+  color: #666;
+}
+
+/* Theme preview for select options */
+.form-control[name="playlist_theme"] option[value="standard"] {
+  background: #1a1a1a;
+}
+
+.form-control[name="playlist_theme"] option[value="minimal"] {
+  background: linear-gradient(135deg, #2a2a2a, #3a3a3a);
+}
+
+.form-control[name="playlist_theme"] option[value="grid"] {
+  background: linear-gradient(135deg, #1a4a6f, #2a5a7f);
+}
+
+.form-control[name="playlist_theme"] option[value="dynamic"] {
+  background: linear-gradient(135deg, #4A90E2, #E94B8C);
+}
+
+.form-control[name="playlist_theme"] option[value="dark-glitch"] {
+  background: linear-gradient(135deg, #0f0f0f, #dc2626);
+}
+
+.form-help {
+  display: block;
+  margin-top: 5px;
+  font-size: 12px;
+  color: #888;
+  line-height: 1.4;
+}
+
+.form-help a {
+  color: #dc2626;
+  text-decoration: none;
+}
+
+.form-help a:hover {
+  text-decoration: underline;
+}
+
+.checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+  font-weight: 600;
+  color: #e5e5e5;
+}
+
+.checkbox-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 5px;
+}
+
+.checkbox-group .checkbox-label {
+  font-weight: 500;
+}
+
+.checkbox-label input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.checkmark {
+  position: relative;
+}
+
+/* Audio Processing Section Styles */
+.form-section {
+  margin: 30px 0;
+  padding: 25px;
+  background: rgba(16, 185, 129, 0.1);
+  border-radius: 12px;
+  border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.form-section h3 {
+  margin: 0 0 8px 0;
+  color: #10b981;
+  font-size: 1.3rem;
+  font-weight: 600;
+}
+
+.section-description {
+  margin: 0 0 20px 0;
+  color: #9ca3af;
+  font-size: 0.95rem;
+}
+
+.volume-slider-container {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin-top: 8px;
+}
+
+.volume-slider-container input[type="range"] {
+  flex: 1;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+  outline: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+
+.volume-slider-container input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #10b981;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s ease;
+}
+
+.volume-slider-container input[type="range"]::-webkit-slider-thumb:hover {
+  transform: scale(1.1);
+}
+
+.volume-slider-container input[type="range"]::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #10b981;
+  cursor: pointer;
+  border: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+#volumeDisplayValue {
+  min-width: 65px;
+  text-align: center;
+  font-weight: 600;
+  color: #10b981;
+  font-size: 0.9rem;
+  padding: 4px 8px;
+  background: rgba(16, 185, 129, 0.1);
+  border-radius: 4px;
+}
+
+.audio-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 20px;
+  padding: 15px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  border-radius: 8px;
+}
+
+.warning-icon {
+  font-size: 1.2rem;
+  color: #f59e0b;
+}
+
+.warning-content {
+  flex: 1;
+}
+
+.warning-content strong {
+  color: #f59e0b;
+  display: block;
+  margin-bottom: 4px;
+}
+
+.warning-content p {
+  margin: 0;
+  color: #d1d5db;
+  font-size: 0.9rem;
+}
+
+.warning-content a {
+  color: #fbbf24;
+  text-decoration: underline;
+}
+
+.warning-content a:hover {
+  color: #f59e0b;
+}
+
+.btn {
+  padding: 12px 24px;
+  border: none;
+  border-radius: 6px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  text-decoration: none;
+  display: inline-block;
+  position: relative;
+  overflow: hidden;
+}
+
+.btn::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+  transition: left 0.5s ease;
+}
+
+.btn:hover::before {
+  left: 100%;
+}
+
+.btn-primary {
+  background: linear-gradient(135deg, #dc2626, #b91c1c);
+  color: #fff;
+  box-shadow: 0 4px 15px rgba(220, 38, 38, 0.3);
+}
+
+.btn-primary:hover {
+  background: linear-gradient(135deg, #b91c1c, #991b1b);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(220, 38, 38, 0.4);
+}
+
+/* YouTube save button special styling */
+.youtube-save-btn {
+  background: linear-gradient(135deg, #fc3c44, #e63946);
+  box-shadow: 0 4px 15px rgba(252, 60, 68, 0.3);
+}
+
+.youtube-save-btn:hover {
+  background: linear-gradient(135deg, #e63946, #d62839);
+  box-shadow: 0 6px 20px rgba(252, 60, 68, 0.4);
+}
+
+/* Form section spacing */
+.form-group:last-of-type {
+  margin-bottom: 30px;
+}
+
+/* Enhanced visual feedback */
+.form-control:valid:not(:placeholder-shown) {
+  border-color: #10b981;
+}
+
+.form-control:invalid:not(:placeholder-shown) {
+  border-color: #ef4444;
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+  .settings-wrapper {
+    padding: 15px;
+  }
+  
+  .tab-nav {
+    flex-wrap: wrap;
+  }
+  
+  .tab-btn {
+    flex: 1;
+    min-width: 100px;
+    font-size: 0.9rem;
+    padding: 12px 10px;
+  }
+  
+  .tab-content {
+    padding: 20px;
+  }
+  
+  .settings-form {
+    max-width: none;
+  }
+  
+  .settings-header h1 {
+    font-size: 2rem;
+  }
+}
+
+/* Loading animation for save buttons */
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+.btn:disabled::before {
+  display: none;
+}
+
+/* Theme selection visual enhancements */
+.form-control[name*="theme"] {
+  position: relative;
+  background-image: linear-gradient(135deg, #0f0f0f 0%, #1a1a1a 100%);
+}
+
+.form-control[name*="theme"]:focus {
+  background-image: linear-gradient(135deg, #1a1a1a 0%, #2a2a2a 100%);
+}
+
+/* Accessibility improvements */
+.form-control:focus-visible {
+  outline: 2px solid #dc2626;
+  outline-offset: 2px;
+}
+
+.tab-btn:focus-visible {
+  outline: 2px solid #dc2626;
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn::before {
+    display: none;
+  }
+  
+  .tab-btn {
+    transition: none;
+  }
+  
+  .form-control {
+    transition: none;
+  }
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  // Tab switching functionality with theme preview
+  const tabButtons = document.querySelectorAll('.tab-btn');
+  const tabContents = document.querySelectorAll('.tab-content');
+  
+  tabButtons.forEach(button => {
+    button.addEventListener('click', () => {
+      const targetTab = button.getAttribute('data-tab');
+      
+      // Remove active class from all tabs and contents
+      tabButtons.forEach(btn => btn.classList.remove('active'));
+      tabContents.forEach(content => content.classList.remove('active'));
+      
+      // Add active class to clicked tab and corresponding content
+      button.classList.add('active');
+      document.getElementById(targetTab).classList.add('active');
+      
+      // Add visual feedback for tab switch
+      button.style.transform = 'scale(0.95)';
+      setTimeout(() => {
+        button.style.transform = '';
+      }, 150);
+    });
+  });
+  
+  // Password confirmation validation
+  const newPasswordField = document.getElementById('new_password');
+  const confirmPasswordField = document.getElementById('confirm_password');
+  
+  if (newPasswordField && confirmPasswordField) {
+    function validatePasswordMatch() {
+      const newPassword = newPasswordField.value;
+      const confirmPassword = confirmPasswordField.value;
+      
+      if (confirmPassword && newPassword !== confirmPassword) {
+        confirmPasswordField.setCustomValidity('Passwords do not match');
+        confirmPasswordField.style.borderColor = '#ef4444';
+      } else {
+        confirmPasswordField.setCustomValidity('');
+        confirmPasswordField.style.borderColor = '';
+      }
+    }
+    
+    newPasswordField.addEventListener('input', validatePasswordMatch);
+    confirmPasswordField.addEventListener('input', validatePasswordMatch);
+  }
+  
+  // YouTube directory path validation
+  const youtubeBaseDir = document.getElementById('youtube_base_dir');
+  if (youtubeBaseDir) {
+    youtubeBaseDir.addEventListener('input', function() {
+      // Remove invalid characters from path
+      this.value = this.value.replace(/[<>"|?*]/g, '');
+      
+      // Visual feedback for valid path
+      if (this.value.length > 0) {
+        this.style.borderColor = '#10b981';
+      } else {
+        this.style.borderColor = '';
+      }
+    });
+  }
+  
+  // Theme selection preview functionality
+  const themeSelects = document.querySelectorAll('select[name*="theme"]');
+  themeSelects.forEach(select => {
+    select.addEventListener('change', function() {
+      // Add visual feedback when theme changes
+      this.style.background = 'linear-gradient(135deg, #1a1a1a 0%, #2a2a2a 100%)';
+      this.style.borderColor = '#10b981';
+      
+      // Reset after a moment
+      setTimeout(() => {
+        this.style.background = '';
+        this.style.borderColor = '';
+      }, 1000);
+      
+      // Show preview notification
+      showThemePreview(this.name, this.value);
+    });
+  });
+  
+  // Temp folder path validation
+  const tempFolderField = document.getElementById('temp_download_folder');
+  if (tempFolderField) {
+    tempFolderField.addEventListener('input', function() {
+      // Remove invalid characters
+      this.value = this.value.replace(/[<>"|?*]/g, '');
+      
+      // Ensure it's a relative or absolute path
+      if (this.value && !this.value.includes('..')) {
+        this.style.borderColor = '#10b981';
+      } else {
+        this.style.borderColor = '#ef4444';
+      }
+    });
+  }
+  
+  // Form submission loading states
+  const forms = document.querySelectorAll('.settings-form');
+  forms.forEach(form => {
+    form.addEventListener('submit', function() {
+      const submitBtn = this.querySelector('button[type="submit"]');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Saving...';
+        
+        // Re-enable after 3 seconds as fallback
+        setTimeout(() => {
+          submitBtn.disabled = false;
+          submitBtn.textContent = submitBtn.textContent.replace('Saving...', 'Save');
+        }, 3000);
+      }
+    });
+  });
+  
+  // Enhanced form validation
+  const requiredFields = document.querySelectorAll('input[required], select[required]');
+  requiredFields.forEach(field => {
+    field.addEventListener('blur', function() {
+      if (!this.value.trim()) {
+        this.style.borderColor = '#ef4444';
+      } else {
+        this.style.borderColor = '#10b981';
+      }
+    });
+  });
+  
+  // Auto-save draft functionality for text areas
+  const textAreas = document.querySelectorAll('textarea');
+  textAreas.forEach(textarea => {
+    const draftKey = `draft_${textarea.name}`;
+    
+    // Load saved draft
+    const savedDraft = localStorage.getItem(draftKey);
+    if (savedDraft && !textarea.value) {
+      textarea.value = savedDraft;
+      textarea.style.borderColor = '#f59e0b';
+      textarea.placeholder = 'Draft restored - ' + textarea.placeholder;
+    }
+    
+    // Save draft on input
+    textarea.addEventListener('input', function() {
+      localStorage.setItem(draftKey, this.value);
+    });
+    
+    // Clear draft on successful save
+    textarea.closest('form').addEventListener('submit', function() {
+      localStorage.removeItem(draftKey);
+    });
+  });
+  
+  function showThemePreview(themeName, themeValue) {
+    // Create temporary notification
+    const notification = document.createElement('div');
+    notification.style.cssText = `
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: white;
+      padding: 12px 20px;
+      border-radius: 8px;
+      font-weight: 600;
+      z-index: 10000;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+      transform: translateX(100%);
+      transition: transform 0.3s ease;
+    `;
+    
+    const themeNames = {
+      'standard': 'Standard',
+      'minimal': 'Minimal',
+      'enhanced': 'Enhanced',
+      'animated': 'Animated',
+      'studio': 'Studio',
+      'spotlight': 'Spotlight',
+      'backstage': 'Backstage',
+      'concert-hall': 'Concert Hall',
+      'grid': '3D Grid',
+      'dynamic': 'Dynamic Colors',
+      'dark-glitch': 'Dark Glitch'
+    };
+    
+    notification.textContent = `${themeName.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())} theme: ${themeNames[themeValue] || themeValue}`;
+    document.body.appendChild(notification);
+    
+    // Animate in
+    setTimeout(() => {
+      notification.style.transform = 'translateX(0)';
+    }, 100);
+    
+    // Remove after 3 seconds
+    setTimeout(() => {
+      notification.style.transform = 'translateX(100%)';
+      setTimeout(() => {
+        document.body.removeChild(notification);
+      }, 300);
+    }, 3000);
+  }
+  
+  // Keyboard shortcuts for tab navigation
+  document.addEventListener('keydown', function(e) {
+    if (e.ctrlKey || e.metaKey) {
+      const tabShortcuts = {
+        '1': 'general',
+        '2': 'youtube', 
+        '3': 'upload',
+        '4': 'paths',
+        '5': 'integrations',
+        '6': 'cache',
+        '7': 'security',
+        '8': 'credentials'
+      };
+      
+      if (tabShortcuts[e.key]) {
+        e.preventDefault();
+        const targetButton = document.querySelector(`[data-tab="${tabShortcuts[e.key]}"]`);
+        if (targetButton) {
+          targetButton.click();
+        }
+      }
+    }
+  });
+  
+  // Add tooltips for theme options
+  const themeOptions = document.querySelectorAll('select[name*="theme"] option');
+  themeOptions.forEach(option => {
+    const descriptions = {
+      'standard': 'Clean, minimal layout with standard functionality',
+      'minimal': 'Simplified interface with essential features only',
+      'enhanced': 'Rich layout with animations and enhanced visuals',
+      'animated': 'Dynamic interface with smooth animations',
+      'studio': 'Professional layout optimized for detailed viewing',
+      'spotlight': 'Focus-driven design highlighting key content',
+      'backstage': 'Behind-the-scenes style with technical details',
+      'concert-hall': 'Immersive experience with atmospheric design',
+      'grid': '3D grid background with futuristic styling',
+      'dynamic': 'Adaptive colors based on album artwork',
+      'dark-glitch': 'Dark theme with glitch effects and red accents'
+    };
+    
+    if (descriptions[option.value]) {
+      option.title = descriptions[option.value];
+    }
+  });
+  
+  // Initialize any existing alerts for auto-dismiss
+  const alerts = document.querySelectorAll('.alert');
+  alerts.forEach(alert => {
+    // Auto-dismiss success alerts after 5 seconds
+    if (alert.classList.contains('alert-success')) {
+      setTimeout(() => {
+        alert.style.opacity = '0';
+        alert.style.transform = 'translateY(-10px)';
+        setTimeout(() => {
+          alert.remove();
+        }, 300);
+      }, 5000);
+    }
+  });
+
+  // Audio Processing Controls
+  const volumeSlider = document.getElementById('volume_adjustment');
+  const volumeDisplay = document.getElementById('volumeDisplayValue');
+  
+  if (volumeSlider && volumeDisplay) {
+    // Update volume display when slider changes
+    volumeSlider.addEventListener('input', function() {
+      volumeDisplay.textContent = `${parseFloat(this.value).toFixed(1)} dB`;
+    });
+  }
+
+  // FFmpeg guide function
+  window.showFFmpegGuide = function() {
+    const guideText = `
+FFmpeg Setup Required for Audio Conversion:
+
+OPTION 1 - Using winget (Windows 10/11):
+Open PowerShell as Administrator and run:
+> winget install "FFmpeg (Essentials Build)"
+
+OPTION 2 - Manual Installation:
+1. Download from: https://www.gyan.dev/ffmpeg/builds/
+2. Extract to C:\\ffmpeg
+3. Add C:\\ffmpeg\\bin to Windows PATH
+4. Restart DeemonWeb
+
+OPTION 3 - Using Chocolatey:
+> choco install ffmpeg
+
+After installing FFmpeg, restart DeemonWeb and WAV conversion will work!
+    `;
+    
+    if (confirm(guideText + '\n\nWould you like to visit the FFmpeg download page?')) {
+      window.open('https://www.gyan.dev/ffmpeg/builds/', '_blank');
+    }
+  };
+});
+</script>
+
+{% endblock %}

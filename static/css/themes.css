@@ -1,0 +1,597 @@
+/* ===============================
+   DEEMON REMOTE - THEMES CSS
+   Complete with Working Background Animations
+   =============================== */
+
+/* ===============================
+   1. DARK THEME (DEFAULT)
+   =============================== */
+.theme-dark {
+  --bg-primary: #0d1117;
+  --bg-secondary: #161b22;
+  --bg-tertiary: #21262d;
+  --bg-card: rgba(22, 27, 34, 0.8);
+  --bg-input: rgba(33, 38, 45, 0.8);
+  --text-primary: #f0f6fc;
+  --text-secondary: #7d8590;
+  --text-muted: #656d76;
+  --text-faded: #484f58;
+  --accent-primary: #238636;
+  --accent-secondary: #1f6feb;
+  --accent-success: #56d364;
+  --accent-warning: #e3b341;
+  --accent-error: #f85149;
+  --border-color: #30363d;
+  --border-light: #484f58;
+  --shadow: rgba(0, 0, 0, 0.3);
+  --gradient-primary: linear-gradient(135deg, #238636, #1f6feb);
+  --gradient-secondary: linear-gradient(135deg, #161b22, #0d1117);
+}
+
+.theme-dark body {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+/* ===============================
+   2. LIGHT THEME
+   =============================== */
+.theme-light {
+  --bg-primary: #ffffff;
+  --bg-secondary: #f6f8fa;
+  --bg-tertiary: #eaeef2;
+  --bg-card: rgba(255, 255, 255, 0.9);
+  --bg-input: rgba(246, 248, 250, 0.8);
+  --text-primary: #1f2328;
+  --text-secondary: #636c76;
+  --text-muted: #8b949e;
+  --text-faded: #a5a5a5;
+  --accent-primary: #1f883d;
+  --accent-secondary: #0969da;
+  --accent-success: #1a7f37;
+  --accent-warning: #bf8700;
+  --accent-error: #d1242f;
+  --border-color: #d1d9e0;
+  --border-light: #eaeef2;
+  --shadow: rgba(0, 0, 0, 0.1);
+  --gradient-primary: linear-gradient(135deg, #1f883d, #0969da);
+  --gradient-secondary: linear-gradient(135deg, #f6f8fa, #ffffff);
+}
+
+.theme-light body {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+/* ===============================
+   3. MATRIX RAIN THEME (ANIMATED)
+   =============================== */
+.theme-matrix-rain {
+  --bg-primary: #000000;
+  --bg-secondary: #0a0a0a;
+  --bg-tertiary: #1a1a1a;
+  --bg-card: rgba(0, 20, 0, 0.85);
+  --bg-input: rgba(0, 40, 0, 0.4);
+  --text-primary: #00ff41;
+  --text-secondary: #00cc33;
+  --text-muted: #008822;
+  --text-faded: #004411;
+  --accent-primary: #00ff41;
+  --accent-secondary: #00cc33;
+  --accent-success: #00ff88;
+  --accent-warning: #ffff00;
+  --accent-error: #ff4444;
+  --border-color: #003311;
+  --border-light: #005522;
+  --shadow: rgba(0, 255, 65, 0.2);
+  --gradient-primary: linear-gradient(135deg, #00ff41, #00cc33);
+  --gradient-secondary: linear-gradient(135deg, #001100, #000000);
+}
+
+.theme-matrix-rain body {
+  background: 
+    linear-gradient(0deg, #000000 0%, #001a00 25%, #003300 50%, #001a00 75%, #000000 100%);
+  background-size: 100% 800%;
+  animation: matrix-bg-pulse 12s ease-in-out infinite;
+  color: var(--text-primary);
+  position: relative;
+  overflow-x: hidden;
+}
+
+.theme-matrix-rain body::before {
+  content: '';
+  position: fixed;
+  top: -100%;
+  left: 0;
+  width: 100%;
+  height: 200%;
+  background: 
+    repeating-linear-gradient(
+      90deg,
+      transparent 0px,
+      transparent 18px,
+      rgba(0, 255, 65, 0.03) 20px,
+      rgba(0, 255, 65, 0.03) 22px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      transparent 0px,
+      transparent 18px,
+      rgba(0, 255, 65, 0.05) 20px,
+      rgba(0, 255, 65, 0.05) 22px
+    );
+  animation: matrix-grid-flow 20s linear infinite;
+  z-index: -2;
+  pointer-events: none;
+}
+
+.theme-matrix-rain body::after {
+  content: '';
+  position: fixed;
+  top: -50%;
+  left: -10%;
+  width: 120%;
+  height: 150%;
+  background: 
+    radial-gradient(circle at 20px 30px, rgba(0, 255, 65, 0.3) 2px, transparent 3px),
+    radial-gradient(circle at 40px 70px, rgba(0, 255, 65, 0.2) 1px, transparent 2px),
+    radial-gradient(circle at 90px 40px, rgba(0, 255, 65, 0.4) 1px, transparent 2px),
+    radial-gradient(circle at 130px 80px, rgba(0, 255, 65, 0.3) 2px, transparent 3px),
+    radial-gradient(circle at 160px 120px, rgba(0, 255, 65, 0.25) 1px, transparent 2px);
+  background-size: 200px 120px;
+  animation: matrix-digital-rain 8s linear infinite;
+  z-index: -1;
+  pointer-events: none;
+}
+
+@keyframes matrix-bg-pulse {
+  0%, 100% { background-position: 0% 0%; }
+  50% { background-position: 0% 100%; }
+}
+
+@keyframes matrix-grid-flow {
+  0% { transform: translateY(0) translateX(0); }
+  100% { transform: translateY(50px) translateX(20px); }
+}
+
+@keyframes matrix-digital-rain {
+  0% { transform: translateY(-100%) rotate(0deg); }
+  100% { transform: translateY(100vh) rotate(2deg); }
+}
+
+/* ===============================
+   4. COSMIC DRIFT THEME (ANIMATED)
+   =============================== */
+.theme-cosmic-drift {
+  --bg-primary: #0f0f23;
+  --bg-secondary: #1a1a3a;
+  --bg-tertiary: #252550;
+  --bg-card: rgba(26, 26, 58, 0.85);
+  --bg-input: rgba(37, 37, 80, 0.4);
+  --text-primary: #e6e6ff;
+  --text-secondary: #a5a5d6;
+  --text-muted: #7878a3;
+  --text-faded: #4a4a66;
+  --accent-primary: #8b5cf6;
+  --accent-secondary: #06b6d4;
+  --accent-success: #10b981;
+  --accent-warning: #f59e0b;
+  --accent-error: #ef4444;
+  --border-color: #3f3f6b;
+  --border-light: #525282;
+  --shadow: rgba(139, 92, 246, 0.2);
+  --gradient-primary: linear-gradient(135deg, #8b5cf6, #06b6d4);
+  --gradient-secondary: linear-gradient(135deg, #1a1a3a, #0f0f23);
+}
+
+.theme-cosmic-drift body {
+  background: 
+    radial-gradient(ellipse at top, #1a1a3a 0%, #0f0f23 50%, #000011 100%);
+  color: var(--text-primary);
+  position: relative;
+  overflow-x: hidden;
+}
+
+.theme-cosmic-drift body::before {
+  content: '';
+  position: fixed;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: 
+    radial-gradient(circle at 20% 80%, rgba(139, 92, 246, 0.15) 0%, transparent 50%),
+    radial-gradient(circle at 80% 20%, rgba(6, 182, 212, 0.1) 0%, transparent 50%),
+    radial-gradient(circle at 40% 40%, rgba(139, 92, 246, 0.08) 0%, transparent 30%),
+    radial-gradient(circle at 60% 90%, rgba(6, 182, 212, 0.12) 0%, transparent 40%);
+  animation: cosmic-drift-bg 60s ease-in-out infinite;
+  z-index: -2;
+  pointer-events: none;
+}
+
+.theme-cosmic-drift body::after {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: 
+    radial-gradient(circle at 20px 30px, rgba(139, 92, 246, 0.4) 2px, transparent 3px),
+    radial-gradient(circle at 40px 70px, rgba(6, 182, 212, 0.3) 1px, transparent 2px),
+    radial-gradient(circle at 90px 40px, rgba(139, 92, 246, 0.5) 1px, transparent 2px),
+    radial-gradient(circle at 130px 80px, rgba(6, 182, 212, 0.4) 2px, transparent 3px),
+    radial-gradient(circle at 160px 30px, rgba(139, 92, 246, 0.3) 1px, transparent 2px),
+    radial-gradient(circle at 200px 120px, rgba(6, 182, 212, 0.35) 1px, transparent 2px);
+  background-size: 250px 200px;
+  animation: cosmic-particles 45s linear infinite;
+  z-index: -1;
+  pointer-events: none;
+}
+
+@keyframes cosmic-drift-bg {
+  0%, 100% { 
+    transform: rotate(0deg) scale(1);
+    opacity: 0.8;
+  }
+  25% { 
+    transform: rotate(1deg) scale(1.1);
+    opacity: 0.6;
+  }
+  50% { 
+    transform: rotate(0deg) scale(1.05);
+    opacity: 0.9;
+  }
+  75% { 
+    transform: rotate(-1deg) scale(0.95);
+    opacity: 0.7;
+  }
+}
+
+@keyframes cosmic-particles {
+  0% { transform: translateY(0) translateX(0) rotate(0deg); }
+  100% { transform: translateY(-250px) translateX(100px) rotate(360deg); }
+}
+
+/* ===============================
+   5. CYBER GRID THEME (ANIMATED)
+   =============================== */
+.theme-cyber-grid {
+  --bg-primary: #0d1117;
+  --bg-secondary: #161b22;
+  --bg-tertiary: #21262d;
+  --bg-card: rgba(22, 27, 34, 0.85);
+  --bg-input: rgba(33, 38, 45, 0.8);
+  --text-primary: #00d4ff;
+  --text-secondary: #58a6ff;
+  --text-muted: #7c96b1;
+  --text-faded: #484f58;
+  --accent-primary: #00d4ff;
+  --accent-secondary: #ff0080;
+  --accent-success: #56d364;
+  --accent-warning: #e3b341;
+  --accent-error: #f85149;
+  --border-color: #30363d;
+  --border-light: #484f58;
+  --shadow: rgba(0, 212, 255, 0.2);
+  --gradient-primary: linear-gradient(135deg, #00d4ff, #ff0080);
+  --gradient-secondary: linear-gradient(135deg, #161b22, #0d1117);
+}
+
+.theme-cyber-grid body {
+  background: 
+    linear-gradient(rgba(0, 212, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 212, 255, 0.05) 1px, transparent 1px),
+    linear-gradient(rgba(255, 0, 128, 0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 0, 128, 0.02) 1px, transparent 1px),
+    var(--bg-primary);
+  background-size: 50px 50px, 50px 50px, 100px 100px, 100px 100px;
+  animation: cyber-grid-pulse 16s ease-in-out infinite;
+  color: var(--text-primary);
+  position: relative;
+  overflow-x: hidden;
+}
+
+.theme-cyber-grid body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: -100%;
+  width: 300%;
+  height: 100%;
+  background: 
+    linear-gradient(
+      90deg,
+      transparent 0%,
+      transparent 45%,
+      rgba(0, 212, 255, 0.15) 50%,
+      transparent 55%,
+      transparent 100%
+    );
+  animation: cyber-scan-horizontal 8s linear infinite;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.theme-cyber-grid body::after {
+  content: '';
+  position: fixed;
+  top: -100%;
+  left: 0;
+  width: 100%;
+  height: 300%;
+  background: 
+    linear-gradient(
+      0deg,
+      transparent 0%,
+      transparent 45%,
+      rgba(255, 0, 128, 0.1) 50%,
+      transparent 55%,
+      transparent 100%
+    );
+  animation: cyber-scan-vertical 12s linear infinite;
+  z-index: -1;
+  pointer-events: none;
+}
+
+@keyframes cyber-grid-pulse {
+  0%, 100% { 
+    background-size: 50px 50px, 50px 50px, 100px 100px, 100px 100px;
+    opacity: 1;
+  }
+  50% { 
+    background-size: 60px 60px, 60px 60px, 120px 120px, 120px 120px;
+    opacity: 0.8;
+  }
+}
+
+@keyframes cyber-scan-horizontal {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(33.33%); }
+}
+
+@keyframes cyber-scan-vertical {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(33.33%); }
+}
+
+/* ===============================
+   THEME ENHANCEMENTS
+   =============================== */
+
+/* Matrix Rain theme enhancements */
+.theme-matrix-rain .card,
+.theme-matrix-rain .topbar,
+.theme-matrix-rain .footer {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: 0 0 15px rgba(0, 255, 65, 0.1);
+  backdrop-filter: blur(10px);
+}
+
+.theme-matrix-rain .btn-primary {
+  background: var(--gradient-primary);
+  box-shadow: 0 0 20px rgba(0, 255, 65, 0.3);
+  border: 1px solid var(--accent-primary);
+}
+
+.theme-matrix-rain input,
+.theme-matrix-rain select,
+.theme-matrix-rain textarea {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+/* Cosmic Drift theme enhancements */
+.theme-cosmic-drift .card,
+.theme-cosmic-drift .topbar,
+.theme-cosmic-drift .footer {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: 0 0 25px rgba(139, 92, 246, 0.1);
+  backdrop-filter: blur(15px);
+}
+
+.theme-cosmic-drift .btn-primary {
+  background: var(--gradient-primary);
+  box-shadow: 0 0 25px rgba(139, 92, 246, 0.3);
+  border: 1px solid var(--accent-primary);
+}
+
+.theme-cosmic-drift input,
+.theme-cosmic-drift select,
+.theme-cosmic-drift textarea {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+/* Cyber Grid theme enhancements */
+.theme-cyber-grid .card,
+.theme-cyber-grid .topbar,
+.theme-cyber-grid .footer {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  box-shadow: 
+    0 0 15px rgba(0, 212, 255, 0.1),
+    inset 0 1px 0 rgba(0, 212, 255, 0.1);
+  backdrop-filter: blur(12px);
+}
+
+.theme-cyber-grid .btn-primary {
+  background: var(--gradient-primary);
+  box-shadow: 0 0 20px rgba(0, 212, 255, 0.3);
+  border: 1px solid var(--accent-primary);
+}
+
+.theme-cyber-grid input,
+.theme-cyber-grid select,
+.theme-cyber-grid textarea {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+/* ===============================
+   GENERAL THEME APPLICATIONS
+   =============================== */
+
+/* Cards and containers */
+.card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  border-radius: 8px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+/* Navigation */
+.topbar {
+  background-color: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+  padding: 0.75rem 1rem;
+}
+
+.topbar a {
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.topbar a:hover {
+  color: var(--accent-primary);
+}
+
+/* Buttons */
+.btn-primary {
+  background: var(--gradient-primary);
+  border: none;
+  color: white;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px var(--shadow);
+}
+
+.btn-secondary {
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-secondary:hover {
+  background-color: var(--bg-card);
+}
+
+/* Inputs */
+input, select, textarea {
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  padding: 0.5rem;
+  border-radius: 6px;
+  transition: border-color 0.2s ease;
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 0 2px rgba(var(--accent-primary), 0.1);
+}
+
+/* Text colors */
+.text-primary { color: var(--text-primary); }
+.text-secondary { color: var(--text-secondary); }
+.text-muted { color: var(--text-muted); }
+
+/* Links */
+a {
+  color: var(--accent-secondary);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+a:hover {
+  color: var(--accent-primary);
+}
+
+/* Footer */
+.footer {
+  background-color: var(--bg-secondary);
+  border-top: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  padding: 1rem;
+  text-align: center;
+}
+
+/* ===============================
+   RESPONSIVE ADJUSTMENTS
+   =============================== */
+
+@media (max-width: 768px) {
+  /* Reduce animation intensity on mobile for performance */
+  .theme-matrix-rain body::before,
+  .theme-matrix-rain body::after {
+    animation-duration: 30s, 12s;
+  }
+  
+  .theme-cosmic-drift body::before {
+    animation-duration: 90s;
+  }
+  
+  .theme-cosmic-drift body::after {
+    animation-duration: 60s;
+  }
+  
+  .theme-cyber-grid body::before {
+    animation-duration: 12s;
+  }
+  
+  .theme-cyber-grid body::after {
+    animation-duration: 18s;
+  }
+  
+  /* Reduce backdrop blur on mobile */
+  .theme-matrix-rain .card,
+  .theme-cosmic-drift .card,
+  .theme-cyber-grid .card {
+    backdrop-filter: blur(5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Disable animations for users who prefer reduced motion */
+  .theme-matrix-rain body,
+  .theme-matrix-rain body::before,
+  .theme-matrix-rain body::after,
+  .theme-cosmic-drift body::before,
+  .theme-cosmic-drift body::after,
+  .theme-cyber-grid body,
+  .theme-cyber-grid body::before,
+  .theme-cyber-grid body::after {
+    animation: none;
+  }
+  
+  /* Keep static backgrounds for reduced motion users */
+  .theme-matrix-rain body {
+    background: var(--bg-primary);
+  }
+  
+  .theme-cosmic-drift body {
+    background: var(--bg-primary);
+  }
+  
+  .theme-cyber-grid body {
+    background: var(--bg-primary);
+  }
+}

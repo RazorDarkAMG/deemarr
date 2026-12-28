@@ -1,0 +1,127 @@
+"""
+Deemon Remote - Modular application package
+"""
+
+# Version info
+__version__ = "2.0.0"
+__author__ = "Deemon Remote Team"
+
+# Import key functions for easy access
+from .config import load_cfg, save_cfg, config_exists, create_initial_config, ensure_security_defaults
+from .cache import load_cache, save_cache, prewarm_cache, cached_home_context, refresh_home_cache_background
+from .deezer import (
+    deezer_get_playlist, 
+    deezer_get_album, 
+    deezer_get_artist,
+    deezer_search_tracks,
+    deezer_chart_albums,
+    deezer_chart_artists,
+    deezer_chart_playlists,
+    deezer_genres,
+    find_genre_by_name,
+    get_similar_albums_for_album,
+    lastfm_get_artist_bio
+)
+from .youtube import get_youtube_metadata, download_youtube_with_tags, download_youtube_playlist
+from .download_history import get_recent_youtube_downloads, clear_download_history
+from .deemix import deemix_download, monitor_artist, monitor_playlist, parse_recent_tracks
+from .log_parser import get_recent_downloads, parse_deemon_log  # NEW: Log parser for recent downloads
+from .monitoring import (
+    MONITOR_CACHE, 
+    initialize_monitor_cache, 
+    refresh_monitors_cache, 
+    refresh_monitors_job,
+    load_monitored,
+    save_monitored,
+    get_monitored_sets
+)
+from .auth import User, verify_user_credentials, client_ip, check_ip_access
+from .upload import (
+    is_allowed_file,
+    is_lrc_file,
+    process_lrc_file,
+    save_lrc_to_final_location,
+    get_lrc_file_for_music,
+    read_mp3_tags,
+    write_mp3_tags,
+    write_audio_tags,
+    embed_album_cover,
+    move_file_to_library,
+    process_uploaded_file,
+    get_tag_library_requirements
+)
+
+__all__ = [
+    # Config
+    'load_cfg',
+    'save_cfg', 
+    'config_exists',
+    'create_initial_config',
+    'ensure_security_defaults',
+    
+    # Cache
+    'load_cache',
+    'save_cache',
+    'prewarm_cache',
+    'cached_home_context',
+    'refresh_home_cache_background',
+    
+    # Deezer
+    'deezer_get_playlist',
+    'deezer_get_album',
+    'deezer_get_artist',
+    'deezer_search_tracks',
+    'deezer_chart_albums',
+    'deezer_chart_artists',
+    'deezer_chart_playlists',
+    'deezer_genres',
+    'find_genre_by_name',
+    'get_similar_albums_for_album',
+    'lastfm_get_artist_bio',
+    
+    # YouTube
+    'get_youtube_metadata',
+    'download_youtube_with_tags',
+    'download_youtube_playlist',
+    'get_recent_youtube_downloads',
+    'clear_download_history',
+    
+    # Deemix
+    'deemix_download',
+    'monitor_artist',
+    'monitor_playlist',
+    'parse_recent_tracks',
+    
+    # Log Parser
+    'get_recent_downloads',
+    'parse_deemon_log',
+    
+    # Monitoring
+    'MONITOR_CACHE',
+    'initialize_monitor_cache',
+    'refresh_monitors_cache',
+    'refresh_monitors_job',
+    'load_monitored',
+    'save_monitored',
+    'get_monitored_sets',
+    
+    # Auth
+    'User',
+    'verify_user_credentials',
+    'client_ip',
+    'check_ip_access',
+    
+    # Upload
+    'is_allowed_file',
+    'is_lrc_file',
+    'process_lrc_file',
+    'get_lrc_file_for_music',
+    'save_lrc_to_final_location',
+    'read_mp3_tags',
+    'write_mp3_tags',
+    'write_audio_tags',
+    'embed_album_cover',
+    'move_file_to_library',
+    'process_uploaded_file',
+    'get_tag_library_requirements',
+]

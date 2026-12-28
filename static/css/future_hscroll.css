@@ -1,0 +1,13 @@
+
+.future-inline-title{margin:0 0 6px 0;font-size:18px;font-weight:800}
+.future-inline{
+  display:block;
+  overflow-x:auto;
+  white-space:nowrap;
+  -webkit-overflow-scrolling: touch;
+  padding:8px 6px;
+  border-top:1px solid #1a1a1a;
+  border-bottom:1px solid #1a1a1a;
+  color:#ddd;
+  line-height:1.7;
+}
