@@ -310,22 +310,6 @@
         <form method="post" class="settings-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="__action" value="save-integrations">
-          
-          <div class="form-group">
-            <label for="lastfm_api_key">Last.fm API Key</label>
-            <input type="text" name="lastfm_api_key" id="lastfm_api_key" class="form-control" 
-                   value="{{ cfg.get('integrations', {}).get('lastfm_api_key', '') }}"
-                   placeholder="Enter your Last.fm API key">
-            <small class="form-help">Required for artist biographies. Get one at <a href="https://www.last.fm/api/account/create" target="_blank">Last.fm API</a></small>
-          </div>
-
-          <div class="form-group">
-            <label for="lastfm_shared_secret">Last.fm Shared Secret</label>
-            <input type="text" name="lastfm_shared_secret" id="lastfm_shared_secret" class="form-control" 
-                   value="{{ cfg.get('integrations', {}).get('lastfm_shared_secret', '') }}"
-                   placeholder="Enter your Last.fm shared secret">
-            <small class="form-help">Optional: Required for advanced Last.fm features</small>
-          </div>
 
           <div class="form-group">
             <label for="deezer_arl">Deezer ARL Token</label>

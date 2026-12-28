@@ -147,10 +147,7 @@ def create_initial_config(form_data):
         "playlist_theme": "standard",
         "album_theme": "standard",
         "deezer_arl": (form_data.get("deezer_arl") or "").strip(),
-        "integrations": {
-            "lastfm_api_key": form_data.get("lastfm_api_key", ""),
-            "lastfm_shared_secret": form_data.get("lastfm_shared_secret", ""),
-        },
+        "integrations": {},
         "featured_playlists": [],
         "featured_spotify_playlists": [],
         "themes": [

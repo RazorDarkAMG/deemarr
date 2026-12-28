@@ -14,10 +14,6 @@ SESSION.headers.update({
     'Accept-Language': 'en-US,en;q=0.9'
 })
 
-# Last.fm cache
-_LASTFM_BIO_CACHE = {}
-_LASTFM_KEY_CACHE = {"value": None}
-
 
 def deezer_get(path, params=None, timeout=10):
     """Make GET request to Deezer API"""
@@ -233,52 +229,3 @@ def find_genre_by_name(name):
         if (g.get("name") or "").strip().lower() == nm:
             return g
     return None
-
-
-def _get_lastfm_api_key_from_cfg():
-    """Get Last.fm API key from config"""
-    from .config import load_cfg
-    try:
-        c = load_cfg()
-        return ((c.get("integrations") or {}).get("lastfm_api_key") or "").strip()
-    except Exception:
-        return ""
-
-
-def lastfm_get_artist_bio(artist_name):
-    """Fetch artist bio from Last.fm via config.json key."""
-    try:
-        if not artist_name:
-            return ""
-        key = _LASTFM_KEY_CACHE.get("value")
-        if not key:
-            key = _get_lastfm_api_key_from_cfg()
-            _LASTFM_KEY_CACHE["value"] = key
-        if not key:
-            return ""
-
-        url = "http://ws.audioscrobbler.com/2.0/"
-        params = {
-            "method": "artist.getinfo",
-            "artist": artist_name,
-            "api_key": key,
-            "format": "json",
-            "autocorrect": 1,
-        }
-        cache_key = (artist_name.lower(),)
-        if cache_key in _LASTFM_BIO_CACHE:
-            return _LASTFM_BIO_CACHE[cache_key]
-
-        resp = requests.get(url, params=params, timeout=8)
-        if not resp.ok:
-            return ""
-        data = resp.json() or {}
-        bio = ((((data.get("artist") or {}).get("bio")) or {}))
-        text = bio.get("content") or bio.get("summary") or ""
-        if "<" in text and ">" in text:
-            text = re.sub(r"<[^>]+>", "", text)
-        text = text.strip()
-        _LASTFM_BIO_CACHE[cache_key] = text
-        return text
-    except Exception:
-        return ""

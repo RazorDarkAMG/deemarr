@@ -30,7 +30,7 @@ from app_data import (
     deezer_get_playlist, deezer_get_album, deezer_get_artist,
     deezer_search_tracks, deezer_chart_albums, deezer_chart_artists,
     deezer_genres, find_genre_by_name, get_similar_albums_for_album,
-    lastfm_get_artist_bio, deezer_chart_playlists,
+    deezer_chart_playlists,
     # YouTube
     get_youtube_metadata, download_youtube_with_tags, download_youtube_playlist,
     get_recent_youtube_downloads, clear_download_history,
@@ -1213,18 +1213,7 @@ def settings():
                 paths["temp_download_folder"] = temp_download_folder
                 
             elif action == "save-integrations":
-                integ = cfg.setdefault("integrations", {})
-                
-                integ["lastfm_api_key"] = (request.form.get("lastfm_api_key") or "").strip()
-                integ["lastfm_shared_secret"] = (request.form.get("lastfm_shared_secret") or "").strip()
-                
                 cfg["deezer_arl"] = (request.form.get("deezer_arl") or "").strip()
-                
-                try:
-                    from app_data.deezer import _LASTFM_KEY_CACHE
-                    _LASTFM_KEY_CACHE["value"] = integ.get("lastfm_api_key", "")
-                except Exception:
-                    pass
                     
             elif action == "save-cache":
                 cache_config = cfg.setdefault("cache", {})
@@ -1383,7 +1372,7 @@ def artist_page(aid):
     template_name = theme_templates.get(artist_theme, "artist.html")
     
     meta, albums, top, similar = deezer_get_artist(aid)
-    bio_text = lastfm_get_artist_bio((meta or {}).get('name'))
+    bio_text = (meta or {}).get("bio", "")
     
     try:
         if not MONITOR_CACHE['artists'] and not MONITOR_CACHE['playlists']:
@@ -1735,76 +1724,30 @@ def api_youtube_clear_downloads():
 @app.route("/api/artist-image/<artist_id>")
 def api_artist_image(artist_id):
     """
-    Fetch artist image - tries Last.fm first, falls back to Deezer
+    Fetch artist image directly from Deezer
     """
     import requests
-    from flask import send_file, Response
-    import io
-    
-    artist_name = request.args.get('name', '')
-    
-    cfg = load_cfg()
-    lastfm_key = cfg.get("integrations", {}).get("lastfm_api_key", "")
-    
-    # Try Last.fm first if API key is configured
-    if lastfm_key and artist_name:
-        try:
-            # Call Last.fm API to get artist info
-            lastfm_url = "http://ws.audioscrobbler.com/2.0/"
-            params = {
-                "method": "artist.getinfo",
-                "artist": artist_name,
-                "api_key": lastfm_key,
-                "format": "json"
-            }
-            
-            response = requests.get(lastfm_url, params=params, timeout=5)
-            if response.status_code == 200:
-                data = response.json()
-                
-                # Extract image URLs from Last.fm response
-                images = data.get("artist", {}).get("image", [])
-                
-                # Try to get the largest image
-                image_url = None
-                for img in reversed(images):  # Larger images are at the end
-                    if img.get("size") in ["extralarge", "mega", "large"]:
-                        url = img.get("#text", "").strip()
-                        if url:
-                            image_url = url
-                            break
-                
-                # If we found an image URL, proxy it
-                if image_url:
-                    img_response = requests.get(image_url, timeout=10)
-                    if img_response.status_code == 200:
-                        return Response(
-                            img_response.content,
-                            mimetype=img_response.headers.get('Content-Type', 'image/jpeg')
-                        )
-        except Exception as e:
-            print(f"[api_artist_image] Last.fm failed for {artist_name}: {e}")
-    
-    # Fallback to Deezer image
+    from flask import Response
+
     try:
-        # First try to get artist info from Deezer to get correct picture hash
         from app_data.deezer import deezer_get
         artist_data = deezer_get(f"/artist/{artist_id}")
-        
-        if artist_data and "picture_xl" in artist_data:
-            # Use the XL picture URL from Deezer
-            img_url = artist_data["picture_xl"]
+
+        img_url = (
+            (artist_data or {}).get("picture_xl")
+            or (artist_data or {}).get("picture_big")
+            or (artist_data or {}).get("picture_medium")
+        )
+        if img_url:
             img_response = requests.get(img_url, timeout=10)
-            
             if img_response.status_code == 200:
                 return Response(
                     img_response.content,
                     mimetype=img_response.headers.get('Content-Type', 'image/jpeg')
                 )
     except Exception as e:
-        print(f"[api_artist_image] Deezer fallback failed for {artist_id}: {e}")
-    
-    # If everything fails, return a 404
+        print(f"[api_artist_image] Deezer fetch failed for {artist_id}: {e}")
+
     return Response("Image not found", status=404)
 
 @app.route("/api/download", methods=["POST"])

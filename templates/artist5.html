@@ -705,7 +705,9 @@ body {
 <div class="filter-tabs">
   <button class="filter-tab active" data-tab="songs">Top Songs</button>
   <button class="filter-tab" data-tab="albums">Albums</button>
+  {% if meta.bio or bio %}
   <button class="filter-tab" data-tab="bio">Bio</button>
+  {% endif %}
 </div>
 
 <!-- Content Container -->
@@ -757,14 +759,12 @@ body {
     {% endif %}
   </div>
 
+  {% if meta.bio or bio %}
   <!-- Bio Section -->
   <div class="content-section" id="bio-section">
-    {% if meta.bio or bio %}
     <div class="bio-text">{{ meta.bio or bio }}</div>
-    {% else %}
-    <div class="empty-state">No biography available</div>
-    {% endif %}
   </div>
+  {% endif %}
 </div>
 
 <!-- Similar Artists -->
