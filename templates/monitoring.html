@@ -351,6 +351,175 @@
   margin-top: 2px;
 }
 
+.library-artist-id-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 0.78rem;
+  color: var(--dw-text-muted);
+}
+
+.library-artist-id-link {
+  color: #a5b4fc;
+  text-decoration: none;
+}
+
+.library-artist-id-link:hover {
+  text-decoration: underline;
+  color: #c7d2fe;
+}
+
+.library-id-verified {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+
+.library-artist-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.lib-fix-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--dw-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--dw-text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.92rem;
+  transition: all 0.2s ease;
+}
+
+.lib-fix-btn:hover {
+  color: var(--dw-text);
+  border-color: var(--dw-border-hover);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Override Modal */
+.override-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2500;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(6px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.override-modal-overlay.active {
+  display: flex;
+}
+
+.override-modal {
+  background: #141418;
+  border: 1px solid var(--dw-border);
+  border-radius: 18px;
+  width: 100%;
+  max-width: 560px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  padding: 22px 24px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
+
+.override-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.override-modal-head h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  color: var(--dw-text);
+}
+
+.override-close-btn {
+  background: transparent;
+  border: none;
+  color: var(--dw-text-muted);
+  font-size: 1.4rem;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.override-close-btn:hover {
+  color: var(--dw-text);
+}
+
+.override-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.override-results {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 340px;
+  margin-top: 6px;
+  padding-right: 4px;
+}
+
+.override-result-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--dw-border);
+  border-radius: 12px;
+}
+
+.override-result-item img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #27272a;
+  flex-shrink: 0;
+}
+
+.override-result-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.override-result-name {
+  font-weight: 700;
+  color: var(--dw-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.override-result-meta {
+  font-size: 0.78rem;
+  color: var(--dw-text-muted);
+}
+
 .lib-toggle-btn {
   padding: 7px 14px;
   border-radius: 999px;
@@ -531,6 +700,30 @@
   </div>
 </div>
 
+<!-- Manual Deezer Artist ID Override Modal -->
+<div class="override-modal-overlay" id="overrideModalOverlay" aria-hidden="true">
+  <div class="override-modal" role="dialog" aria-modal="true" aria-labelledby="overrideModalTitle">
+    <div class="override-modal-head">
+      <h3 id="overrideModalTitle">{{ t('monitoring.override_modal_title') }}</h3>
+      <button type="button" class="override-close-btn" id="overrideModalClose" aria-label="Close">×</button>
+    </div>
+
+    <div class="override-row">
+      <input type="text" class="search-input" id="overrideDirectIdInput" inputmode="numeric"
+             placeholder="{{ t('monitoring.override_direct_placeholder') }}">
+      <button type="button" class="btn btn-primary" id="overrideSaveDirectBtn">{{ t('monitoring.override_save_id') }}</button>
+    </div>
+
+    <div class="override-row">
+      <input type="text" class="search-input" id="overrideSearchInput"
+             placeholder="{{ t('monitoring.override_search_placeholder') }}">
+      <button type="button" class="btn" id="overrideSearchBtn">{{ t('nav.search') }}</button>
+    </div>
+
+    <div class="override-results" id="overrideResults"></div>
+  </div>
+</div>
+
 <script>
 (function() {
   const allArtists = {{ artists|tojson }};
@@ -704,20 +897,41 @@
       list.innerHTML = `<div class="empty-state"><div class="empty-title">${escHtml(tr('monitoring.no_artists_found', 'No Artists Found'))}</div></div>`;
       return;
     }
-    list.innerHTML = filtered.map((a, idx) => `
+    list.innerHTML = filtered.map((a, idx) => {
+      const idHtml = a.deezer_id
+        ? `<a class="library-artist-id-link" href="/artist/${encodeURIComponent(a.deezer_id)}">ID : ${escHtml(a.deezer_id)}</a>${a.manual_override ? `<span class="library-id-verified" title="${escHtml(tr('monitoring.manual_verified', 'Verified'))}">✓</span>` : ''}`
+        : `<span>${escHtml(tr('monitoring.id_unresolved', 'ID unresolved'))}</span>`;
+      return `
       <div class="library-artist-row">
         <div class="library-artist-meta">
           <div class="library-artist-name" title="${escHtml(a.name)}">${escHtml(a.name)}</div>
           <div class="library-artist-sub">${escHtml(tr('monitoring.albums_count', '{count} albums', { count: a.albums_count }))}</div>
+          <div class="library-artist-id-row">${idHtml}</div>
         </div>
-        <button type="button"
-                class="lib-toggle-btn ${a.is_monitored ? 'monitoring' : ''}"
-                data-lib-idx="${idx}"
-                data-norm="${escHtml(a.norm_name)}">
-          ${escHtml(a.is_monitored ? tr('artist.monitored', 'Monitored') : tr('artist.monitor', 'Monitor'))}
-        </button>
+        <div class="library-artist-actions">
+          <button type="button"
+                  class="lib-fix-btn"
+                  data-fix-norm="${escHtml(a.norm_name)}"
+                  title="${escHtml(tr('monitoring.fix_id', 'Fix ID'))}"
+                  aria-label="${escHtml(tr('monitoring.fix_id', 'Fix ID'))}">✎</button>
+          <button type="button"
+                  class="lib-toggle-btn ${a.is_monitored ? 'monitoring' : ''}"
+                  data-lib-idx="${idx}"
+                  data-norm="${escHtml(a.norm_name)}">
+            ${escHtml(a.is_monitored ? tr('artist.monitored', 'Monitored') : tr('artist.monitor', 'Monitor'))}
+          </button>
+        </div>
       </div>
-    `).join('');
+    `;
+    }).join('');
+
+    list.querySelectorAll('.lib-fix-btn').forEach(btn => {
+      const norm = btn.getAttribute('data-fix-norm');
+      const item = libraryArtists.find(x => x.norm_name === norm);
+      if (item) {
+        btn.addEventListener('click', () => openOverrideModal(item));
+      }
+    });
 
     list.querySelectorAll('.lib-toggle-btn').forEach(btn => {
       const norm = btn.getAttribute('data-norm');
@@ -731,6 +945,130 @@
         if (!btn.disabled && item.is_monitored) btn.textContent = tr('artist.monitored', 'Monitored');
       });
       btn.addEventListener('click', () => toggleLibraryArtist(item, btn));
+    });
+  }
+
+  // Manual Deezer Artist ID Override Modal Logic
+  let currentOverrideItem = null;
+  const overrideOverlay = document.getElementById('overrideModalOverlay');
+  const overrideTitle = document.getElementById('overrideModalTitle');
+  const overrideClose = document.getElementById('overrideModalClose');
+  const overrideDirectInput = document.getElementById('overrideDirectIdInput');
+  const overrideSaveDirectBtn = document.getElementById('overrideSaveDirectBtn');
+  const overrideSearchInput = document.getElementById('overrideSearchInput');
+  const overrideSearchBtn = document.getElementById('overrideSearchBtn');
+  const overrideResults = document.getElementById('overrideResults');
+
+  function closeOverrideModal() {
+    currentOverrideItem = null;
+    if (overrideOverlay) {
+      overrideOverlay.classList.remove('active');
+      overrideOverlay.setAttribute('aria-hidden', 'true');
+    }
+  }
+
+  function openOverrideModal(item) {
+    currentOverrideItem = item;
+    if (overrideTitle) overrideTitle.textContent = `{{ t('monitoring.override_modal_title') }} — ${item.name}`;
+    if (overrideDirectInput) overrideDirectInput.value = item.deezer_id || '';
+    if (overrideSearchInput) overrideSearchInput.value = item.name || '';
+    if (overrideOverlay) {
+      overrideOverlay.classList.add('active');
+      overrideOverlay.setAttribute('aria-hidden', 'false');
+    }
+    searchDeezerForOverride(item.name || '');
+  }
+
+  async function searchDeezerForOverride(query) {
+    if (!overrideResults) return;
+    const q = (query || '').trim();
+    if (!q) {
+      overrideResults.innerHTML = '';
+      return;
+    }
+    overrideResults.innerHTML = `<div class="override-result-meta" style="padding:12px;text-align:center;">${escHtml(tr('monitoring.override_searching', 'Searching Deezer…'))}</div>`;
+    try {
+      const res = await fetch(`/api/deezer/search-artist?q=${encodeURIComponent(q)}`, { credentials: 'same-origin' });
+      const data = await res.json().catch(() => ({}));
+      const items = (data && data.results) || [];
+      if (!items.length) {
+        overrideResults.innerHTML = `<div class="override-result-meta" style="padding:12px;text-align:center;">${escHtml(tr('monitoring.override_no_results', 'No matching artists found on Deezer'))}</div>`;
+        return;
+      }
+      overrideResults.innerHTML = items.map(a => `
+        <div class="override-result-item">
+          <img src="${escHtml(a.picture_small || '')}" alt="${escHtml(a.name)}" onerror="this.style.visibility='hidden'">
+          <div class="override-result-info">
+            <div class="override-result-name">${escHtml(a.name)}</div>
+            <div class="override-result-meta">
+              ID : ${escHtml(a.id)} · ${escHtml(tr('monitoring.albums_count', '{count} albums', { count: a.nb_album || 0 }))} · ${escHtml(tr('monitoring.override_fans', '{count} fans', { count: (a.nb_fan || 0).toLocaleString() }))}
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary" data-pick-id="${escHtml(a.id)}">
+            ${escHtml(tr('monitoring.override_select', 'Select'))}
+          </button>
+        </div>
+      `).join('');
+      overrideResults.querySelectorAll('[data-pick-id]').forEach(btn => {
+        btn.addEventListener('click', () => applyArtistOverride(btn.getAttribute('data-pick-id')));
+      });
+    } catch (e) {
+      overrideResults.innerHTML = `<div class="override-result-meta" style="padding:12px;text-align:center;color:#fca5a5;">${escHtml(e.message || tr('monitoring.error_occurred', 'An error occurred'))}</div>`;
+    }
+  }
+
+  async function applyArtistOverride(newId) {
+    if (!currentOverrideItem) return;
+    const cleanId = String(newId || '').trim();
+    if (!/^\d+$/.test(cleanId)) {
+      showToast('Invalid numeric Deezer ID', 'error');
+      return;
+    }
+    try {
+      const res = await fetch('/api/library/artist-override', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken() },
+        body: JSON.stringify({ name: currentOverrideItem.name, deezer_id: parseInt(cleanId, 10) })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        currentOverrideItem.deezer_id = String(data.deezer_id);
+        currentOverrideItem.manual_override = true;
+        renderLibraryArtists();
+        closeOverrideModal();
+        showToast(tr('monitoring.override_saved', 'Deezer ID updated to {id}', { id: data.deezer_id }), 'success');
+      } else {
+        showToast((data && data.error) || tr('monitoring.error_occurred', 'An error occurred'), 'error');
+      }
+    } catch (e) {
+      showToast(e.message || tr('monitoring.error_occurred', 'An error occurred'), 'error');
+    }
+  }
+
+  if (overrideClose) overrideClose.addEventListener('click', closeOverrideModal);
+  if (overrideOverlay) {
+    overrideOverlay.addEventListener('click', (e) => {
+      if (e.target === overrideOverlay) closeOverrideModal();
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && overrideOverlay && overrideOverlay.classList.contains('active')) {
+      closeOverrideModal();
+    }
+  });
+  if (overrideSaveDirectBtn) {
+    overrideSaveDirectBtn.addEventListener('click', () => applyArtistOverride(overrideDirectInput.value));
+  }
+  if (overrideSearchBtn) {
+    overrideSearchBtn.addEventListener('click', () => searchDeezerForOverride(overrideSearchInput.value));
+  }
+  if (overrideSearchInput) {
+    overrideSearchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        searchDeezerForOverride(overrideSearchInput.value);
+      }
     });
   }
 

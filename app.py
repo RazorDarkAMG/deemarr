@@ -39,6 +39,7 @@ from app_data import (
     # Library Scanner
     scan_library, start_library_scan, load_library_index, get_library_status,
     is_album_in_library, annotate_albums_with_library,
+    load_artist_overrides, save_artist_override,
     # i18n
     SUPPORTED_LANGUAGES, SUPPORTED_LANGUAGE_CODES, get_current_language,
     translate, get_js_translations,
@@ -1015,6 +1016,7 @@ def monitoring_dashboard():
     if cache_dirty:
         _save_artist_name_cache(name_cache)
 
+    overrides = load_artist_overrides()
     monitored_ids = set(artists_by_id.keys())
     monitored_names_norm = {normalize_name(a.get("name", "")) for a in artists if a.get("name")}
 
@@ -1025,14 +1027,18 @@ def monitoring_dashboard():
     ):
         display_name = entry.get("name") or norm_name
         albums_dict = entry.get("albums") or {}
-        deezer_id = str(entry.get("deezer_id") or "").strip()
-        is_mon = (bool(deezer_id) and deezer_id in monitored_ids) or (norm_name in monitored_names_norm)
+        override_id = str(overrides.get(norm_name) or "").strip()
+        deezer_id = override_id or str(entry.get("deezer_id") or "").strip()
+        manual_override = bool(override_id)
+        is_mon = (bool(deezer_id) and deezer_id in monitored_ids) or (not deezer_id and norm_name in monitored_names_norm)
         library_artists.append({
             "norm_name": norm_name,
             "name": display_name,
             "albums_count": len(albums_dict),
             "deezer_id": deezer_id,
             "is_monitored": is_mon,
+            "monitored": is_mon,
+            "manual_override": manual_override,
         })
 
     return render_template(
@@ -1963,6 +1969,86 @@ def api_refresh_cache():
     prewarm_cache(cfg)
     return jsonify({"ok": True, "refreshed_at": datetime.now().isoformat(timespec="seconds")})
 
+@app.route("/api/deezer/search-artist", methods=["GET"])
+@login_required
+def api_deezer_search_artist():
+    """Search Deezer artists for manual ID disambiguation (homonyms)."""
+    from app_data.deezer import deezer_get
+    q = (request.args.get("q") or "").strip()
+    if not q:
+        return jsonify({"ok": True, "results": []})
+    try:
+        res = deezer_get("/search/artist", params={"q": q, "limit": 8}, timeout=8)
+        items = []
+        for a in (res or {}).get("data") or []:
+            if not a or not a.get("id"):
+                continue
+            items.append({
+                "id": a["id"],
+                "name": a.get("name") or "",
+                "picture_small": a.get("picture_small") or a.get("picture") or "",
+                "nb_fan": int(a.get("nb_fan") or 0),
+                "nb_album": int(a.get("nb_album") or 0),
+            })
+        return jsonify({"ok": True, "results": items})
+    except Exception as e:
+        print(f"[api_deezer_search_artist] Error searching '{q}': {e}")
+        return jsonify({"ok": False, "error": str(e), "results": []}), 502
+
+
+@app.route("/api/library/artist-override", methods=["POST"])
+@login_required
+def api_library_artist_override():
+    """Save a manual artist -> Deezer ID override and swap monitoring if old ID was monitored."""
+    data = request.json or {}
+    artist_name = (data.get("name") or "").strip()
+    deezer_id = str(data.get("deezer_id") or "").strip()
+
+    if not artist_name or not deezer_id.isdigit():
+        return jsonify({"ok": False, "error": "Valid artist name and numeric deezer_id are required"}), 400
+
+    try:
+        norm_name, new_id, old_id = save_artist_override(artist_name, deezer_id)
+    except ValueError as ve:
+        return jsonify({"ok": False, "error": str(ve)}), 400
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+    # If the artist was already monitored under a different old_id, cleanly replace it
+    replaced_monitor = False
+    try:
+        monitored_artists_raw, _ = load_monitored()
+        monitored_set = {str(a) for a in monitored_artists_raw} | set(MONITOR_CACHE.get("artists") or set())
+        if old_id and old_id != new_id and old_id in monitored_set:
+            with app.test_request_context("/api/monitor", method="POST", json={"kind": "artist", "target": old_id, "action": "remove"}):
+                api_monitor()
+            with app.test_request_context("/api/monitor", method="POST", json={"kind": "artist", "target": new_id, "action": "add"}):
+                api_monitor()
+            replaced_monitor = True
+    except Exception as e:
+        print(f"[api_library_artist_override] Monitor swap warning: {e}")
+
+    # Update artist name cache if Deezer name available
+    try:
+        from app_data.deezer import deezer_get
+        dz = deezer_get(f"/artist/{new_id}", timeout=5)
+        if dz and dz.get("name"):
+            nc = _load_artist_name_cache()
+            nc[new_id] = dz["name"]
+            _save_artist_name_cache(nc)
+    except Exception:
+        pass
+
+    return jsonify({
+        "ok": True,
+        "norm_name": norm_name,
+        "deezer_id": new_id,
+        "old_id": old_id,
+        "manual_override": True,
+        "replaced_monitor": replaced_monitor,
+    })
+
+
 @app.route("/api/monitor/by-name", methods=["POST"])
 @login_required
 def api_monitor_by_name():
@@ -1980,6 +2066,13 @@ def api_monitor_by_name():
         return jsonify({"ok": False, "error": "Missing artist name or ID"}), 400
     if action not in ("add", "remove"):
         return jsonify({"ok": False, "error": f"Unsupported action: {action}"}), 400
+
+    # Check persistent manual overrides first (never overridden by automatic matching)
+    if not deezer_id and artist_name:
+        overrides = load_artist_overrides()
+        ov = overrides.get(normalize_name(artist_name))
+        if ov:
+            deezer_id = str(ov)
 
     # Resolve Deezer artist ID if not already known
     if not deezer_id:

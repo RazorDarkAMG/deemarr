@@ -53,6 +53,14 @@ JS_KEYS = (
     "monitoring.error_occurred",
     "monitoring.monitoring_all_progress",
     "monitoring.monitor_all_done",
+    "monitoring.id_unresolved",
+    "monitoring.manual_verified",
+    "monitoring.fix_id",
+    "monitoring.override_select",
+    "monitoring.override_searching",
+    "monitoring.override_no_results",
+    "monitoring.override_saved",
+    "monitoring.override_fans",
 )
 
 

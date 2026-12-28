@@ -125,5 +125,17 @@
   "monitoring.go_scan_library": "Escanear biblioteca en Ajustes",
   "monitoring.remove_confirm": "¿Eliminar los artistas seleccionados del seguimiento?",
   "monitoring.removed_ok": "Eliminado del seguimiento",
-  "monitoring.error_occurred": "Ha ocurrido un error"
+  "monitoring.error_occurred": "Ha ocurrido un error",
+  "monitoring.id_unresolved": "ID sin resolver",
+  "monitoring.manual_verified": "Verificado",
+  "monitoring.fix_id": "Corregir",
+  "monitoring.override_modal_title": "Corregir ID de artista en Deezer",
+  "monitoring.override_direct_placeholder": "Pega el ID de Deezer (ej. 72566)",
+  "monitoring.override_save_id": "Guardar ID",
+  "monitoring.override_search_placeholder": "Buscar artista en Deezer...",
+  "monitoring.override_select": "Seleccionar",
+  "monitoring.override_searching": "Buscando en Deezer…",
+  "monitoring.override_no_results": "No se encontraron artistas en Deezer",
+  "monitoring.override_saved": "ID de Deezer actualizado a {id}",
+  "monitoring.override_fans": "{count} fans"
 }

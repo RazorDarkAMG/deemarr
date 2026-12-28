@@ -41,6 +41,8 @@ from .library_scanner import (
     get_library_status,
     is_album_in_library,
     annotate_albums_with_library,
+    load_artist_overrides,
+    save_artist_override,
 )
 from .i18n import (
     SUPPORTED_LANGUAGES,
@@ -122,6 +124,8 @@ __all__ = [
     'get_library_status',
     'is_album_in_library',
     'annotate_albums_with_library',
+    'load_artist_overrides',
+    'save_artist_override',
     # i18n
     'SUPPORTED_LANGUAGES',
     'SUPPORTED_LANGUAGE_CODES',

@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 
 from mutagen import File as MutagenFile
 
-from .constants import DEFAULT_MUSIC_DIR, LIBRARY_INDEX_PATH
+from .constants import DEFAULT_MUSIC_DIR, LIBRARY_INDEX_PATH, ARTIST_OVERRIDES_PATH
 
 AUDIO_EXTENSIONS = {".mp3", ".flac", ".m4a", ".ogg", ".wav"}
 
@@ -201,6 +201,16 @@ def scan_library(music_dir=None, index_path=LIBRARY_INDEX_PATH, update_live_stat
                 _SCAN_STATE["current_file"] = _short_rel_path(filepath, target_dir)
                 _SCAN_STATE["percent"] = pct
 
+    # Preserve previously cached deezer_id values and always prioritize manual overrides
+    existing_index = load_library_index(index_path)
+    existing_artists = existing_index.get("artists") or {}
+    overrides = load_artist_overrides()
+    for norm_artist, entry in artists_map.items():
+        if norm_artist in overrides:
+            entry["deezer_id"] = str(overrides[norm_artist])
+        elif norm_artist in existing_artists and existing_artists[norm_artist].get("deezer_id"):
+            entry["deezer_id"] = str(existing_artists[norm_artist]["deezer_id"])
+
     duration_ms = int((time.monotonic() - started) * 1000)
     finished_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -374,3 +384,62 @@ def annotate_albums_with_library(artist_name, albums, index=None):
             title = album.get("title") or ""
             album["in_library"] = is_album_in_library(artist_name, title, index=idx)
     return albums
+
+
+def load_artist_overrides(path=ARTIST_OVERRIDES_PATH):
+    """Load persistent manual artist -> Deezer ID overrides from /data/artist_overrides.json."""
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            cleaned = {}
+            for k, v in data.items():
+                norm = normalize_name(k)
+                sv = str(v or "").strip()
+                if norm and sv.isdigit():
+                    cleaned[norm] = int(sv)
+            return cleaned
+    except Exception:
+        pass
+    return {}
+
+
+def save_artist_override(artist_name, deezer_id, overrides_path=ARTIST_OVERRIDES_PATH, index_path=LIBRARY_INDEX_PATH):
+    """
+    Persist a manual Deezer artist ID override and sync library_index.json.
+    Returns (norm_name, new_id_str, old_id_str).
+    """
+    norm_name = normalize_name(artist_name)
+    new_id_str = str(deezer_id).strip()
+    if not norm_name or not new_id_str.isdigit():
+        raise ValueError("Invalid artist name or numeric Deezer ID")
+
+    overrides = load_artist_overrides(overrides_path)
+    old_id_str = str(overrides.get(norm_name) or "")
+    overrides[norm_name] = int(new_id_str)
+
+    os.makedirs(os.path.dirname(overrides_path), exist_ok=True)
+    tmp_ov = f"{overrides_path}.tmp"
+    with open(tmp_ov, "w", encoding="utf-8") as f:
+        json.dump(overrides, f, indent=2, ensure_ascii=False)
+    os.replace(tmp_ov, overrides_path)
+
+    # Also update cached deezer_id in library_index.json if present
+    if os.path.exists(index_path):
+        try:
+            idx = load_library_index(index_path)
+            entry = (idx.get("artists") or {}).get(norm_name)
+            if entry is not None:
+                if not old_id_str:
+                    old_id_str = str(entry.get("deezer_id") or "")
+                entry["deezer_id"] = new_id_str
+                tmp_idx = f"{index_path}.tmp"
+                with open(tmp_idx, "w", encoding="utf-8") as f:
+                    json.dump(idx, f, indent=2, ensure_ascii=False)
+                os.replace(tmp_idx, index_path)
+        except Exception as e:
+            print(f"[save_artist_override] Warning updating library_index.json: {e}")
+
+    return norm_name, new_id_str, old_id_str
