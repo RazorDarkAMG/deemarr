@@ -27,22 +27,24 @@
 }
 
 .stat-group {
-  display: flex;
-  gap: 2.75rem;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 1.15rem 1.75rem;
+  flex: 1 1 480px;
 }
 
 .stat-value {
-  font-size: 2.85rem;
+  font-size: 2.15rem;
   font-weight: 800;
-  line-height: 1;
-  margin-bottom: 0.35rem;
+  line-height: 1.05;
+  margin-bottom: 0.3rem;
   color: var(--dw-text);
+  white-space: nowrap;
 }
 
 .stat-label {
-  font-size: 0.94rem;
-  color: var(--dw-text);
+  font-size: 0.86rem;
+  color: var(--dw-text-muted);
   font-weight: 600;
 }
 
@@ -587,6 +589,11 @@
     <div class="stats-content">
       <div class="stat-group">
         <div class="stat-item">
+          <div class="stat-value" id="library-artist-count">{{ library_artists|length }}</div>
+          <div class="stat-label">{{ t('monitoring.library_artists') }}</div>
+        </div>
+
+        <div class="stat-item">
           <div class="stat-value" id="artist-count">{{ unified_artists|selectattr('is_monitored')|list|length }}</div>
           <div class="stat-label">{{ t('monitoring.artists_monitored') }}</div>
           <div class="stat-subtitle">{{ t('monitoring.monitoring_active') }}</div>
@@ -598,8 +605,18 @@
         </div>
 
         <div class="stat-item">
-          <div class="stat-value" id="library-artist-count">{{ library_artists|length }}</div>
-          <div class="stat-label">{{ t('monitoring.library_artists') }}</div>
+          <div class="stat-value" id="library-albums-count">{{ library_stats.albums }}</div>
+          <div class="stat-label">{{ t('library.albums') }}</div>
+        </div>
+
+        <div class="stat-item">
+          <div class="stat-value" id="library-tracks-count">{{ library_stats.tracks }}</div>
+          <div class="stat-label">{{ t('library.tracks') }}</div>
+        </div>
+
+        <div class="stat-item">
+          <div class="stat-value" id="library-disk-size">{{ library_stats.disk_formatted }}</div>
+          <div class="stat-label">{{ t('library.disk_space') }}</div>
         </div>
       </div>
 

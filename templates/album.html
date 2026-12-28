@@ -676,6 +676,45 @@
     height: 40px;
   }
 }
+
+.artist-avatar-link {
+  display: inline-block;
+  border-radius: 50%;
+  text-decoration: none;
+  transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.artist-avatar-link:hover {
+  transform: scale(1.06);
+  opacity: 0.95;
+}
+
+.album-in-library-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border-radius: 999px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.16);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+}
+
+.track-in-library-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.38);
+  white-space: nowrap;
+}
 </style>
 
 <!-- Skeleton Loader -->
@@ -720,7 +759,9 @@
     
     <div class="album-meta">
       {% if meta.artist.picture_medium or meta.artist.picture_big or meta.artist.picture %}
-      <img class="artist-picture" src="{{ meta.artist.picture_medium or meta.artist.picture_big or meta.artist.picture }}" alt="{{ meta.artist.name }}"/>
+      <a class="artist-avatar-link" href="{{ url_for('artist_page', aid=meta.artist.id) }}" title="{{ meta.artist.name }}">
+        <img class="artist-picture" src="{{ meta.artist.picture_medium or meta.artist.picture_big or meta.artist.picture }}" alt="{{ meta.artist.name }}"/>
+      </a>
       {% endif %}
       <div class="album-title">{{ meta.title }}</div>
       <div class="album-sub">
@@ -728,20 +769,24 @@
         • {{ meta.genre_id }} • {{ meta.release_date }}
       </div>
       <div class="album-actions">
+        {% if album_in_library %}
+        <span class="album-in-library-pill">✓ {{ t('album.already_in_library') }}</span>
+        {% else %}
         <button class="btn btn-red" 
           data-deezer-url="https://www.deezer.com/album/{{ meta.id }}"
           data-title="{{ meta.title }}"
           data-type="album"
           type="button">
-          Download Album
+          {{ t('album.download_album') }}
         </button>
+        {% endif %}
       </div>
     </div>
   </div>
 
   <div class="content-section tracks-section">
     <p class="fineprint">Touch track cover to hear a sample</p>
-    <h3 class="subhead">Tracks</h3>
+    <h3 class="subhead">{{ t('album.tracks') }}</h3>
 
     <div class="list">
       {% for t in meta.tracks.data %}
@@ -757,12 +802,16 @@
             <div class="sub">{{ meta.artist.name }}</div>
           </div>
           <div class="row-right">{{ (t.duration//60) }}:{{ "%02d"|format(t.duration%60) }}</div>
+          {% if t.in_library %}
+          <span class="track-in-library-pill">✓ {{ t('artist.in_library') }}</span>
+          {% else %}
           <button class="track-download-btn" 
             data-deezer-url="https://www.deezer.com/track/{{ t.id }}"
             data-title="{{ t.title }}"
             data-type="track"
             type="button" 
-            title="Download track">↓</button>
+            title="{{ t('artist.download') }}">↓</button>
+          {% endif %}
         </div>
       {% endfor %}
     </div>

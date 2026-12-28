@@ -1,7 +1,7 @@
 {
   "nav.home": "Accueil",
   "nav.genres": "Genres",
-  "nav.monitoring": "Suivi",
+  "nav.monitoring": "Bibliothèque",
   "nav.youtube": "YouTube",
   "nav.upload": "Importer",
   "nav.settings": "Paramètres",
@@ -163,5 +163,13 @@
   "monitoring.cron_saved": "Planification enregistrée",
   "monitoring.cron_started": "Vérification manuelle lancée",
   "monitoring.cron_already_running": "Une vérification est déjà en cours",
-  "monitoring.cron_invalid": "Expression cron invalide (5 champs attendus)"
+  "monitoring.cron_invalid": "Expression cron invalide (5 champs attendus)",
+  "artist.refresh_monitor": "Actualiser le suivi",
+  "album.already_in_library": "Déjà dans la bibliothèque",
+  "album.download_album": "Télécharger l'album",
+  "album.tracks": "Pistes",
+  "library.albums": "Albums",
+  "library.tracks": "Pistes",
+  "library.disk_space": "Espace disque",
+  "library.tracks_count": "{count} pistes"
 }

@@ -1,7 +1,7 @@
 {
   "nav.home": "Startseite",
   "nav.genres": "Genres",
-  "nav.monitoring": "Überwachung",
+  "nav.monitoring": "Bibliothek",
   "nav.youtube": "YouTube",
   "nav.upload": "Hochladen",
   "nav.settings": "Einstellungen",
@@ -163,5 +163,13 @@
   "monitoring.cron_saved": "Zeitplan gespeichert",
   "monitoring.cron_started": "Manuelle Prüfung gestartet",
   "monitoring.cron_already_running": "Eine Prüfung läuft bereits",
-  "monitoring.cron_invalid": "Ungültiger Cron-Ausdruck (5 Felder erwartet)"
+  "monitoring.cron_invalid": "Ungültiger Cron-Ausdruck (5 Felder erwartet)",
+  "artist.refresh_monitor": "Status aktualisieren",
+  "album.already_in_library": "Bereits in der Bibliothek",
+  "album.download_album": "Album herunterladen",
+  "album.tracks": "Titel",
+  "library.albums": "Alben",
+  "library.tracks": "Titel",
+  "library.disk_space": "Speicherplatz",
+  "library.tracks_count": "{count} Titel"
 }

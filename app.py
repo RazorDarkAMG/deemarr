@@ -39,8 +39,9 @@ from app_data import (
     get_recent_youtube_downloads, clear_download_history,
     # Library Scanner
     scan_library, start_library_scan, load_library_index, get_library_status,
-    is_album_in_library, annotate_albums_with_library,
-    load_artist_overrides, save_artist_override,
+    is_album_in_library, is_track_in_library, annotate_albums_with_library,
+    annotate_tracks_with_library, get_artist_library_stats, format_bytes,
+    compute_directory_size_bytes, load_artist_overrides, save_artist_override,
     # i18n
     SUPPORTED_LANGUAGES, SUPPORTED_LANGUAGE_CODES, get_current_language,
     translate, get_js_translations,
@@ -1088,6 +1089,21 @@ def monitoring_dashboard():
     cfg = load_cfg()
     cron_status = get_cron_status(scheduler, cfg)
 
+    lib_counts = lib_idx.get("counts") or {}
+    total_local_albums = int(lib_counts.get("albums") or sum(a["albums_count"] for a in library_artists))
+    total_local_tracks = int(lib_counts.get("tracks") or 0)
+    total_disk_bytes = int(lib_counts.get("size_bytes") or 0)
+    if total_disk_bytes == 0 and lib_idx.get("last_scan"):
+        music_dir = lib_idx.get("music_dir") or cfg.get("upload", {}).get("music_library_path") or DEFAULT_MUSIC_DIR
+        total_disk_bytes = compute_directory_size_bytes(music_dir)
+    lang = get_current_language(cfg)
+    library_stats = {
+        "albums": total_local_albums,
+        "tracks": total_local_tracks,
+        "size_bytes": total_disk_bytes,
+        "disk_formatted": format_bytes(total_disk_bytes, lang=lang),
+    }
+
     return render_template(
         "monitoring.html",
         artists=artists,
@@ -1095,6 +1111,7 @@ def monitoring_dashboard():
         library_artists=library_artists,
         unified_artists=unified_artists,
         library_scanned=bool(lib_idx.get("last_scan")),
+        library_stats=library_stats,
         cron_status=cron_status,
     )
 
@@ -1602,7 +1619,16 @@ def artist_page(aid):
     ensure_security_defaults(cfg)
 
     meta, albums, top, similar = deezer_get_artist(aid)
-    annotate_albums_with_library((meta or {}).get("name", ""), albums)
+    artist_name = (meta or {}).get("name", "")
+    lib_idx = load_library_index()
+    annotate_albums_with_library(artist_name, albums, index=lib_idx, artist_id=aid)
+    annotate_tracks_with_library(artist_name, top, index=lib_idx, artist_id=aid)
+    artist_lib_stats = get_artist_library_stats(artist_name, artist_id=aid, index=lib_idx)
+    artist_lib_size = (
+        format_bytes(artist_lib_stats["size_bytes"], lang=get_current_language(cfg))
+        if artist_lib_stats.get("size_bytes", 0) > 0
+        else ""
+    )
     bio_text = (meta or {}).get("bio", "")
     
     try:
@@ -1616,13 +1642,31 @@ def artist_page(aid):
         print(f"[artist_page] Error checking monitor state: {e}")
         is_monitored = False
         
-    return render_template("artist.html", meta=meta, albums=albums, top=top, similar=similar, bio=bio_text, is_monitored=is_monitored)
+    return render_template(
+        "artist.html",
+        meta=meta,
+        albums=albums,
+        top=top,
+        similar=similar,
+        bio=bio_text,
+        is_monitored=is_monitored,
+        artist_lib_stats=artist_lib_stats,
+        artist_lib_size=artist_lib_size,
+    )
 
 @app.route("/album/<aid>")
 def album_page(aid):
     meta = deezer_get_album(aid)
     similar = get_similar_albums_for_album(meta)
-    return render_template("album.html", meta=meta, similar_albums=similar)
+    lib_idx = load_library_index()
+    artist_obj = (meta or {}).get("artist") or {}
+    artist_name = artist_obj.get("name", "")
+    artist_id = artist_obj.get("id")
+    album_title = (meta or {}).get("title", "")
+    album_in_library = is_album_in_library(artist_name, album_title, index=lib_idx, artist_id=artist_id)
+    tracks = ((meta or {}).get("tracks") or {}).get("data") or []
+    annotate_tracks_with_library(artist_name, tracks, album_title=album_title, index=lib_idx, artist_id=artist_id)
+    return render_template("album.html", meta=meta, similar_albums=similar, album_in_library=album_in_library)
 
 @app.route("/playlist/<pid>")
 def playlist_page(pid):

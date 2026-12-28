@@ -1,7 +1,7 @@
 {
   "nav.home": "Home",
   "nav.genres": "Genres",
-  "nav.monitoring": "Monitoring",
+  "nav.monitoring": "Library",
   "nav.youtube": "YouTube",
   "nav.upload": "Upload",
   "nav.settings": "Settings",
@@ -163,5 +163,13 @@
   "monitoring.cron_saved": "Schedule saved",
   "monitoring.cron_started": "Manual check started",
   "monitoring.cron_already_running": "A check is already running",
-  "monitoring.cron_invalid": "Invalid cron expression (5 fields expected)"
+  "monitoring.cron_invalid": "Invalid cron expression (5 fields expected)",
+  "artist.refresh_monitor": "Refresh monitor state",
+  "album.already_in_library": "Already in library",
+  "album.download_album": "Download Album",
+  "album.tracks": "Tracks",
+  "library.albums": "Albums",
+  "library.tracks": "Tracks",
+  "library.disk_space": "Disk space",
+  "library.tracks_count": "{count} tracks"
 }

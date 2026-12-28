@@ -20,6 +20,7 @@ AUDIO_EXTENSIONS = {".mp3", ".flac", ".m4a", ".ogg", ".wav"}
 _PUNCT_RE = re.compile(r"[^\w\s]", re.UNICODE)
 _SPACE_RE = re.compile(r"\s+")
 _YEAR_RE = re.compile(r"(\d{4})")
+_LEADING_TRACK_NUM_RE = re.compile(r"^\s*\d{1,3}\s*[-._)]\s*")
 
 _SCAN_LOCK = threading.Lock()
 _SCAN_STATE = {
@@ -69,10 +70,11 @@ def _first_tag(tags, *keys):
 
 
 def _read_audio_tags(filepath, music_dir):
-    """Read local tags in read-only mode, falling back to folder structure if missing."""
+    """Read local tags in read-only mode, falling back to folder/file names if missing."""
     artist = ""
     album = ""
     year = ""
+    title = ""
 
     try:
         audio = MutagenFile(filepath, easy=True)
@@ -80,6 +82,7 @@ def _read_audio_tags(filepath, music_dir):
             tags = audio.tags
             artist = _first_tag(tags, "albumartist", "artist")
             album = _first_tag(tags, "album")
+            title = _first_tag(tags, "title")
             raw_date = _first_tag(tags, "date", "year", "originaldate")
             if raw_date:
                 m = _YEAR_RE.search(raw_date)
@@ -103,7 +106,11 @@ def _read_audio_tags(filepath, music_dir):
         except Exception:
             pass
 
-    return artist.strip(), album.strip(), year
+    if not title:
+        stem = os.path.splitext(os.path.basename(filepath))[0]
+        title = _LEADING_TRACK_NUM_RE.sub("", stem).strip()
+
+    return artist.strip(), album.strip(), year, title.strip()
 
 
 def _empty_index(music_dir=DEFAULT_MUSIC_DIR):
@@ -111,7 +118,7 @@ def _empty_index(music_dir=DEFAULT_MUSIC_DIR):
         "last_scan": None,
         "music_dir": music_dir,
         "duration_ms": 0,
-        "counts": {"artists": 0, "albums": 0, "tracks": 0},
+        "counts": {"artists": 0, "albums": 0, "tracks": 0, "size_bytes": 0},
         "artists": {},
     }
 
@@ -167,17 +174,28 @@ def scan_library(music_dir=None, index_path=LIBRARY_INDEX_PATH, update_live_stat
     artists_map = {}
     album_count = 0
     track_count = 0
+    total_size_bytes = 0
 
     for idx, filepath in enumerate(audio_files, start=1):
-        artist_raw, album_raw, year = _read_audio_tags(filepath, target_dir)
+        try:
+            file_size = os.path.getsize(filepath)
+        except OSError:
+            file_size = 0
+        total_size_bytes += file_size
+
+        artist_raw, album_raw, year, title_raw = _read_audio_tags(filepath, target_dir)
         norm_artist = normalize_name(artist_raw)
         norm_album = normalize_name(album_raw)
+        norm_title = normalize_name(title_raw)
         if norm_artist:
             track_count += 1
             artist_entry = artists_map.setdefault(
                 norm_artist,
-                {"name": artist_raw, "albums": {}},
+                {"name": artist_raw, "albums": {}, "tracks_count": 0, "size_bytes": 0},
             )
+            artist_entry["tracks_count"] += 1
+            artist_entry["size_bytes"] += file_size
+
             if norm_album:
                 album_entry = artist_entry["albums"].get(norm_album)
                 if album_entry is None:
@@ -185,12 +203,17 @@ def scan_library(music_dir=None, index_path=LIBRARY_INDEX_PATH, update_live_stat
                         "title": album_raw,
                         "year": year,
                         "tracks": 1,
+                        "size_bytes": file_size,
+                        "track_titles": [norm_title] if norm_title else [],
                     }
                     album_count += 1
                 else:
                     album_entry["tracks"] += 1
+                    album_entry["size_bytes"] = int(album_entry.get("size_bytes", 0)) + file_size
                     if year and not album_entry.get("year"):
                         album_entry["year"] = year
+                    if norm_title and norm_title not in album_entry["track_titles"]:
+                        album_entry["track_titles"].append(norm_title)
 
         if update_live_state:
             pct = int((idx / total_files) * 100) if total_files else 100
@@ -222,6 +245,7 @@ def scan_library(music_dir=None, index_path=LIBRARY_INDEX_PATH, update_live_stat
             "artists": len(artists_map),
             "albums": album_count,
             "tracks": track_count,
+            "size_bytes": total_size_bytes,
         },
         "artists": artists_map,
     }
@@ -359,22 +383,112 @@ def get_library_status(index_path=LIBRARY_INDEX_PATH):
     }
 
 
-def is_album_in_library(artist_name, album_title, index=None):
-    """Check whether (artist_name, album_title) exists in the local library index."""
+def format_bytes(num_bytes, lang="en"):
+    """Format a byte count cleanly into Mo/Go/To (fr) or MB/GB/TB."""
+    try:
+        val = float(num_bytes or 0)
+    except (TypeError, ValueError):
+        val = 0.0
+    if val < 0:
+        val = 0.0
+
+    is_fr = str(lang or "en").strip().lower().startswith("fr")
+    tb_unit = "To" if is_fr else "TB"
+    gb_unit = "Go" if is_fr else "GB"
+    mb_unit = "Mo" if is_fr else "MB"
+
+    tb = 1024 ** 4
+    gb = 1024 ** 3
+    mb = 1024 ** 2
+
+    if val >= tb:
+        return f"{val / tb:.2f} {tb_unit}"
+    if val >= gb:
+        return f"{val / gb:.1f} {gb_unit}"
+    if val >= mb:
+        return f"{val / mb:.0f} {mb_unit}"
+    return f"0 {gb_unit}"
+
+
+def compute_directory_size_bytes(target_dir):
+    """Lightweight read-only sum of audio file sizes in target_dir (never raises)."""
+    total = 0
+    if not target_dir or not os.path.isdir(target_dir):
+        return 0
+    try:
+        for root, dirs, files in os.walk(target_dir):
+            dirs[:] = [d for d in dirs if not d.startswith(".")]
+            for fn in files:
+                if fn.startswith("."):
+                    continue
+                if os.path.splitext(fn)[1].lower() in AUDIO_EXTENSIONS:
+                    try:
+                        total += os.path.getsize(os.path.join(root, fn))
+                    except OSError:
+                        pass
+    except Exception:
+        return 0
+    return total
+
+
+def _find_artist_entry(idx, artist_name="", artist_id=None):
+    """Locate an artist entry in library_index by normalized name or cached deezer_id."""
+    artists = (idx or {}).get("artists") or {}
     norm_artist = normalize_name(artist_name)
+    if norm_artist and norm_artist in artists:
+        return artists[norm_artist]
+    if artist_id is not None and str(artist_id).strip():
+        sid = str(artist_id).strip()
+        for entry in artists.values():
+            if str(entry.get("deezer_id") or "").strip() == sid:
+                return entry
+    return None
+
+
+def is_album_in_library(artist_name, album_title, index=None, artist_id=None):
+    """Check whether (artist_name, album_title) exists in the local library index."""
     norm_album = normalize_name(album_title)
-    if not norm_artist or not norm_album:
+    if not norm_album:
         return False
 
     idx = index if index is not None else load_library_index()
-    artist_entry = (idx.get("artists") or {}).get(norm_artist)
+    artist_entry = _find_artist_entry(idx, artist_name=artist_name, artist_id=artist_id)
     if not artist_entry:
         return False
 
     return norm_album in (artist_entry.get("albums") or {})
 
 
-def annotate_albums_with_library(artist_name, albums, index=None):
+def is_track_in_library(artist_name, track_title, album_title=None, index=None, artist_id=None):
+    """Check whether a track exists in the local library index."""
+    idx = index if index is not None else load_library_index()
+    artist_entry = _find_artist_entry(idx, artist_name=artist_name, artist_id=artist_id)
+    if not artist_entry:
+        return False
+
+    albums = artist_entry.get("albums") or {}
+    norm_track = normalize_name(track_title)
+    norm_album = normalize_name(album_title) if album_title else ""
+
+    if norm_album and norm_album in albums:
+        alb_entry = albums[norm_album]
+        titles = alb_entry.get("track_titles")
+        if titles:
+            if norm_track and any(norm_track == t or norm_track in t or t in norm_track for t in titles if t):
+                return True
+            return False
+        # Legacy scan index (album exists locally, per-track titles weren't stored yet)
+        return True
+
+    if norm_track:
+        for alb_entry in albums.values():
+            titles = alb_entry.get("track_titles") or []
+            if any(norm_track == t or norm_track in t or t in norm_track for t in titles if t):
+                return True
+    return False
+
+
+def annotate_albums_with_library(artist_name, albums, index=None, artist_id=None):
     """Mark each Deezer album dict with 'in_library': True/False."""
     if not albums:
         return albums
@@ -382,8 +496,45 @@ def annotate_albums_with_library(artist_name, albums, index=None):
     for album in albums:
         if isinstance(album, dict):
             title = album.get("title") or ""
-            album["in_library"] = is_album_in_library(artist_name, title, index=idx)
+            album["in_library"] = is_album_in_library(artist_name, title, index=idx, artist_id=artist_id)
     return albums
+
+
+def annotate_tracks_with_library(artist_name, tracks, album_title=None, index=None, artist_id=None):
+    """Mark each Deezer track dict with 'in_library': True/False."""
+    if not tracks:
+        return tracks
+    idx = index if index is not None else load_library_index()
+    for tr in tracks:
+        if isinstance(tr, dict):
+            title = tr.get("title") or ""
+            tr_album = album_title or ((tr.get("album") or {}).get("title") if isinstance(tr.get("album"), dict) else "")
+            tr["in_library"] = is_track_in_library(
+                artist_name,
+                title,
+                album_title=tr_album,
+                index=idx,
+                artist_id=artist_id,
+            )
+    return tracks
+
+
+def get_artist_library_stats(artist_name, artist_id=None, index=None):
+    """Return local library counts and disk size for a single artist."""
+    idx = index if index is not None else load_library_index()
+    entry = _find_artist_entry(idx, artist_name=artist_name, artist_id=artist_id)
+    if not entry:
+        return {"in_library": False, "albums_count": 0, "tracks_count": 0, "size_bytes": 0}
+
+    albums = entry.get("albums") or {}
+    tracks_count = int(entry.get("tracks_count") or sum(int(a.get("tracks") or 0) for a in albums.values()))
+    size_bytes = int(entry.get("size_bytes") or sum(int(a.get("size_bytes") or 0) for a in albums.values()))
+    return {
+        "in_library": True,
+        "albums_count": len(albums),
+        "tracks_count": tracks_count,
+        "size_bytes": size_bytes,
+    }
 
 
 def load_artist_overrides(path=ARTIST_OVERRIDES_PATH):
