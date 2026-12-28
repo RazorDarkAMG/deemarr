@@ -1,27 +1,379 @@
-{% extends "base.html" %}
-{% block content %}
-<div style="max-width:360px;margin:60px auto;background:#121212;border:1px solid #1f1f1f;border-radius:12px;padding:18px;">
-  <h3 style="margin:0 0 12px 0;">Sign in</h3>
-  <form method="post">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <div style="margin-bottom:10px;">
-      <label>Username</label><br>
-      <input name="username" style="width:100%;padding:8px;background:#0b0b0b;border:1px solid #2b2b2b;border-radius:8px;color:#eee">
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="csrf-token" content="{{ csrf_token() }}"/>
+  <title>DeemonWeb - Sign in</title>
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='css/icons/icon-256.png') }}"/>
+  <link rel="shortcut icon" type="image/png" href="{{ url_for('static', filename='css/icons/icon-256.png') }}"/>
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='css/icons/icon-256.png') }}"/>
+
+  <style>
+    :root {
+      --primary: #dc2626;
+      --primary-light: #fca5a5;
+      --secondary: #3b82f6;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --bg-dark: #0a0a0a;
+      --bg-card: rgba(26, 26, 26, 0.92);
+      --bg-input: #0f0f0f;
+      --text: #ffffff;
+      --text-muted: #888888;
+      --border: #2a2a2a;
+      --shadow: rgba(0, 0, 0, 0.55);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg-dark);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    /* Animated Background (matching /welcome) */
+    .login-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .particle {
+      position: absolute;
+      width: 6px;
+      height: 6px;
+      background: var(--primary);
+      border-radius: 50%;
+      opacity: 0.7;
+      animation: float 6s ease-in-out infinite;
+    }
+
+    .particle:nth-child(1) {
+      top: 20%;
+      left: 10%;
+      animation-delay: 0s;
+      animation-duration: 6s;
+    }
+
+    .particle:nth-child(2) {
+      top: 60%;
+      left: 20%;
+      animation-delay: 2s;
+      animation-duration: 8s;
+      background: var(--secondary);
+    }
+
+    .particle:nth-child(3) {
+      top: 40%;
+      right: 30%;
+      animation-delay: 4s;
+      animation-duration: 7s;
+      background: var(--success);
+    }
+
+    .particle:nth-child(4) {
+      bottom: 30%;
+      left: 70%;
+      animation-delay: 1s;
+      animation-duration: 9s;
+      background: var(--warning);
+    }
+
+    .particle:nth-child(5) {
+      top: 80%;
+      right: 20%;
+      animation-delay: 3s;
+      animation-duration: 5s;
+      background: #8b5cf6;
+    }
+
+    @keyframes float {
+      0%, 100% {
+        transform: translateY(0px) scale(1);
+        opacity: 0.7;
+      }
+      50% {
+        transform: translateY(-30px) scale(1.2);
+        opacity: 1;
+      }
+    }
+
+    .wave {
+      position: absolute;
+      width: 200%;
+      height: 200%;
+      background: conic-gradient(from 0deg, transparent, var(--primary), transparent);
+      opacity: 0.03;
+      animation: rotate 20s linear infinite;
+    }
+
+    .wave1 {
+      animation-duration: 20s;
+      top: -50%;
+      left: -50%;
+    }
+
+    .wave2 {
+      animation-duration: 30s;
+      animation-direction: reverse;
+      top: -75%;
+      left: -75%;
+      background: conic-gradient(from 0deg, transparent, var(--secondary), transparent);
+    }
+
+    .wave3 {
+      animation-duration: 40s;
+      top: -100%;
+      left: -100%;
+      background: conic-gradient(from 0deg, transparent, #8b5cf6, transparent);
+    }
+
+    @keyframes rotate {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* Login Card */
+    .login-card {
+      position: relative;
+      z-index: 1;
+      background: var(--bg-card);
+      border-radius: 20px;
+      padding: 40px 36px;
+      max-width: 440px;
+      width: 100%;
+      box-shadow: 0 20px 60px var(--shadow);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      animation: scaleIn 0.5s ease-out both;
+    }
+
+    @keyframes scaleIn {
+      0% {
+        opacity: 0;
+        transform: translateY(12px) scale(0.97);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .login-brand {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 24px;
+    }
+
+    .login-brand img {
+      height: 60px;
+      width: auto;
+      max-width: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .login-header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    .login-title {
+      font-size: 1.85rem;
+      font-weight: 700;
+      margin: 0 0 6px 0;
+      background: linear-gradient(135deg, var(--text), var(--primary-light));
+      background-clip: text;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .login-subtitle {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+      margin: 0;
+    }
+
+    .error-banner {
+      background: rgba(220, 38, 38, 0.12);
+      border: 1px solid rgba(220, 38, 38, 0.4);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 20px;
+      color: var(--primary-light);
+      font-size: 0.92rem;
+      text-align: center;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    .form-group label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 600;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 14px 15px;
+      background: var(--bg-input);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      color: var(--text);
+      font-size: 1rem;
+      transition: all 0.25s ease;
+    }
+
+    .form-control:focus {
+      outline: none;
+      border-color: var(--primary);
+      box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.14);
+      transform: translateY(-1px);
+    }
+
+    .form-control::placeholder {
+      color: var(--text-muted);
+    }
+
+    .btn-submit {
+      width: 100%;
+      margin-top: 8px;
+      padding: 14px 24px;
+      border: none;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 1rem;
+      color: #ffffff;
+      background: linear-gradient(135deg, var(--primary), #ef4444);
+      cursor: pointer;
+      transition: all 0.25s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-submit:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px rgba(220, 38, 38, 0.35);
+    }
+
+    .btn-submit:active {
+      transform: translateY(0);
+    }
+
+    @media (max-width: 480px) {
+      .login-card {
+        padding: 32px 22px;
+        border-radius: 16px;
+      }
+
+      .login-brand img {
+        height: 50px;
+      }
+
+      .login-title {
+        font-size: 1.6rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="login-bg" aria-hidden="true">
+    <div class="particle"></div>
+    <div class="particle"></div>
+    <div class="particle"></div>
+    <div class="particle"></div>
+    <div class="particle"></div>
+    <div class="wave wave1"></div>
+    <div class="wave wave2"></div>
+    <div class="wave wave3"></div>
+  </div>
+
+  <main class="login-card">
+    <div class="login-brand">
+      <img src="{{ url_for('static', filename='images/logo-banner.png') }}" alt="DeemonWeb"/>
     </div>
-    <div style="margin-bottom:16px;">
-      <label>Password</label><br>
-      <input name="password" type="password" style="width:100%;padding:8px;background:#0b0b0b;border:1px solid #2b2b2b;border-radius:8px;color:#eee">
-    
+
+    <div class="login-header">
+      <h1 class="login-title">Welcome back</h1>
+      <p class="login-subtitle">Sign in to continue to DeemonWeb</p>
     </div>
-    {% if twofa_on %}
-    <div style="margin-bottom:16px;">
-      <label>Authenticator code</label><br>
-      <input name="otp" inputmode="numeric" autocomplete="one-time-code" style="width:100%;padding:8px;background:#0b0b0b;border:1px solid #2b2b2b;border-radius:8px;color:#eee">
-    </div>
+
+    {% if error %}
+    <div class="error-banner" role="alert">{{ error }}</div>
     {% endif %}
-    {% if error %}<div class="badge" style="background:#7f1d1d;margin-bottom:10px;">{{ error }}</div>{% endif %}
-    <button class="btn btn-green" type="submit">Login</button>
-    <a class="btn" href="{{ url_for('home') }}" style="margin-left:8px;">Cancel</a>
-  </form>
-</div>
-{% endblock %}
+
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="form-group">
+        <label for="username">Username</label>
+        <input
+          type="text"
+          id="username"
+          name="username"
+          class="form-control"
+          placeholder="Enter your username"
+          autocomplete="username"
+          required
+          autofocus
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input
+          type="password"
+          id="password"
+          name="password"
+          class="form-control"
+          placeholder="Enter your password"
+          autocomplete="current-password"
+          required
+        />
+      </div>
+
+      {% if twofa_enabled or twofa_on %}
+      <div class="form-group">
+        <label for="otp">Authenticator code</label>
+        <input
+          type="text"
+          id="otp"
+          name="otp"
+          class="form-control"
+          placeholder="6-digit code"
+          inputmode="numeric"
+          autocomplete="one-time-code"
+          required
+        />
+      </div>
+      {% endif %}
+
+      <button class="btn-submit" type="submit">Sign in</button>
+    </form>
+  </main>
+</body>
+</html>
