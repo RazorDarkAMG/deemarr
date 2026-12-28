@@ -930,14 +930,44 @@ def cleanup_uploads():
 @app.route("/monitoring")
 @login_required
 def monitoring_dashboard():
-    """Monitor Dashboard - manage monitored artists and playlists"""
+    """Monitor Dashboard - manage monitored artists, playlists, and scanned local library artists"""
     if not config_exists():
         return redirect(url_for("welcome"))
-    
-    # Load artists from CSV file
+
     artists, playlists = load_artists_from_csv()
-    
-    return render_template("monitoring.html", artists=artists, playlists=playlists)
+
+    # Cross-reference with scanned local library index (/data/library_index.json)
+    from app_data.library_scanner import normalize_name
+    lib_idx = load_library_index()
+    monitored_ids = {str(a.get("id")) for a in artists if a.get("id")}
+    monitored_artists_raw, _ = load_monitored()
+    monitored_ids.update(str(a) for a in monitored_artists_raw if a)
+    monitored_names_norm = {normalize_name(a.get("name", "")) for a in artists if a.get("name")}
+
+    library_artists = []
+    for norm_name, entry in sorted(
+        (lib_idx.get("artists") or {}).items(),
+        key=lambda kv: (kv[1].get("name") or kv[0]).lower(),
+    ):
+        display_name = entry.get("name") or norm_name
+        albums_dict = entry.get("albums") or {}
+        deezer_id = str(entry.get("deezer_id") or "").strip()
+        is_mon = (bool(deezer_id) and deezer_id in monitored_ids) or (norm_name in monitored_names_norm)
+        library_artists.append({
+            "norm_name": norm_name,
+            "name": display_name,
+            "albums_count": len(albums_dict),
+            "deezer_id": deezer_id,
+            "is_monitored": is_mon,
+        })
+
+    return render_template(
+        "monitoring.html",
+        artists=artists,
+        playlists=playlists,
+        library_artists=library_artists,
+        library_scanned=bool(lib_idx.get("last_scan")),
+    )
 
 @app.route("/genres")
 def genres_home():
@@ -1858,6 +1888,73 @@ def api_refresh_cache():
     cfg = load_cfg()
     prewarm_cache(cfg)
     return jsonify({"ok": True, "refreshed_at": datetime.now().isoformat(timespec="seconds")})
+
+@app.route("/api/monitor/by-name", methods=["POST"])
+@login_required
+def api_monitor_by_name():
+    """Resolve a local library artist name to a Deezer ID (if needed) and add/remove monitoring."""
+    from app_data.deezer import deezer_get
+    from app_data.library_scanner import normalize_name
+    from app_data.constants import LIBRARY_INDEX_PATH
+
+    data = request.json or {}
+    artist_name = (data.get("name") or "").strip()
+    deezer_id = str(data.get("deezer_id") or "").strip()
+    action = (data.get("action") or "add").strip().lower()
+
+    if not artist_name and not deezer_id:
+        return jsonify({"ok": False, "error": "Missing artist name or ID"}), 400
+    if action not in ("add", "remove"):
+        return jsonify({"ok": False, "error": f"Unsupported action: {action}"}), 400
+
+    # Resolve Deezer artist ID if not already known
+    if not deezer_id:
+        try:
+            res = deezer_get("/search/artist", params={"q": artist_name, "limit": 5}, timeout=8)
+            candidates = (res or {}).get("data") or []
+            target_norm = normalize_name(artist_name)
+            chosen = None
+            for cand in candidates:
+                if normalize_name(cand.get("name", "")) == target_norm:
+                    chosen = cand
+                    break
+            if chosen is None and candidates:
+                chosen = candidates[0]
+            if not chosen or not chosen.get("id"):
+                return jsonify({"ok": False, "error": f"Artist not found on Deezer: {artist_name}"}), 404
+            deezer_id = str(chosen["id"])
+
+            # Cache resolved deezer_id in library_index.json for future fast toggles
+            try:
+                lib_idx = load_library_index()
+                if target_norm in (lib_idx.get("artists") or {}):
+                    lib_idx["artists"][target_norm]["deezer_id"] = deezer_id
+                    tmp = f"{LIBRARY_INDEX_PATH}.tmp"
+                    with open(tmp, "w", encoding="utf-8") as f:
+                        import json
+                        json.dump(lib_idx, f, indent=2, ensure_ascii=False)
+                    os.replace(tmp, LIBRARY_INDEX_PATH)
+            except Exception as cache_err:
+                print(f"[api_monitor_by_name] Failed to cache deezer_id: {cache_err}")
+        except Exception as e:
+            print(f"[api_monitor_by_name] Deezer lookup failed for '{artist_name}': {e}")
+            return jsonify({"ok": False, "error": f"Deezer lookup failed for {artist_name}: {str(e)}"}), 502
+
+    # Reuse /api/monitor logic via internal call
+    with app.test_request_context(
+        "/api/monitor",
+        method="POST",
+        json={"kind": "artist", "target": deezer_id, "action": action},
+    ):
+        resp = api_monitor()
+    if isinstance(resp, tuple):
+        response_obj, status_code = resp
+    else:
+        response_obj, status_code = resp, 200
+    payload = response_obj.get_json(silent=True) or {}
+    payload["deezer_id"] = deezer_id
+    return jsonify(payload), status_code
+
 
 @app.route("/api/monitor", methods=["POST"])
 def api_monitor():

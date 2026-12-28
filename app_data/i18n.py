@@ -43,6 +43,16 @@ JS_KEYS = (
     "settings.files",
     "settings.scan_already_running",
     "settings.scan_failed",
+    "monitoring.remove",
+    "monitoring.no_artists_found",
+    "monitoring.try_different_search",
+    "monitoring.no_artists_monitored",
+    "monitoring.page_of",
+    "monitoring.albums_count",
+    "monitoring.removed_ok",
+    "monitoring.error_occurred",
+    "monitoring.monitoring_all_progress",
+    "monitoring.monitor_all_done",
 )
 
 

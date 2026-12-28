@@ -585,6 +585,28 @@ button.pill-btn:hover,
 /* ==========================================================================
    Dark Theme Custom Scrollbars (Global & Horizontal Carousels)
    ========================================================================== */
+select,
+select.form-control,
+select.sort-button {
+  color-scheme: dark;
+  background-color: #18181b !important;
+  color: #f4f4f5 !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 10px;
+}
+
+select:focus,
+select.sort-button:focus {
+  outline: none;
+  border-color: var(--dw-primary) !important;
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18);
+}
+
+select option {
+  background-color: #18181b;
+  color: #f4f4f5;
+}
+
 * {
   scrollbar-width: thin;
   scrollbar-color: rgba(255, 255, 255, 0.22) transparent;
