@@ -6,7 +6,9 @@ document.addEventListener('DOMContentLoaded', function() {
   const closeBtn = document.getElementById('closeMetadataRulesBtn');
   const modalTitle = document.getElementById('metaModalTitle');
   const genreInput = document.getElementById('metaCustomGenre');
-  const genresDatalist = document.getElementById('localGenresDatalist');
+  const genreCombobox = document.getElementById('metaGenreCombobox');
+  const genreToggleBtn = document.getElementById('metaGenreDropdownToggle');
+  const genreDropdown = document.getElementById('metaGenreDropdown');
   const forceCheckbox = document.getElementById('metaForceAlbumArtist');
   const albumArtistInput = document.getElementById('metaCustomAlbumArtist');
   const statusBox = document.getElementById('metaRulesStatus');
@@ -17,6 +19,8 @@ document.addEventListener('DOMContentLoaded', function() {
   let currentArtistKey = openBtn ? (openBtn.getAttribute('data-artist-key') || '').trim() : '';
   let currentArtistName = openBtn ? (openBtn.getAttribute('data-artist-name') || '').trim() : '';
   let currentOnSaved = null;
+  let availableGenres = Array.isArray(window.__LIBRARY_GENRES__) ? window.__LIBRARY_GENRES__.slice() : [];
+  let activeOptionIdx = -1;
 
   function t(key, fallback, vars) {
     let text = (window.I18N && window.I18N[key]) || fallback;
@@ -62,6 +66,89 @@ document.addEventListener('DOMContentLoaded', function() {
     };
   }
 
+  function mergeGenres(list) {
+    const byLower = new Map();
+    const add = (g) => {
+      const clean = String(g || '').trim();
+      if (!clean) return;
+      const low = clean.toLowerCase();
+      if (!byLower.has(low)) byLower.set(low, clean);
+    };
+    if (Array.isArray(list)) list.forEach(add);
+    availableGenres.forEach(add);
+    availableGenres = Array.from(byLower.values()).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+    window.__LIBRARY_GENRES__ = availableGenres.slice();
+  }
+
+  function closeGenreDropdown() {
+    if (!genreDropdown) return;
+    genreDropdown.hidden = true;
+    activeOptionIdx = -1;
+    if (genreInput) genreInput.setAttribute('aria-expanded', 'false');
+  }
+
+  function renderGenreDropdown(filterText) {
+    if (!genreDropdown) return;
+    const currentVal = (genreInput?.value || '').trim().toLowerCase();
+    const q = (filterText || '').trim().toLowerCase();
+    const items = q
+      ? availableGenres.filter(g => g.toLowerCase().includes(q))
+      : availableGenres;
+
+    genreDropdown.innerHTML = '';
+    activeOptionIdx = -1;
+
+    if (!items.length) {
+      const empty = document.createElement('div');
+      empty.className = 'meta-combobox-empty';
+      empty.textContent = availableGenres.length
+        ? 'Aucun genre correspondant — tapez librement un nouveau genre'
+        : 'Aucun genre indexé — tapez librement un nouveau genre';
+      genreDropdown.appendChild(empty);
+    } else {
+      items.forEach(g => {
+        const opt = document.createElement('button');
+        opt.type = 'button';
+        opt.className = 'meta-combobox-option';
+        opt.setAttribute('role', 'option');
+        const isSelected = g.toLowerCase() === currentVal && currentVal !== '';
+        if (isSelected) {
+          opt.classList.add('is-selected');
+          opt.setAttribute('aria-selected', 'true');
+        }
+        const label = document.createElement('span');
+        label.textContent = g;
+        opt.appendChild(label);
+        if (isSelected) {
+          const check = document.createElement('span');
+          check.textContent = '✓';
+          opt.appendChild(check);
+        }
+        opt.addEventListener('mousedown', (ev) => {
+          ev.preventDefault();
+          if (genreInput) {
+            genreInput.value = g;
+            genreInput.focus();
+          }
+          closeGenreDropdown();
+        });
+        genreDropdown.appendChild(opt);
+      });
+    }
+
+    genreDropdown.hidden = false;
+    if (genreInput) genreInput.setAttribute('aria-expanded', 'true');
+  }
+
+  function highlightOption(delta) {
+    if (!genreDropdown || genreDropdown.hidden) return;
+    const opts = Array.from(genreDropdown.querySelectorAll('.meta-combobox-option'));
+    if (!opts.length) return;
+    activeOptionIdx = (activeOptionIdx + delta + opts.length) % opts.length;
+    opts.forEach((el, idx) => el.classList.toggle('is-active', idx === activeOptionIdx));
+    opts[activeOptionIdx].scrollIntoView({ block: 'nearest' });
+  }
+
   async function loadRulesAndGenres() {
     clearStatus();
     if (!currentArtistKey) return;
@@ -79,13 +166,11 @@ document.addEventListener('DOMContentLoaded', function() {
         }
         syncAlbumArtistInput();
 
-        if (genresDatalist && Array.isArray(data.genres)) {
-          genresDatalist.innerHTML = '';
-          data.genres.forEach(g => {
-            const opt = document.createElement('option');
-            opt.value = g;
-            genresDatalist.appendChild(opt);
-          });
+        if (Array.isArray(data.genres)) {
+          mergeGenres(data.genres);
+          if (genreDropdown && !genreDropdown.hidden) {
+            renderGenreDropdown('');
+          }
         }
       }
     } catch (_) {
@@ -99,10 +184,14 @@ document.addEventListener('DOMContentLoaded', function() {
       currentArtistName = String(opts.artistName || opts.artistKey || '').trim();
       currentOnSaved = typeof opts.onSaved === 'function' ? opts.onSaved : null;
     }
+    if (Array.isArray(window.__LIBRARY_GENRES__)) {
+      mergeGenres(window.__LIBRARY_GENRES__);
+    }
     if (modalTitle) {
       modalTitle.textContent = currentArtistName ? `${baseTitle} — ${currentArtistName}` : baseTitle;
     }
     if (genreInput) genreInput.value = '';
+    closeGenreDropdown();
     if (albumArtistInput) {
       albumArtistInput.value = currentArtistName;
       albumArtistInput.placeholder = currentArtistName;
@@ -112,10 +201,54 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   function closeModal() {
+    closeGenreDropdown();
     modal.hidden = true;
   }
 
   window.openMetadataRulesModal = openModal;
+
+  if (genreToggleBtn) {
+    genreToggleBtn.addEventListener('click', function(e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (genreDropdown && !genreDropdown.hidden) {
+        closeGenreDropdown();
+      } else {
+        // Always show ALL available genres when clicking the dropdown arrow
+        renderGenreDropdown('');
+        if (genreInput) genreInput.focus();
+      }
+    });
+  }
+
+  if (genreInput) {
+    genreInput.addEventListener('input', function() {
+      renderGenreDropdown(genreInput.value);
+    });
+    genreInput.addEventListener('keydown', function(e) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (genreDropdown && genreDropdown.hidden) {
+          renderGenreDropdown('');
+        } else {
+          highlightOption(1);
+        }
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (genreDropdown && !genreDropdown.hidden) highlightOption(-1);
+      } else if (e.key === 'Enter' && genreDropdown && !genreDropdown.hidden && activeOptionIdx >= 0) {
+        e.preventDefault();
+        const opts = genreDropdown.querySelectorAll('.meta-combobox-option');
+        if (opts[activeOptionIdx]) opts[activeOptionIdx].dispatchEvent(new MouseEvent('mousedown'));
+      }
+    });
+  }
+
+  document.addEventListener('click', function(e) {
+    if (genreCombobox && genreDropdown && !genreDropdown.hidden && !genreCombobox.contains(e.target)) {
+      closeGenreDropdown();
+    }
+  });
 
   if (openBtn) {
     openBtn.addEventListener('click', function() {
@@ -130,7 +263,13 @@ document.addEventListener('DOMContentLoaded', function() {
     if (e.target === modal) closeModal();
   });
   document.addEventListener('keydown', function(e) {
-    if (e.key === 'Escape' && !modal.hidden) closeModal();
+    if (e.key === 'Escape' && !modal.hidden) {
+      if (genreDropdown && !genreDropdown.hidden) {
+        closeGenreDropdown();
+      } else {
+        closeModal();
+      }
+    }
   });
 
   if (forceCheckbox) {
@@ -138,6 +277,9 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   function notifySaved(rule) {
+    if (rule && rule.custom_genre) {
+      mergeGenres([rule.custom_genre]);
+    }
     if (typeof currentOnSaved === 'function') {
       try {
         currentOnSaved(rule);

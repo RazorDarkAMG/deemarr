@@ -11,9 +11,21 @@
 
     <div class="meta-field">
       <label for="metaCustomGenre">{{ t('metadata.custom_genre') }}</label>
-      <input type="text" id="metaCustomGenre" class="meta-input" list="localGenresDatalist"
-             placeholder="{{ t('metadata.custom_genre_placeholder') }}" autocomplete="off">
-      <datalist id="localGenresDatalist"></datalist>
+      <div class="meta-combobox" id="metaGenreCombobox">
+        <input type="text" id="metaCustomGenre" class="meta-input meta-combobox-input"
+               placeholder="{{ t('metadata.custom_genre_placeholder') }}"
+               autocomplete="off"
+               role="combobox"
+               aria-expanded="false"
+               aria-controls="metaGenreDropdown"
+               aria-autocomplete="list">
+        <button type="button"
+                class="meta-combobox-toggle"
+                id="metaGenreDropdownToggle"
+                aria-label="Afficher tous les genres"
+                title="Afficher tous les genres">▾</button>
+        <div class="meta-combobox-menu" id="metaGenreDropdown" role="listbox" hidden></div>
+      </div>
       <small class="meta-help">{{ t('metadata.custom_genre_help') }}</small>
     </div>
 

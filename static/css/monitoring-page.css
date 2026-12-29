@@ -456,24 +456,31 @@
 /* Unified Compact Artists Grid */
 .library-artists-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 12px;
 }
 
 .library-artist-row {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
+  gap: 10px;
+  padding: 13px 14px;
   background: var(--dw-bg-card);
   border: 1px solid var(--dw-border);
   border-radius: 14px;
-  transition: border-color 0.2s ease, transform 0.2s ease;
+  transition: border-color 0.2s ease;
 }
 
 .library-artist-row:hover {
   border-color: rgba(255, 255, 255, 0.18);
+}
+
+.library-artist-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
 
 .artist-thumb-wrap {
@@ -518,6 +525,8 @@
 .library-artist-name {
   display: block;
   font-weight: 700;
+  font-size: 0.96rem;
+  line-height: 1.3;
   color: var(--dw-text);
   text-decoration: none;
   white-space: nowrap;
@@ -533,32 +542,30 @@
 .library-artist-sub {
   display: flex;
   align-items: center;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 6px;
   font-size: 0.8rem;
   color: var(--dw-text-muted);
-  margin-top: 2px;
+  margin-top: 3px;
   min-width: 0;
-  overflow: hidden;
+}
+
+.library-artist-albums {
   white-space: nowrap;
 }
 
 .library-genre-badge {
   display: inline-flex;
   align-items: center;
-  padding: 1px 7px;
+  padding: 2px 8px;
   border-radius: 999px;
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   font-weight: 600;
-  color: #d4d4d8;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  max-width: 140px;
-  min-width: 0;
-  flex-shrink: 1;
+  color: #e4e4e7;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex-shrink: 0;
 }
 
 .lib-meta-btn {
@@ -626,7 +633,17 @@
 .library-artist-actions {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  flex-shrink: 0;
+}
+
+.library-artist-actions-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   flex-shrink: 0;
 }
 
@@ -653,16 +670,16 @@
 }
 
 .lib-toggle-btn {
-  width: 104px;
-  min-width: 104px;
+  width: 124px;
+  min-width: 124px;
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 7px 10px;
+  padding: 6px 10px;
   border-radius: 999px;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;

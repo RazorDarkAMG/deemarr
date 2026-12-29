@@ -2,6 +2,10 @@
   const _cfgEl = document.getElementById('monitoring-config');
   const _cfg = _cfgEl ? JSON.parse(_cfgEl.textContent || '{}') : {};
   const unifiedArtists = Array.isArray(_cfg.unifiedArtists) ? _cfg.unifiedArtists : [];
+  const metadataGenresMap = (_cfg.metadataGenresMap && typeof _cfg.metadataGenresMap === 'object') ? _cfg.metadataGenresMap : {};
+  if (Array.isArray(_cfg.libraryGenres)) {
+    window.__LIBRARY_GENRES__ = _cfg.libraryGenres.slice();
+  }
   let cronState = _cfg.cronStatus || {};
   let deemonStatus = _cfg.deemonStatus || null;
   let statusFilter = 'all';
@@ -131,8 +135,14 @@
         ? tr('monitoring.albums_count', '{count} albums', { count: a.albums_count || 0 })
         : tr('monitoring.not_in_library', 'Monitored only');
 
-      const genreBadgeHtml = a.custom_genre
-        ? `<span class="library-genre-badge" title="${escHtml(tr('metadata.local_metadata', 'Local Metadata'))}">${escHtml(a.custom_genre)}</span>`
+      const resolvedGenre = (
+        a.custom_genre ||
+        (a.deezer_id ? metadataGenresMap[String(a.deezer_id)] : '') ||
+        metadataGenresMap[a.norm_name] ||
+        ''
+      ).trim();
+      const genreBadgeHtml = resolvedGenre
+        ? `<span class="library-genre-badge" title="${escHtml(tr('metadata.local_metadata', 'Local Metadata'))}">${escHtml(resolvedGenre)}</span>`
         : '';
 
       const idHtml = hasId
@@ -141,23 +151,30 @@
 
       return `
         <div class="library-artist-row">
-          ${thumbHtml}
-          <div class="library-artist-meta">
-            ${nameHtml}
-            <div class="library-artist-sub">${escHtml(subText)}${genreBadgeHtml}</div>
-            <div class="library-artist-id-row">${idHtml}</div>
+          <div class="library-artist-top">
+            ${thumbHtml}
+            <div class="library-artist-meta">
+              ${nameHtml}
+              <div class="library-artist-sub">
+                <span class="library-artist-albums">${escHtml(subText)}</span>
+                ${genreBadgeHtml}
+              </div>
+              <div class="library-artist-id-row">${idHtml}</div>
+            </div>
           </div>
           <div class="library-artist-actions">
-            <button type="button"
-                    class="lib-meta-btn"
-                    data-meta-norm="${escHtml(a.norm_name)}"
-                    title="${escHtml(tr('metadata.local_metadata', 'Local Metadata'))}"
-                    aria-label="${escHtml(tr('metadata.local_metadata', 'Local Metadata'))}">🏷️</button>
-            <button type="button"
-                    class="lib-fix-btn"
-                    data-fix-norm="${escHtml(a.norm_name)}"
-                    title="${escHtml(tr('monitoring.fix_id', 'Fix ID'))}"
-                    aria-label="${escHtml(tr('monitoring.fix_id', 'Fix ID'))}">✎</button>
+            <div class="library-artist-actions-left">
+              <button type="button"
+                      class="lib-meta-btn"
+                      data-meta-norm="${escHtml(a.norm_name)}"
+                      title="${escHtml(tr('metadata.local_metadata', 'Local Metadata'))}"
+                      aria-label="${escHtml(tr('metadata.local_metadata', 'Local Metadata'))}">🏷️</button>
+              <button type="button"
+                      class="lib-fix-btn"
+                      data-fix-norm="${escHtml(a.norm_name)}"
+                      title="${escHtml(tr('monitoring.fix_id', 'Fix ID'))}"
+                      aria-label="${escHtml(tr('monitoring.fix_id', 'Fix ID'))}">✎</button>
+            </div>
             <button type="button"
                     class="lib-toggle-btn ${a.is_monitored ? 'monitoring' : ''}"
                     data-norm="${escHtml(a.norm_name)}"
@@ -179,7 +196,10 @@
               artistKey: item.deezer_id || item.name,
               artistName: item.name,
               onSaved: (rule) => {
-                item.custom_genre = (rule && rule.custom_genre) ? String(rule.custom_genre).trim() : '';
+                const newGenre = (rule && rule.custom_genre) ? String(rule.custom_genre).trim() : '';
+                item.custom_genre = newGenre;
+                if (item.deezer_id) metadataGenresMap[String(item.deezer_id)] = newGenre;
+                if (item.norm_name) metadataGenresMap[item.norm_name] = newGenre;
                 renderUnifiedArtists();
               }
             });
@@ -202,7 +222,7 @@
       if (!item) return;
 
       btn.addEventListener('mouseenter', () => {
-        if (!btn.disabled && item.is_monitored) btn.textContent = tr('monitoring.remove', 'Remove');
+        if (!btn.disabled && item.is_monitored) btn.textContent = tr('artist.unmonitor', 'Unmonitor');
       });
       btn.addEventListener('mouseleave', () => {
         if (!btn.disabled && item.is_monitored) btn.textContent = tr('artist.monitored', 'Monitored');

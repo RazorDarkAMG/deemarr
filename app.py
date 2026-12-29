@@ -1136,6 +1136,31 @@ def library_dashboard():
     cron_status = get_cron_status(scheduler, cfg)
     deemon_status = load_last_deemon_status()
 
+    # Build initial artist_key -> custom_genre map & preloaded library genres list
+    metadata_genres_map = {}
+    for rk, rentry in (rules_store.get("artists") or {}).items():
+        if not isinstance(rentry, dict):
+            continue
+        cg = str(rentry.get("custom_genre") or "").strip()
+        if not cg:
+            continue
+        rk_str = str(rk or "").strip()
+        if rk_str:
+            metadata_genres_map[rk_str] = cg
+            rk_norm = normalize_name(rk_str)
+            if rk_norm:
+                metadata_genres_map[rk_norm] = cg
+        rname = str(rentry.get("artist_name") or "").strip()
+        if rname:
+            rname_norm = normalize_name(rname)
+            if rname_norm:
+                metadata_genres_map[rname_norm] = cg
+
+    try:
+        library_genres = collect_library_genres(cfg=cfg)
+    except Exception:
+        library_genres = []
+
     lib_counts = lib_idx.get("counts") or {}
     total_local_albums = int(lib_counts.get("albums") or sum(a["albums_count"] for a in library_artists))
     total_local_tracks = int(lib_counts.get("tracks") or 0)
@@ -1161,6 +1186,8 @@ def library_dashboard():
         library_stats=library_stats,
         cron_status=cron_status,
         deemon_status=deemon_status,
+        metadata_genres_map=metadata_genres_map,
+        library_genres=library_genres,
     )
 
 

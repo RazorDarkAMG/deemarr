@@ -502,56 +502,93 @@ def apply_rules_after_download(
         return 0
 
 
-def collect_library_genres(music_dir=None, cfg=None, path=None, max_files=600):
+def collect_library_genres(music_dir=None, cfg=None, path=None, max_files=1500):
     """
-    Collect distinct genres already used in metadata_rules.json and local audio files
-    (cached in memory for 5 minutes) to power the datalist autocomplete.
+    Collect distinct genres already used in metadata_rules.json, library_index.json,
+    and local audio files (sampling per album directory so all artists are covered,
+    cached in memory for 5 minutes) to power the genre combobox.
     """
     now = time.time()
-    genres = set()
+    # Map lowercase -> preferred display string (custom_genre values take priority)
+    genres_by_lower = {}
 
-    # Always include custom genres from metadata_rules.json
+    def _add_genre(raw_val, prefer=False):
+        if not raw_val:
+            return
+        for part in str(raw_val).split(";"):
+            s = part.strip()
+            if not s:
+                continue
+            low = s.lower()
+            if prefer or low not in genres_by_lower:
+                genres_by_lower[low] = s
+
+    # 1. Always include custom genres from metadata_rules.json (preferred casing)
     try:
         store = load_metadata_rules_store(path=path)
         for entry in (store.get("artists") or {}).values():
             if isinstance(entry, dict):
-                g = str(entry.get("custom_genre") or "").strip()
-                if g:
-                    genres.add(g)
+                _add_genre(entry.get("custom_genre"), prefer=True)
+    except Exception:
+        pass
+
+    # 2. Include any genres already stored in /data/library_index.json
+    try:
+        from .library_scanner import load_library_index
+        idx = load_library_index() or {}
+        for g in (idx.get("genres") or []):
+            _add_genre(g)
+        for artist_entry in (idx.get("artists") or {}).values():
+            if not isinstance(artist_entry, dict):
+                continue
+            _add_genre(artist_entry.get("genre"))
+            for g in (artist_entry.get("genres") or []):
+                _add_genre(g)
+            for alb_entry in (artist_entry.get("albums") or {}).values():
+                if not isinstance(alb_entry, dict):
+                    continue
+                _add_genre(alb_entry.get("genre"))
+                for g in (alb_entry.get("genres") or []):
+                    _add_genre(g)
     except Exception:
         pass
 
     if _GENRE_CACHE["ts"] > 0 and (now - _GENRE_CACHE["ts"]) < _GENRE_CACHE_TTL:
-        genres.update(_GENRE_CACHE["genres"])
-        return sorted(genres, key=lambda s: s.lower())
+        for g in _GENRE_CACHE["genres"]:
+            _add_genre(g)
+        return sorted(genres_by_lower.values(), key=lambda s: s.lower())
 
-    scanned_genres = set()
+    # 3. Sample audio files across every album folder in /music (up to 2 tracks per folder)
+    scanned_by_lower = {}
     base_dir = _resolve_music_dir(music_dir=music_dir, cfg=cfg)
     if os.path.isdir(base_dir):
         try:
             from mutagen import File as MutagenFile
             count = 0
             for root, dirs, files in os.walk(base_dir):
-                dirs[:] = [d for d in dirs if not d.startswith(".")]
-                for fname in files:
-                    if fname.startswith("."):
-                        continue
-                    if os.path.splitext(fname)[1].lower() not in TAGGABLE_EXTENSIONS:
-                        continue
+                dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+                audio_files = [
+                    fname for fname in files
+                    if not fname.startswith(".")
+                    and os.path.splitext(fname)[1].lower() in TAGGABLE_EXTENSIONS
+                ]
+                if not audio_files:
+                    continue
+                # Sample up to 2 files per folder so large libraries cover all artists/albums
+                for fname in audio_files[:2]:
                     fpath = os.path.join(root, fname)
                     try:
                         audio = MutagenFile(fpath, easy=True)
                         if audio is not None and getattr(audio, "tags", None):
                             raw_g = audio.tags.get("genre")
-                            if isinstance(raw_g, (list, tuple)):
-                                for item in raw_g:
-                                    s = str(item).strip()
-                                    if s:
-                                        scanned_genres.add(s)
-                            elif raw_g:
-                                s = str(raw_g).strip()
-                                if s:
-                                    scanned_genres.add(s)
+                            items = raw_g if isinstance(raw_g, (list, tuple)) else [raw_g]
+                            for item in items:
+                                if not item:
+                                    continue
+                                for part in str(item).split(";"):
+                                    s = part.strip()
+                                    if s and s.lower() not in scanned_by_lower:
+                                        scanned_by_lower[s.lower()] = s
                     except Exception:
                         pass
                     count += 1
@@ -563,6 +600,7 @@ def collect_library_genres(music_dir=None, cfg=None, path=None, max_files=600):
             pass
 
     _GENRE_CACHE["ts"] = now
-    _GENRE_CACHE["genres"] = sorted(scanned_genres, key=lambda s: s.lower())
-    genres.update(scanned_genres)
-    return sorted(genres, key=lambda s: s.lower())
+    _GENRE_CACHE["genres"] = sorted(scanned_by_lower.values(), key=lambda s: s.lower())
+    for g in _GENRE_CACHE["genres"]:
+        _add_genre(g)
+    return sorted(genres_by_lower.values(), key=lambda s: s.lower())
