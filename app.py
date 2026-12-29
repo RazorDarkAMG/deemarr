@@ -40,6 +40,7 @@ from app_data import (
     get_recent_youtube_downloads, clear_download_history,
     # Library Scanner
     start_library_scan, load_library_index, get_library_status,
+    rescan_artist_folder,
     is_album_in_library, annotate_albums_with_library,
     annotate_tracks_with_library, get_artist_library_stats, format_bytes,
     compute_directory_size_bytes, load_artist_overrides, save_artist_override,
@@ -2505,6 +2506,15 @@ def api_download():
             since_ts=start_ts,
             cfg=cfg,
         )
+        if resolved_artist_name:
+            try:
+                rescan_artist_folder(
+                    resolved_artist_name,
+                    artist_id=resolved_artist_id,
+                    cfg=cfg,
+                )
+            except Exception as e:
+                print(f"[api_download] rescan_artist_folder warning: {e}")
         notify_event("import_complete", "Deemarr — Download completed", f"Downloaded: {label}")
     else:
         err_detail = (err or out or f"exit {code}").strip()[-200:]

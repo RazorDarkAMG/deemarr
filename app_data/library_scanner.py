@@ -405,6 +405,202 @@ def scan_library_incremental(music_dir=None, index_path=LIBRARY_INDEX_PATH, upda
     )
 
 
+def rescan_artist_folder(
+    artist_name,
+    artist_id=None,
+    music_dir=None,
+    cfg=None,
+    index_path=LIBRARY_INDEX_PATH,
+):
+    """
+    Fast targeted rescan of ONLY a single artist's folder under /music (e.g. /music/Alkpote)
+    and atomic update of /data/library_index.json without walking the entire library.
+    Immediately updates 'In library' / 'Missing' badges after a download.
+    """
+    started = time.monotonic()
+    target_music_dir = (
+        (music_dir or "").strip()
+        or ((cfg or {}).get("upload", {}).get("music_library_path") or "").strip()
+        or DEFAULT_MUSIC_DIR
+    )
+    if not target_music_dir or not os.path.isdir(target_music_dir):
+        return None
+
+    candidate_names = []
+    if artist_name:
+        candidate_names.append(str(artist_name).strip())
+    try:
+        from .metadata_rules import get_artist_metadata_rule
+        rule = get_artist_metadata_rule(artist_id or artist_name, artist_name=artist_name, cfg=cfg)
+        if isinstance(rule, dict) and rule.get("force_album_artist") and (rule.get("custom_album_artist") or "").strip():
+            candidate_names.insert(0, rule["custom_album_artist"].strip())
+    except Exception:
+        pass
+
+    candidate_norms = {normalize_name(n) for n in candidate_names if n}
+    candidate_norms.discard("")
+    if not candidate_norms:
+        return None
+
+    # Find matching top-level artist folder(s) inside target_music_dir
+    matched_dirs = []
+    try:
+        for entry in os.scandir(target_music_dir):
+            if entry.is_dir() and not entry.name.startswith(".") and normalize_name(entry.name) in candidate_norms:
+                matched_dirs.append((entry.name, entry.path))
+    except OSError as e:
+        print(f"[library_scanner] rescan_artist_folder scandir error: {e}")
+        return None
+
+    if not matched_dirs:
+        return None
+
+    # Collect & read audio files ONLY inside the matched artist folder(s)
+    existing_index = load_library_index(index_path=index_path)
+    prev_files = existing_index.get("files") if isinstance(existing_index.get("files"), dict) else {}
+    existing_artists = existing_index.get("artists") if isinstance(existing_index.get("artists"), dict) else {}
+
+    folder_prefixes = tuple(f"{folder_name}{os.sep}" for folder_name, _ in matched_dirs)
+    updated_files = {
+        rel_p: meta
+        for rel_p, meta in prev_files.items()
+        if not any(rel_p.startswith(pref) or rel_p.replace("\\", "/").startswith(pref.replace("\\", "/")) for pref in folder_prefixes)
+    }
+
+    scanned_count = 0
+    for folder_name, folder_path in matched_dirs:
+        for filepath in _collect_audio_files(folder_path):
+            scanned_count += 1
+            try:
+                st = os.stat(filepath)
+                file_size = int(st.st_size)
+                file_mtime = round(float(st.st_mtime), 3)
+            except OSError:
+                continue
+            try:
+                rel_path = os.path.relpath(filepath, target_music_dir)
+            except ValueError:
+                rel_path = filepath
+
+            cached = prev_files.get(rel_path)
+            if (
+                isinstance(cached, dict)
+                and cached.get("mtime") == file_mtime
+                and cached.get("size") == file_size
+                and cached.get("artist_raw") is not None
+            ):
+                updated_files[rel_path] = cached
+            else:
+                artist_raw, album_raw, year, title_raw, genre_raw = _read_audio_tags(filepath, target_music_dir)
+                updated_files[rel_path] = {
+                    "mtime": file_mtime,
+                    "size": file_size,
+                    "artist_raw": artist_raw or folder_name,
+                    "album_raw": album_raw,
+                    "year": year,
+                    "title_raw": title_raw,
+                    "genre_raw": genre_raw,
+                }
+
+    # Rebuild artists_map cleanly in memory from updated_files (zero disk I/O outside artist folder)
+    artists_map = {}
+    genres_by_lower = {}
+    album_count = 0
+    track_count = 0
+    total_size_bytes = 0
+
+    for meta in updated_files.values():
+        file_size = int(meta.get("size") or 0)
+        total_size_bytes += file_size
+        artist_raw = meta.get("artist_raw") or ""
+        album_raw = meta.get("album_raw") or ""
+        year = meta.get("year") or ""
+        title_raw = meta.get("title_raw") or ""
+        genre_raw = meta.get("genre_raw") or ""
+        if genre_raw:
+            for part in str(genre_raw).split(";"):
+                gs = part.strip()
+                if gs and gs.lower() not in genres_by_lower:
+                    genres_by_lower[gs.lower()] = gs
+
+        norm_artist = normalize_name(artist_raw)
+        norm_album = normalize_name(album_raw)
+        norm_title = normalize_name(title_raw)
+        if not norm_artist:
+            continue
+
+        track_count += 1
+        artist_entry = artists_map.setdefault(
+            norm_artist,
+            {"name": artist_raw, "albums": {}, "tracks_count": 0, "size_bytes": 0},
+        )
+        artist_entry["tracks_count"] += 1
+        artist_entry["size_bytes"] += file_size
+
+        if norm_album:
+            album_entry = artist_entry["albums"].get(norm_album)
+            if album_entry is None:
+                artist_entry["albums"][norm_album] = {
+                    "title": album_raw,
+                    "year": year,
+                    "tracks": 1,
+                    "size_bytes": file_size,
+                    "track_titles": [norm_title] if norm_title else [],
+                }
+                album_count += 1
+            else:
+                album_entry["tracks"] += 1
+                album_entry["size_bytes"] = int(album_entry.get("size_bytes", 0)) + file_size
+                if year and not album_entry.get("year"):
+                    album_entry["year"] = year
+                if norm_title and norm_title not in album_entry["track_titles"]:
+                    album_entry["track_titles"].append(norm_title)
+
+    # Preserve existing deezer_id values, apply overrides, and link artist_id for rescanned artist
+    overrides = load_artist_overrides()
+    for norm_artist, entry in artists_map.items():
+        if norm_artist in overrides:
+            entry["deezer_id"] = str(overrides[norm_artist])
+        elif artist_id and norm_artist in candidate_norms:
+            entry["deezer_id"] = str(artist_id)
+        elif norm_artist in existing_artists and existing_artists[norm_artist].get("deezer_id"):
+            entry["deezer_id"] = str(existing_artists[norm_artist]["deezer_id"])
+
+    duration_ms = int((time.monotonic() - started) * 1000)
+    finished_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    sorted_genres = sorted(genres_by_lower.values(), key=lambda s: s.lower())
+
+    index_data = {
+        "last_scan": finished_at,
+        "music_dir": target_music_dir,
+        "duration_ms": duration_ms,
+        "counts": {
+            "artists": len(artists_map),
+            "albums": album_count,
+            "tracks": track_count,
+            "size_bytes": total_size_bytes,
+        },
+        "genres": sorted_genres,
+        "artists": artists_map,
+        "files": updated_files,
+        "last_diff": existing_index.get("last_diff"),
+    }
+
+    with _SCAN_LOCK:
+        os.makedirs(os.path.dirname(index_path), exist_ok=True)
+        tmp_path = f"{index_path}.tmp"
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            json.dump(index_data, f, indent=2, ensure_ascii=False)
+        os.replace(tmp_path, index_path)
+
+    folder_labels = ", ".join(name for name, _ in matched_dirs)
+    print(
+        f"[library_scanner] Rescanned artist folder(s) [{folder_labels}]: "
+        f"{scanned_count} file(s) checked in {duration_ms}ms"
+    )
+    return index_data
+
+
 def _scan_worker(target_dir, index_path, incremental=False):
     try:
         scan_library(

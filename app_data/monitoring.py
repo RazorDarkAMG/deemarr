@@ -1356,6 +1356,15 @@ def run_deemon_refresh_job(cfg=None):
                         )
                     except Exception as e:
                         print(f"[sync] relocate release warning ({rel_label}): {e}")
+                    try:
+                        from .library_scanner import rescan_artist_folder
+                        rescan_artist_folder(
+                            rel["artist"],
+                            artist_id=rel["artist_id"],
+                            cfg=cfg,
+                        )
+                    except Exception as e:
+                        print(f"[sync] rescan_artist_folder warning ({rel_label}): {e}")
 
         # Phase 3: Run deemon refresh afterward to keep Deemon DB aligned (unless ARL already failed)
         if not arl_aborted:
@@ -1413,10 +1422,16 @@ def run_deemon_refresh_job(cfg=None):
 
         if downloaded_releases:
             try:
-                from .library_scanner import scan_library_incremental
-                scan_library_incremental(cfg)
+                from .library_scanner import rescan_artist_folder
+                rescanned_artists = set()
+                for rel in missing_releases:
+                    key = (rel.get("artist_id") or "", rel.get("artist") or "")
+                    if key in rescanned_artists:
+                        continue
+                    rescanned_artists.add(key)
+                    rescan_artist_folder(rel.get("artist") or "", artist_id=rel.get("artist_id"), cfg=cfg)
             except Exception as e:
-                print(f"[sync] Incremental library scan warning: {e}")
+                print(f"[sync] Post-batch artist rescan warning: {e}")
 
         try:
             refresh_monitors_cache(cfg)

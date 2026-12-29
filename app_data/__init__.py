@@ -62,6 +62,7 @@ from .download_history import get_recent_youtube_downloads, clear_download_histo
 from .library_scanner import (
     scan_library,
     scan_library_incremental,
+    rescan_artist_folder,
     start_library_scan,
     load_library_index,
     get_library_status,
@@ -212,6 +213,7 @@ __all__ = [
     # Library Scanner
     'scan_library',
     'scan_library_incremental',
+    'rescan_artist_folder',
     'start_library_scan',
     'load_library_index',
     'get_library_status',
