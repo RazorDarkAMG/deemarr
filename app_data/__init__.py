@@ -15,6 +15,7 @@ from .config import (
     ensure_security_defaults,
     ensure_deemon_paths,
     get_or_create_secret_key,
+    mask_arl,
     read_deemix_login_arl,
     resolve_deezer_arl,
     get_effective_deezer_arl,

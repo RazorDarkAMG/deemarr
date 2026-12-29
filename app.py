@@ -1843,6 +1843,7 @@ def secrets_vault():
         if new_arl:
             cfg["deezer_arl"] = new_arl
             save_cfg(cfg)
+            sync_deemon_config(cfg)
             invalidate_home_cache()
             msg = "Deezer ARL saved."
     masked = lambda v: (v[:4] + "..." + "*" * max(0, len(v)-5)) if v else ""

@@ -129,6 +129,17 @@ def decrypt_arl(value):
     return raw
 
 
+def mask_arl(arl):
+    """Return a log-safe masked fingerprint of an ARL token (never reveals the full secret)."""
+    val = str(arl or "").strip()
+    if not val:
+        return "<empty>"
+    digest = hashlib.sha256(val.encode("utf-8")).hexdigest()[:8]
+    if len(val) > 14:
+        return f"{val[:6]}...{val[-6:]} (sha256:{digest})"
+    return f"*** (sha256:{digest})"
+
+
 def read_deemix_login_arl(config_path=None):
     """Read Deezer ARL in read-only mode from Deemix login.json (never raises)."""
     raw_path = (config_path or os.environ.get("DEEMIX_CONFIG_PATH") or DEEMIX_CONFIG_PATH or "/deemix-config").strip()
@@ -228,11 +239,39 @@ def _build_deemon_deemix_block(cfg, effective_arl=None):
     return existing
 
 
+def _sync_single_deemon_config_file(path, desired_deemix, desired_global):
+    """Update a standalone deemon config.json file (not CONFIG_PATH) with ARL & settings."""
+    alt_data = {}
+    if os.path.exists(path):
+        with open(path, "r", encoding="utf-8") as f:
+            loaded = json.load(f)
+            if isinstance(loaded, dict):
+                alt_data = loaded
+    alt_deemix = dict(alt_data.get("deemix") or {})
+    alt_deemix.setdefault("path", "")
+    alt_deemix["arl"] = desired_deemix["arl"]
+    alt_deemix["check_account_status"] = desired_deemix["check_account_status"]
+    alt_deemix.setdefault("halt_download_on_error", False)
+    alt_global = dict(alt_data.get("global") or {})
+    alt_global["record_type"] = desired_global["record_type"]
+    if (
+        alt_data.get("arl") != desired_deemix["arl"]
+        or alt_data.get("deemix") != alt_deemix
+        or alt_data.get("global") != alt_global
+    ):
+        alt_data["arl"] = desired_deemix["arl"]
+        alt_data["deemix"] = alt_deemix
+        alt_data["global"] = alt_global
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(alt_data, f, indent=2)
+
+
 def sync_deemon_config(cfg=None, record_type_override=None):
     """
-    Ensure deemon's config.json (/data/config.json, plus workdir/config.json if distinct)
-    contains the effective Deezer ARL (env > UI > Deemix login.json),
-    deemix.check_account_status, and global.record_type setting.
+    Ensure deemon's config.json (/data/config.json, plus workdir/XDG config.json if distinct)
+    contains the effective Deezer ARL (env > UI > Deemix login.json) in both top-level `arl`
+    and `deemix.arl`, along with `deemix.check_account_status` (default False) and
+    `global.record_type`.
     Returns (effective_arl, source).
     """
     ensure_deemon_paths()
@@ -255,43 +294,64 @@ def sync_deemon_config(cfg=None, record_type_override=None):
             disk_global = raw_disk.get("global") if isinstance(raw_disk, dict) else None
             if (
                 not isinstance(disk_deemix, dict)
+                or raw_disk.get("arl") != desired_deemix["arl"]
                 or disk_deemix.get("arl") != desired_deemix["arl"]
                 or disk_deemix.get("check_account_status") != desired_deemix["check_account_status"]
                 or not isinstance(disk_global, dict)
                 or disk_global.get("record_type") != desired_global["record_type"]
             ):
+                cfg["arl"] = desired_deemix["arl"]
                 cfg["deemix"] = desired_deemix
                 cfg["global"] = desired_global
                 save_cfg(cfg, record_type_override=record_type_override)
         except Exception as e:
             print(f"[config] sync_deemon_config warning (CONFIG_PATH): {e}")
 
-    # 2. If deemon_workdir points to a distinct directory from DATA_DIR, sync its config.json too
+    # 2. Sync any distinct deemon config.json (workdir, XDG_CONFIG_HOME, ~/.config/deemon)
+    candidate_dirs = []
     workdir = (cfg.get("paths", {}).get("deemon_workdir") or "").strip()
-    if workdir and os.path.isdir(workdir):
-        alt_cfg_path = os.path.join(workdir, "config.json")
+    if workdir:
+        candidate_dirs.append(workdir)
+    xdg_home = (os.environ.get("XDG_CONFIG_HOME") or "").strip()
+    if xdg_home:
+        candidate_dirs.append(os.path.join(xdg_home, "deemon"))
+    candidate_dirs.append(os.path.expanduser("~/.config/deemon"))
+
+    seen_realpaths = {os.path.realpath(CONFIG_PATH)}
+    for d in candidate_dirs:
+        if not d or not os.path.isdir(d):
+            continue
+        alt_cfg_path = os.path.join(d, "config.json")
         try:
-            if os.path.realpath(alt_cfg_path) != os.path.realpath(CONFIG_PATH):
-                alt_data = {}
-                if os.path.exists(alt_cfg_path):
-                    with open(alt_cfg_path, "r", encoding="utf-8") as f:
-                        loaded = json.load(f)
-                        if isinstance(loaded, dict):
-                            alt_data = loaded
-                alt_deemix = dict(alt_data.get("deemix") or {})
-                alt_deemix.setdefault("path", "")
-                alt_deemix["arl"] = desired_deemix["arl"]
-                alt_deemix["check_account_status"] = desired_deemix["check_account_status"]
-                alt_deemix.setdefault("halt_download_on_error", False)
-                alt_global = dict(alt_data.get("global") or {})
-                alt_global["record_type"] = desired_global["record_type"]
-                if alt_data.get("deemix") != alt_deemix or alt_data.get("global") != alt_global:
-                    alt_data["deemix"] = alt_deemix
-                    alt_data["global"] = alt_global
-                    with open(alt_cfg_path, "w", encoding="utf-8") as f:
-                        json.dump(alt_data, f, indent=2)
+            rp = os.path.realpath(alt_cfg_path)
+            if rp in seen_realpaths:
+                continue
+            seen_realpaths.add(rp)
+            _sync_single_deemon_config_file(alt_cfg_path, desired_deemix, desired_global)
         except Exception as e:
             print(f"[config] sync_deemon_config warning ({alt_cfg_path}): {e}")
+
+    # 3. Safe masked diagnostic log comparing deemon ARL vs Deemix login.json
+    deemix_file_arl = read_deemix_login_arl()
+    if deemix_file_arl:
+        matches_deemix = (arl == deemix_file_arl)
+        match_label = "yes" if matches_deemix else "NO (MISMATCH)"
+    else:
+        matches_deemix = None
+        match_label = "n/a (login.json not found)"
+
+    print(
+        f"[deemon-config] Synced {CONFIG_PATH} "
+        f"(source={source}, arl={mask_arl(arl)}, "
+        f"check_account_status={desired_deemix['check_account_status']}, "
+        f"matches_deemix_login={match_label})"
+    )
+    if matches_deemix is False:
+        print(
+            f"[deemon-config] WARNING: Active deemon ARL (source={source}, {mask_arl(arl)}) "
+            f"differs from Deemix login.json ({mask_arl(deemix_file_arl)}). "
+            "Update or clear the manual ARL in Settings > ARL (or DEEZER_ARL env) to use Deemix's active ARL."
+        )
 
     return arl, source
 
@@ -311,10 +371,11 @@ def load_cfg():
 
 
 def save_cfg(cfg, record_type_override=None):
-    """Save configuration to JSON file, keeping deemon's deemix & global blocks in sync."""
+    """Save configuration to JSON file, keeping deemon's arl, deemix & global blocks in sync."""
     to_save = dict(cfg)
     effective_arl = get_effective_deezer_arl(cfg)
     to_save["monitoring_releases"] = normalize_monitoring_releases(to_save.get("monitoring_releases"))
+    to_save["arl"] = effective_arl or ""
     to_save["deemix"] = _build_deemon_deemix_block(cfg, effective_arl=effective_arl)
     to_save["global"] = _build_deemon_global_block(to_save, record_type_override=record_type_override)
     if "deezer_arl" in to_save:
@@ -330,6 +391,7 @@ def create_initial_config(form_data):
         "port": int(form_data.get("port", 9444)),
         "host": "0.0.0.0",
         "language": "en",
+        "arl": (form_data.get("deezer_arl") or "").strip(),
         "deezer_arl": (form_data.get("deezer_arl") or "").strip(),
         "deemon_check_account_status": False,
         "monitoring_releases": {"album": True, "ep": True, "single": True},
