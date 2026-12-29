@@ -443,11 +443,37 @@ button.pill-btn:hover,
 .album-card:hover,
 .avatar-card:hover,
 .playlist-card:hover,
-.tile:hover {
+.tile:hover,
+.artist-content .card:hover {
   transform: translateY(-4px);
   background: var(--dw-bg-card-hover) !important;
   border-color: var(--dw-border-hover) !important;
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(220, 38, 38, 0.18);
+}
+
+.artist-content .row-scroll {
+  padding-top: 8px;
+  padding-bottom: 12px;
+}
+
+.artist-content .card {
+  transition: transform 0.24s ease, border-color 0.24s ease, box-shadow 0.24s ease, background 0.24s ease;
+}
+
+.artist-content .card .thumb {
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.artist-content .card:hover .thumb {
+  transform: scale(1.03);
+}
+
+.artist-content .card .title {
+  transition: color 0.2s ease;
+}
+
+.artist-content .card:hover .title {
+  color: #ff2d55;
 }
 
 .album-card .thumb,
