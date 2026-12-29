@@ -455,6 +455,57 @@ def _sync_single_deemon_config_file(path, desired_deemix, desired_global):
             json.dump(alt_data, f, indent=2)
 
 
+def sync_deemix_arl_file(effective_arl, xdg_home=None):
+    """
+    Ensure <XDG_CONFIG_HOME>/deemix/.arl contains the active Deezer ARL (0600) so
+    non-interactive `deemix` CLI invocations never prompt via Click ('Paste here your arl: Aborted!').
+    Also seeds <XDG_CONFIG_HOME>/deemix/config.json from /deemix-config/config.json if present and missing.
+    """
+    arl_val = str(effective_arl or "").strip()
+    if not arl_val:
+        return ""
+    target_xdg = (xdg_home or "").strip() or get_deemon_xdg_config_home()
+    if not target_xdg:
+        return ""
+    deemix_dir = os.path.join(target_xdg, "deemix")
+    arl_file = os.path.join(deemix_dir, ".arl")
+    try:
+        os.makedirs(deemix_dir, exist_ok=True)
+        existing = ""
+        if os.path.isfile(arl_file):
+            try:
+                with open(arl_file, "r", encoding="utf-8") as f:
+                    existing = f.read().strip()
+            except OSError:
+                existing = ""
+        if existing != arl_val:
+            tmp_path = f"{arl_file}.tmp"
+            fd = os.open(tmp_path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(arl_val)
+            os.replace(tmp_path, arl_file)
+            try:
+                os.chmod(arl_file, 0o600)
+            except OSError:
+                pass
+        # Seed deemix config.json from read-only /deemix-config if user mounted it
+        target_deemix_cfg = os.path.join(deemix_dir, "config.json")
+        if not os.path.exists(target_deemix_cfg):
+            src_dir = (os.environ.get("DEEMIX_CONFIG_PATH") or DEEMIX_CONFIG_PATH or "/deemix-config").strip()
+            src_cfg = src_dir if src_dir.endswith("config.json") else os.path.join(src_dir, "config.json")
+            if os.path.isfile(src_cfg):
+                try:
+                    with open(src_cfg, "r", encoding="utf-8") as sf:
+                        raw_cfg = sf.read()
+                    with open(target_deemix_cfg, "w", encoding="utf-8") as df:
+                        df.write(raw_cfg)
+                except OSError:
+                    pass
+    except OSError as e:
+        print(f"[deemix-config] Warning syncing {arl_file}: {e}")
+    return arl_file
+
+
 def sync_deemon_config(cfg=None, record_type_override=None):
     """
     Ensure deemon's config.json (/data/config.json, plus workdir/XDG config.json if distinct)
@@ -521,6 +572,10 @@ def sync_deemon_config(cfg=None, record_type_override=None):
             _sync_single_deemon_config_file(alt_cfg_path, desired_deemix, desired_global)
         except Exception as e:
             print(f"[config] sync_deemon_config warning ({alt_cfg_path}): {e}")
+
+    # 2b. Keep <XDG_CONFIG_HOME>/deemix/.arl synced so `deemix` CLI never aborts with an interactive prompt
+    if arl:
+        sync_deemix_arl_file(arl)
 
     # 3. Safe masked diagnostic log comparing deemon ARL vs Deemix login.json
     deemix_file_arl = read_deemix_login_arl()

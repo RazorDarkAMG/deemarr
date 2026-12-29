@@ -8,7 +8,7 @@ import platform
 import subprocess
 import sys
 from datetime import datetime, timedelta
-from .constants import DOWNLOAD_LINE_RE, DATE_PREFIX_RE
+from .constants import DOWNLOAD_LINE_RE, DATE_PREFIX_RE, DEFAULT_MUSIC_DIR
 
 
 def _deemon_env(extra=None, cfg=None):
@@ -50,6 +50,7 @@ def run_cmd(command, env=None, live_echo=True, cwd=None, on_line=None):
     if live_echo:
         proc = subprocess.Popen(
             command, shell=True,
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
@@ -88,7 +89,7 @@ def run_cmd(command, env=None, live_echo=True, cwd=None, on_line=None):
         return code, out[-2000:], err
     else:
         completed = subprocess.run(
-            command, shell=True, capture_output=True, text=True, env=effective_env, cwd=cwd
+            command, shell=True, stdin=subprocess.DEVNULL, capture_output=True, text=True, env=effective_env, cwd=cwd
         )
         if on_line is not None:
             for line in (completed.stdout or "").splitlines():
@@ -112,23 +113,40 @@ def run_cmd(command, env=None, live_echo=True, cwd=None, on_line=None):
 
 
 def deemix_download(url, arl, cfg, on_line=None):
-    """Download content using deemix"""
-    from .config import get_effective_deezer_arl
+    """Download content using deemix CLI non-interactively into the music library."""
+    from .config import get_effective_deezer_arl, sync_deemix_arl_file
     deemix_cmd = (cfg.get("paths", {}).get("deemix_cmd") or "").strip()
     workdir = (cfg.get("paths", {}).get("deemon_workdir") or "").strip()
+    music_dir = (
+        (cfg.get("upload", {}).get("music_library_path") or "").strip()
+        or (cfg.get("youtube", {}).get("base_music_dir") or "").strip()
+        or DEFAULT_MUSIC_DIR
+    )
     effective_arl = (arl or "").strip() or get_effective_deezer_arl(cfg)
     extra = {"DEEZER_ARL": effective_arl} if effective_arl else None
-    cmd = f'{deemix_cmd} {shlex.quote(url)}' if deemix_cmd else f'deemix {shlex.quote(url)}'
-    return run_cmd(cmd, env=_deemon_env(extra, cfg=cfg), cwd=workdir if workdir else None, on_line=on_line)
+    run_env = _deemon_env(extra, cfg=cfg)
+    if effective_arl:
+        sync_deemix_arl_file(effective_arl, xdg_home=run_env.get("XDG_CONFIG_HOME"))
+
+    quoted_url = shlex.quote(url)
+    if deemix_cmd:
+        has_path_flag = (" -p " in f" {deemix_cmd} ") or (" --path " in f" {deemix_cmd} ")
+        cmd = f'{deemix_cmd} {quoted_url}' if has_path_flag else f'{deemix_cmd} -p {shlex.quote(music_dir)} {quoted_url}'
+    else:
+        cmd = f'deemix -p {shlex.quote(music_dir)} {quoted_url}'
+    return run_cmd(cmd, env=run_env, cwd=workdir if workdir else None, on_line=on_line)
 
 
 def deemix_download_album(playlist_url, output_path, arl, cfg):
     """Download playlist as album using deemix -p command with proper Windows path handling"""
-    from .config import get_effective_deezer_arl
+    from .config import get_effective_deezer_arl, sync_deemix_arl_file
     deemix_cmd = (cfg.get("paths", {}).get("deemix_cmd") or "").strip()
     workdir = (cfg.get("paths", {}).get("deemon_workdir") or "").strip()
     effective_arl = (arl or "").strip() or get_effective_deezer_arl(cfg)
     extra = {"DEEZER_ARL": effective_arl} if effective_arl else None
+    run_env = _deemon_env(extra, cfg=cfg)
+    if effective_arl:
+        sync_deemix_arl_file(effective_arl, xdg_home=run_env.get("XDG_CONFIG_HOME"))
     
     if platform.system() == "Windows":
         normalized_path = output_path.replace('/', '\\')
@@ -143,7 +161,7 @@ def deemix_download_album(playlist_url, output_path, arl, cfg):
     else:
         cmd = f'deemix -p {quoted_path} {quoted_url}'
     
-    return run_cmd(cmd, env=_deemon_env(extra, cfg=cfg), cwd=workdir if workdir else None)
+    return run_cmd(cmd, env=run_env, cwd=workdir if workdir else None)
 
 
 def monitor_artist(name_or_id, action="add", cfg=None, release_types=None):

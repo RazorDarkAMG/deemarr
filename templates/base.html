@@ -371,12 +371,6 @@
       <a class="footer-credit-link" href="https://digitalec.github.io/deemon/" target="_blank" rel="noopener" title="Deemon">Deemon</a>
     </span>
   </div>
-  {% if request.endpoint != 'welcome' %}
-  <div class="footer-buttons">
-    <button id="refreshCacheBtn" title="{{ t('footer.check_now') }}">{{ t('footer.check_now') }}</button>
-    <button id="importCsvBtn" title="{{ t('footer.import_csv') }}" class="btn-secondary">{{ t('footer.import_csv') }}</button>
-  </div>
-  {% endif %}
 </footer>
 
 <script defer src="{{ url_for('static', filename='js/main.js') }}"></script>

@@ -1058,13 +1058,18 @@ def run_deemon_refresh_job(cfg=None):
                     action=f"download {rel_label}",
                 )
                 now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                combined_dl_output = _ANSI_ESCAPE_RE.sub(
+                    "",
+                    "\n".join(part.strip() for part in (o_dl, e_dl) if part and part.strip()),
+                ).strip()
                 if dl_analysis.get("error_type") == "arl":
+                    err_detail = combined_dl_output[-600:] if combined_dl_output else (dl_analysis.get("message") or "ARL error")
                     append_downloads_history([{
                         "timestamp": now_iso,
                         "artist": rel["artist"],
                         "title": rel["title"],
                         "status": "error",
-                        "error": dl_analysis.get("message") or "ARL error",
+                        "error": err_detail,
                         "action": "sync missing releases",
                     }])
                     analysis = dl_analysis
@@ -1072,13 +1077,14 @@ def run_deemon_refresh_job(cfg=None):
                     arl_aborted = True
                     break
                 elif dl_analysis.get("status") == "error" or c_dl != 0:
-                    err_text = dl_analysis.get("message") or f"Download failed (exit {c_dl})"
+                    err_detail = combined_dl_output[-600:] if combined_dl_output else (dl_analysis.get("message") or f"Download failed (exit {c_dl})")
+                    print(f"[sync] Download failed for {rel_label} (exit={c_dl}): {err_detail}")
                     append_downloads_history([{
                         "timestamp": now_iso,
                         "artist": rel["artist"],
                         "title": rel["title"],
                         "status": "error",
-                        "error": err_text[:260],
+                        "error": err_detail,
                         "action": "sync missing releases",
                     }])
                 else:
