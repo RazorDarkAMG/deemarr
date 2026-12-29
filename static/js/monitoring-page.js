@@ -160,7 +160,8 @@
                     aria-label="${escHtml(tr('monitoring.fix_id', 'Fix ID'))}">✎</button>
             <button type="button"
                     class="lib-toggle-btn ${a.is_monitored ? 'monitoring' : ''}"
-                    data-norm="${escHtml(a.norm_name)}">
+                    data-norm="${escHtml(a.norm_name)}"
+                    title="${escHtml(a.is_monitored ? tr('artist.unmonitor', 'Unmonitor') : tr('artist.monitor', 'Monitor'))}">
               ${escHtml(a.is_monitored ? tr('artist.monitored', 'Monitored') : tr('artist.monitor', 'Monitor'))}
             </button>
           </div>
@@ -201,7 +202,7 @@
       if (!item) return;
 
       btn.addEventListener('mouseenter', () => {
-        if (!btn.disabled && item.is_monitored) btn.textContent = tr('artist.unmonitor', 'Unmonitor');
+        if (!btn.disabled && item.is_monitored) btn.textContent = tr('monitoring.remove', 'Remove');
       });
       btn.addEventListener('mouseleave', () => {
         if (!btn.disabled && item.is_monitored) btn.textContent = tr('artist.monitored', 'Monitored');
