@@ -207,12 +207,10 @@
    ============================================ */
 .single-row-grid {
   display: grid;
-  grid-template-rows: auto;
-  grid-auto-rows: 0;
-  row-gap: 0;
   column-gap: 14px;
+  row-gap: 0;
   overflow: hidden;
-  padding: 6px 2px 10px;
+  padding: 6px 2px 12px;
 }
 
 .single-row-grid--avatars {
@@ -223,10 +221,8 @@
   grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
 }
 
-.single-row-grid > * {
-  overflow: hidden;
-  min-height: 0;
-  min-width: 0;
+.single-row-grid > .row-overflow-hidden {
+  display: none !important;
 }
 
 .single-row-grid .avatar-card,
