@@ -579,6 +579,7 @@ function markLoaded(root=document){
    === EVENT HANDLERS ===
    =============================== */
 document.addEventListener('submit', function(e){
+  if (e.defaultPrevented) return;
   const form = e.target;
   if(!(form instanceof HTMLFormElement)) return;
   

@@ -507,7 +507,12 @@ document.addEventListener('DOMContentLoaded', function() {
   if (notificationsForm) {
     notificationsForm.addEventListener('submit', async function(e) {
       e.preventDefault();
-      if (saveNotificationsBtn) saveNotificationsBtn.disabled = true;
+      e.stopPropagation();
+      const origText = saveNotificationsBtn ? saveNotificationsBtn.textContent : '';
+      if (saveNotificationsBtn) {
+        saveNotificationsBtn.disabled = true;
+        saveNotificationsBtn.classList.add('loading');
+      }
       try {
         const res = await fetch('/api/notifications', {
           method: 'POST',
@@ -536,7 +541,11 @@ document.addEventListener('DOMContentLoaded', function() {
         const msg = notifT('settings.notif_save_error', 'Failed to save notification settings') + ': ' + err.message;
         showNotifStatus(false, msg);
       } finally {
-        if (saveNotificationsBtn) saveNotificationsBtn.disabled = false;
+        if (saveNotificationsBtn) {
+          saveNotificationsBtn.disabled = false;
+          saveNotificationsBtn.classList.remove('loading');
+          if (origText) saveNotificationsBtn.textContent = origText;
+        }
       }
     });
   }
