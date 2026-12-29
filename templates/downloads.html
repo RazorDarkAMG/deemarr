@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/downloads-page.css') }}">
+
+<div class="downloads-page">
+  <div class="downloads-header">
+    <div>
+      <h1 class="downloads-title">{{ t('downloads.title') }}</h1>
+      <p class="downloads-subtitle">{{ t('downloads.subtitle') }}</p>
+    </div>
+    <div class="downloads-header-actions">
+      <button type="button" id="downloadsCheckNowBtn" class="btn-primary">
+        {{ t('footer.check_now') }}
+      </button>
+      <button type="button" id="downloadsRefreshBtn" class="btn-secondary">
+        ↻ {{ t('downloads.refresh') }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Active Job Card -->
+  <section class="downloads-card" id="activeJobCard" aria-live="polite">
+    <div class="downloads-card-header">
+      <h2 class="downloads-card-title">{{ t('downloads.in_progress') }}</h2>
+      <span class="activity-badge activity-badge--idle" id="activeJobBadge">{{ t('downloads.status_idle') }}</span>
+    </div>
+
+    <div class="active-job-body" id="activeJobBody">
+      <div class="active-job-empty" id="activeJobEmpty">
+        {{ t('downloads.idle_message') }}
+      </div>
+
+      <div class="active-job-details" id="activeJobDetails" hidden>
+        <div class="active-job-meta">
+          <div class="active-job-item" id="activeJobItem">—</div>
+          <div class="active-job-sub" id="activeJobSub"></div>
+        </div>
+
+        <div class="active-job-progress-wrap" id="activeJobProgressWrap">
+          <div class="active-job-progress-bar">
+            <div class="active-job-progress-fill" id="activeJobProgressFill"></div>
+          </div>
+          <span class="active-job-progress-pct" id="activeJobProgressPct"></span>
+        </div>
+
+        <div class="active-job-error" id="activeJobError" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Recent Downloads History Card -->
+  <section class="downloads-card" id="downloadsHistoryCard">
+    <div class="downloads-card-header">
+      <h2 class="downloads-card-title">{{ t('downloads.recent_history') }}</h2>
+      <span class="downloads-count-pill" id="downloadsHistoryCount">0</span>
+    </div>
+
+    <div class="downloads-history-empty" id="downloadsHistoryEmpty" hidden>
+      {{ t('downloads.history_empty') }}
+    </div>
+
+    <div class="downloads-table-wrap" id="downloadsTableWrap">
+      <table class="downloads-table">
+        <thead>
+          <tr>
+            <th>{{ t('downloads.col_date') }}</th>
+            <th>{{ t('downloads.col_artist') }}</th>
+            <th>{{ t('downloads.col_release') }}</th>
+            <th>{{ t('downloads.col_status') }}</th>
+          </tr>
+        </thead>
+        <tbody id="downloadsHistoryBody"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script id="downloads-initial-data" type="application/json">{{ initial_status | tojson }}</script>
+<script defer src="{{ url_for('static', filename='js/downloads-page.js') }}"></script>
+{% endblock %}

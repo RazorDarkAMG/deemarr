@@ -1,0 +1,272 @@
+(function() {
+  const POLL_INTERVAL_MS = 3000;
+  let pollTimer = null;
+
+  const initialEl = document.getElementById('downloads-initial-data');
+  let initialData = { active_job: { active: false, status: 'idle' }, recent_downloads: [] };
+  if (initialEl) {
+    try {
+      initialData = JSON.parse(initialEl.textContent || '{}');
+    } catch (e) {}
+  }
+
+  const badgeEl = document.getElementById('activeJobBadge');
+  const emptyEl = document.getElementById('activeJobEmpty');
+  const detailsEl = document.getElementById('activeJobDetails');
+  const itemEl = document.getElementById('activeJobItem');
+  const subEl = document.getElementById('activeJobSub');
+  const progressWrapEl = document.getElementById('activeJobProgressWrap');
+  const progressFillEl = document.getElementById('activeJobProgressFill');
+  const progressPctEl = document.getElementById('activeJobProgressPct');
+  const errorEl = document.getElementById('activeJobError');
+
+  const historyCountEl = document.getElementById('downloadsHistoryCount');
+  const historyEmptyEl = document.getElementById('downloadsHistoryEmpty');
+  const tableWrapEl = document.getElementById('downloadsTableWrap');
+  const historyBodyEl = document.getElementById('downloadsHistoryBody');
+
+  const refreshBtn = document.getElementById('downloadsRefreshBtn');
+  const checkNowBtn = document.getElementById('downloadsCheckNowBtn');
+
+  function tr(key, fallback, vars) {
+    let text = (window.I18N && window.I18N[key]) || fallback || key;
+    if (vars) {
+      for (const [k, v] of Object.entries(vars)) {
+        text = text.replace(`{${k}}`, String(v));
+      }
+    }
+    return text;
+  }
+
+  function escHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, c => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;'
+    }[c]));
+  }
+
+  function formatDateTime(isoStr) {
+    if (!isoStr) return '—';
+    try {
+      const d = new Date(isoStr);
+      if (Number.isNaN(d.getTime())) return isoStr;
+      return d.toLocaleString(document.documentElement.lang || undefined, {
+        dateStyle: 'short',
+        timeStyle: 'short'
+      });
+    } catch (e) {
+      return isoStr;
+    }
+  }
+
+  function syncNavIndicators(isActive) {
+    const navDot = document.getElementById('navDownloadsDot');
+    const topDot = document.getElementById('topbarDownloadsDot');
+    if (navDot) navDot.hidden = !isActive;
+    if (topDot) topDot.hidden = !isActive;
+  }
+
+  function renderActiveJob(job) {
+    const state = job || { active: false, status: 'idle' };
+    const status = state.status || 'idle';
+    const isActive = Boolean(state.active) || status === 'scanning' || status === 'downloading';
+
+    syncNavIndicators(isActive);
+
+    if (badgeEl) {
+      badgeEl.className = 'activity-badge activity-badge--' + status;
+      const labels = {
+        idle: tr('downloads.status_idle', 'Idle'),
+        scanning: tr('downloads.status_scanning', 'Scanning…'),
+        downloading: tr('downloads.status_downloading', 'Downloading…'),
+        error: tr('downloads.status_error', 'Error')
+      };
+      badgeEl.textContent = labels[status] || status;
+    }
+
+    if (checkNowBtn) {
+      checkNowBtn.disabled = isActive;
+      checkNowBtn.textContent = isActive
+        ? tr('monitoring.cron_running', 'Running…')
+        : tr('footer.check_now', 'Check now');
+    }
+
+    const showDetails = isActive || (status === 'error' && Boolean(state.error));
+    if (emptyEl) emptyEl.hidden = showDetails;
+    if (detailsEl) detailsEl.hidden = !showDetails;
+
+    if (!showDetails) return;
+
+    if (itemEl) {
+      if (state.artist && state.title) {
+        itemEl.textContent = `${state.artist} — ${state.title}`;
+      } else if (state.item) {
+        itemEl.textContent = state.item;
+      } else if (state.action) {
+        itemEl.textContent = state.action;
+      } else {
+        itemEl.textContent = tr('downloads.status_scanning', 'Scanning…');
+      }
+    }
+
+    if (subEl) {
+      const parts = [];
+      if (state.action) parts.push(state.action);
+      if (state.downloaded_count > 0) {
+        parts.push(tr('downloads.tracks_downloaded', '{count} track(s) downloaded', { count: state.downloaded_count }));
+      }
+      if (state.updated_at) {
+        parts.push(formatDateTime(state.updated_at));
+      }
+      subEl.textContent = parts.join(' · ');
+    }
+
+    if (progressWrapEl && progressFillEl && progressPctEl) {
+      if (isActive) {
+        progressWrapEl.hidden = false;
+        if (typeof state.progress === 'number' && state.progress >= 0 && state.progress <= 100) {
+          progressFillEl.classList.remove('indeterminate');
+          progressFillEl.style.width = `${state.progress}%`;
+          progressPctEl.textContent = `${state.progress}%`;
+        } else {
+          progressFillEl.style.width = '';
+          progressFillEl.classList.add('indeterminate');
+          progressPctEl.textContent = '';
+        }
+      } else {
+        progressWrapEl.hidden = true;
+      }
+    }
+
+    if (errorEl) {
+      if (state.error) {
+        errorEl.hidden = false;
+        errorEl.textContent = state.error;
+      } else {
+        errorEl.hidden = true;
+        errorEl.textContent = '';
+      }
+    }
+  }
+
+  function renderHistory(items) {
+    const list = Array.isArray(items) ? items : [];
+    if (historyCountEl) historyCountEl.textContent = String(list.length);
+
+    if (list.length === 0) {
+      if (historyEmptyEl) historyEmptyEl.hidden = false;
+      if (tableWrapEl) tableWrapEl.hidden = true;
+      if (historyBodyEl) historyBodyEl.innerHTML = '';
+      return;
+    }
+
+    if (historyEmptyEl) historyEmptyEl.hidden = true;
+    if (tableWrapEl) tableWrapEl.hidden = false;
+
+    if (historyBodyEl) {
+      historyBodyEl.innerHTML = list.map(entry => {
+        const ok = (entry.status || 'ok') === 'ok';
+        const badgeClass = ok ? 'dl-status-badge--ok' : 'dl-status-badge--error';
+        const badgeText = ok
+          ? tr('downloads.badge_ok', 'Success')
+          : tr('downloads.badge_error', 'Failed');
+        const errHtml = !ok && entry.error
+          ? `<div class="dl-error-detail">${escHtml(entry.error)}</div>`
+          : '';
+        return `
+          <tr>
+            <td class="dl-date-cell">${escHtml(formatDateTime(entry.timestamp))}</td>
+            <td class="dl-artist-cell">${escHtml(entry.artist || '—')}</td>
+            <td class="dl-release-cell">${escHtml(entry.title || '—')}${errHtml}</td>
+            <td><span class="dl-status-badge ${badgeClass}">${escHtml(badgeText)}</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+  }
+
+  function stopPolling() {
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  function startPolling() {
+    if (pollTimer) return;
+    pollTimer = setInterval(() => {
+      fetchDownloadsStatus(false);
+    }, POLL_INTERVAL_MS);
+  }
+
+  function applyStatus(data) {
+    const job = (data && data.active_job) || { active: false, status: 'idle' };
+    const recent = (data && data.recent_downloads) || [];
+    renderActiveJob(job);
+    renderHistory(recent);
+
+    const isActive = Boolean(job.active) || job.status === 'scanning' || job.status === 'downloading';
+    if (isActive) {
+      startPolling();
+    } else {
+      stopPolling();
+    }
+  }
+
+  async function fetchDownloadsStatus(showSpinner) {
+    if (showSpinner && refreshBtn) refreshBtn.disabled = true;
+    try {
+      const res = await fetch('/api/downloads/status', { credentials: 'same-origin' });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data) {
+        applyStatus(data);
+      }
+    } catch (e) {
+    } finally {
+      if (showSpinner && refreshBtn) refreshBtn.disabled = false;
+    }
+  }
+
+  if (refreshBtn) {
+    refreshBtn.addEventListener('click', () => fetchDownloadsStatus(true));
+  }
+
+  if (checkNowBtn) {
+    checkNowBtn.addEventListener('click', async () => {
+      checkNowBtn.disabled = true;
+      checkNowBtn.textContent = tr('monitoring.cron_running', 'Running…');
+      try {
+        const res = await fetch('/api/monitoring/run-now', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'X-CSRFToken': typeof csrftoken === 'function' ? csrftoken() : '' }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) {
+          if (window.toast) toast.success(tr('monitoring.cron_started', 'Manual check started'));
+          startPolling();
+          fetchDownloadsStatus(false);
+        } else if (res.status === 409) {
+          if (window.toast) toast.info(tr('monitoring.cron_already_running', 'A check is already running'));
+          startPolling();
+          fetchDownloadsStatus(false);
+        } else {
+          const errMsg = (data && data.error) || tr('monitoring.error_occurred', 'An error occurred');
+          if (window.toast) toast.error(errMsg, { sticky: true });
+          fetchDownloadsStatus(false);
+        }
+      } catch (e) {
+        if (window.toast) toast.error(e.message || tr('monitoring.error_occurred', 'An error occurred'), { sticky: true });
+        fetchDownloadsStatus(false);
+      }
+    });
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    applyStatus(initialData);
+    fetchDownloadsStatus(false);
+  });
+})();

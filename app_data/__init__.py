@@ -107,6 +107,11 @@ from .monitoring import (
     load_last_deemon_status,
     save_last_deemon_status,
     dismiss_last_deemon_status,
+    load_downloads_history,
+    get_downloads_status,
+    begin_deemon_activity,
+    update_deemon_activity_from_line,
+    finish_deemon_activity,
 )
 from .auth import User, verify_user_credentials, client_ip, check_ip_access
 from .notifications import (
@@ -250,6 +255,11 @@ __all__ = [
     'load_last_deemon_status',
     'save_last_deemon_status',
     'dismiss_last_deemon_status',
+    'load_downloads_history',
+    'get_downloads_status',
+    'begin_deemon_activity',
+    'update_deemon_activity_from_line',
+    'finish_deemon_activity',
     
     # Auth
     'User',

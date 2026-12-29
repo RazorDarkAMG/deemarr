@@ -27,7 +27,7 @@ def _deemon_env(extra=None, cfg=None):
     return env
 
 
-def run_cmd(command, env=None, live_echo=True, cwd=None):
+def run_cmd(command, env=None, live_echo=True, cwd=None, on_line=None):
     """Execute shell command and return exit code, stdout, stderr"""
     import time
     effective_env = _deemon_env(env) if env is None else env
@@ -35,6 +35,17 @@ def run_cmd(command, env=None, live_echo=True, cwd=None):
     if cwd:
         print(f"CWD: {cwd}")
     sys.stdout.flush()
+
+    auto_track = False
+    cmd_str = str(command or "").strip()
+    if on_line is None and cmd_str.startswith("deemon download"):
+        try:
+            from .monitoring import begin_deemon_activity, update_deemon_activity_from_line
+            begin_deemon_activity("deemon download", initial_status="downloading")
+            on_line = update_deemon_activity_from_line
+            auto_track = True
+        except Exception:
+            auto_track = False
 
     if live_echo:
         proc = subprocess.Popen(
@@ -51,17 +62,52 @@ def run_cmd(command, env=None, live_echo=True, cwd=None):
                 break
             print(line, end='')
             out_lines.append(line)
+            if on_line is not None:
+                try:
+                    on_line(line)
+                except Exception:
+                    pass
         proc.stdout.close()
         code = proc.wait()
         out = ''.join(out_lines)
         err = ''
         print(f"[CMD DONE] exit={code}\n")
         sys.stdout.flush()
+        if auto_track:
+            try:
+                from .monitoring import parse_deemon_refresh_downloads, finish_deemon_activity
+                dl_info = parse_deemon_refresh_downloads(stdout_text=out)
+                finish_deemon_activity(
+                    status="idle" if code == 0 else "error",
+                    error=None if code == 0 else f"deemon download exited with code {code}",
+                    dl_info=dl_info,
+                    action="deemon download",
+                )
+            except Exception:
+                pass
         return code, out[-2000:], err
     else:
         completed = subprocess.run(
             command, shell=True, capture_output=True, text=True, env=effective_env, cwd=cwd
         )
+        if on_line is not None:
+            for line in (completed.stdout or "").splitlines():
+                try:
+                    on_line(line)
+                except Exception:
+                    pass
+        if auto_track:
+            try:
+                from .monitoring import parse_deemon_refresh_downloads, finish_deemon_activity
+                dl_info = parse_deemon_refresh_downloads(stdout_text=completed.stdout or "")
+                finish_deemon_activity(
+                    status="idle" if completed.returncode == 0 else "error",
+                    error=None if completed.returncode == 0 else (completed.stderr or f"exit {completed.returncode}")[:240],
+                    dl_info=dl_info,
+                    action="deemon download",
+                )
+            except Exception:
+                pass
         return completed.returncode, completed.stdout, completed.stderr
 
 
@@ -125,7 +171,30 @@ def monitor_artist(name_or_id, action="add", cfg=None, release_types=None):
             if deemon_rts:
                 record_type_flag = f" --record-type {deemon_rts[0]}"
         cmd = f"deemon monitor --artist-id {aid}{record_type_flag}"
-    return run_cmd(cmd, cwd=workdir if workdir else None)
+    from .monitoring import (
+        is_deemon_activity_active,
+        begin_deemon_activity,
+        update_deemon_activity_from_line,
+        finish_deemon_activity,
+        parse_deemon_refresh_downloads,
+    )
+    should_track = not is_deemon_activity_active()
+    if should_track:
+        begin_deemon_activity("deemon monitor", initial_status="scanning")
+    code, out, err = run_cmd(
+        cmd,
+        cwd=workdir if workdir else None,
+        on_line=update_deemon_activity_from_line if should_track else None,
+    )
+    if should_track:
+        dl_info = parse_deemon_refresh_downloads(stdout_text=out or "")
+        finish_deemon_activity(
+            status="idle" if code == 0 else "error",
+            error=None if code == 0 else (err or out or f"deemon monitor exited with code {code}").strip()[-240:],
+            dl_info=dl_info if dl_info.get("has_downloads") else None,
+            action="deemon monitor",
+        )
+    return code, out, err
 
 
 def monitor_playlist(link_or_id, action="add", cfg=None):
@@ -151,7 +220,30 @@ def monitor_playlist(link_or_id, action="add", cfg=None):
         cmd = f"deemon monitor --remove --playlist {shlex.quote(link)}"
     else:
         cmd = f"deemon monitor --playlist {shlex.quote(link)}"
-    return run_cmd(cmd, cwd=workdir if workdir else None)
+    from .monitoring import (
+        is_deemon_activity_active,
+        begin_deemon_activity,
+        update_deemon_activity_from_line,
+        finish_deemon_activity,
+        parse_deemon_refresh_downloads,
+    )
+    should_track = not is_deemon_activity_active()
+    if should_track:
+        begin_deemon_activity("deemon monitor", initial_status="scanning")
+    code, out, err = run_cmd(
+        cmd,
+        cwd=workdir if workdir else None,
+        on_line=update_deemon_activity_from_line if should_track else None,
+    )
+    if should_track:
+        dl_info = parse_deemon_refresh_downloads(stdout_text=out or "")
+        finish_deemon_activity(
+            status="idle" if code == 0 else "error",
+            error=None if code == 0 else (err or out or f"deemon monitor exited with code {code}").strip()[-240:],
+            dl_info=dl_info if dl_info.get("has_downloads") else None,
+            action="deemon monitor",
+        )
+    return code, out, err
 
 
 def parse_recent_tracks(days=2, limit=24):

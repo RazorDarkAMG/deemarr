@@ -6,7 +6,7 @@ import re
 import json
 import threading
 from datetime import datetime, timezone
-from .constants import MONITORED_PATH, DATA_DIR, LAST_DEEMON_STATUS_PATH
+from .constants import MONITORED_PATH, DATA_DIR, LAST_DEEMON_STATUS_PATH, DOWNLOADS_HISTORY_PATH
 from .deemix import run_cmd, _deemon_env
 
 # Module-level monitor cache
@@ -409,7 +409,9 @@ _RELEASE_DOWNLOAD_PATTERNS = (
 _NOISE_LINE_MARKERS = (
     "checking for new releases",
     "no new releases",
+    "no new releases were found",
     "0 new release",
+    "nothing to download",
     "already exists",
     "already in library",
     "skipping ",
@@ -417,6 +419,236 @@ _NOISE_LINE_MARKERS = (
     "failed to",
     "traceback",
 )
+
+_PERCENT_RE = re.compile(r"(\d{1,3})\s*%")
+_SCANNING_MARKERS = (
+    "checking for new releases",
+    "checking artists",
+    "checking playlists",
+    "checking ",
+    "refreshing",
+    "scanning",
+    "monitoring ",
+    "fetching ",
+)
+_DOWNLOAD_HISTORY_MAX_ITEMS = 200
+_ACTIVITY_LOCK = threading.Lock()
+
+
+def _default_active_job():
+    return {
+        "active": False,
+        "status": "idle",
+        "action": "",
+        "artist": "",
+        "title": "",
+        "item": "",
+        "progress": None,
+        "downloaded_count": 0,
+        "started_at": None,
+        "updated_at": None,
+        "last_line": "",
+        "error": None,
+    }
+
+
+_ACTIVE_JOB = _default_active_job()
+
+
+def _split_artist_title(label):
+    """Split 'Artist - Title' into (artist, title), or ('', label) when no separator is present."""
+    clean = _clean_release_label(label)
+    if not clean:
+        return "", ""
+    if " - " in clean:
+        artist, title = clean.split(" - ", 1)
+        return artist.strip(), title.strip()
+    return "", clean
+
+
+def load_downloads_history(limit=50):
+    """Load persisted Deemon download activity entries from /data/downloads_history.json."""
+    if not os.path.exists(DOWNLOADS_HISTORY_PATH):
+        return []
+    try:
+        with open(DOWNLOADS_HISTORY_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, list):
+            return data[:max(1, int(limit))] if limit else data
+    except Exception as e:
+        print(f"[monitoring] Failed to read {DOWNLOADS_HISTORY_PATH}: {e}")
+    return []
+
+
+def append_downloads_history(entries):
+    """Prepend new download/error entries to /data/downloads_history.json atomically."""
+    if not entries:
+        return
+    with _ACTIVITY_LOCK:
+        existing = load_downloads_history(limit=_DOWNLOAD_HISTORY_MAX_ITEMS)
+        combined = list(entries) + existing
+        combined = combined[:_DOWNLOAD_HISTORY_MAX_ITEMS]
+        try:
+            parent = os.path.dirname(DOWNLOADS_HISTORY_PATH)
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            tmp_path = f"{DOWNLOADS_HISTORY_PATH}.tmp"
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                json.dump(combined, f, indent=2, ensure_ascii=False)
+            os.replace(tmp_path, DOWNLOADS_HISTORY_PATH)
+        except Exception as e:
+            print(f"[monitoring] Failed to persist {DOWNLOADS_HISTORY_PATH}: {e}")
+
+
+def is_deemon_activity_active():
+    """Return True if a Deemon activity job is currently marked active."""
+    with _ACTIVITY_LOCK:
+        return bool(_ACTIVE_JOB.get("active"))
+
+
+def begin_deemon_activity(action="deemon refresh", initial_status="scanning"):
+    """Mark a live Deemon job as active in memory."""
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    status = initial_status if initial_status in ("scanning", "downloading") else "scanning"
+    with _ACTIVITY_LOCK:
+        _ACTIVE_JOB.clear()
+        _ACTIVE_JOB.update({
+            "active": True,
+            "status": status,
+            "action": str(action or "deemon refresh"),
+            "artist": "",
+            "title": "",
+            "item": "",
+            "progress": None,
+            "downloaded_count": 0,
+            "started_at": now_iso,
+            "updated_at": now_iso,
+            "last_line": "",
+            "error": None,
+        })
+
+
+def update_deemon_activity_from_line(raw_line):
+    """Stream-parse a single stdout/stderr line from deemon and update _ACTIVE_JOB."""
+    cleaned = _ANSI_ESCAPE_RE.sub("", str(raw_line or "")).strip()
+    if not cleaned:
+        return
+    low = cleaned.lower()
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    pct = None
+    m_pct = _PERCENT_RE.search(cleaned)
+    if m_pct:
+        try:
+            val = int(m_pct.group(1))
+            if 0 <= val <= 100:
+                pct = val
+        except ValueError:
+            pass
+
+    with _ACTIVITY_LOCK:
+        if not _ACTIVE_JOB.get("active"):
+            return
+        _ACTIVE_JOB["updated_at"] = now_iso
+        _ACTIVE_JOB["last_line"] = cleaned[:240]
+        if pct is not None:
+            _ACTIVE_JOB["progress"] = pct
+
+        # Track downloaded confirmation
+        m_track = _TRACK_DOWNLOADED_LOG_RE.search(cleaned) or _TRACK_DOWNLOADED_GENERIC_RE.search(cleaned)
+        if m_track:
+            label = _clean_release_label(m_track.group(1))
+            artist, title = _split_artist_title(label)
+            _ACTIVE_JOB["status"] = "downloading"
+            _ACTIVE_JOB["downloaded_count"] = int(_ACTIVE_JOB.get("downloaded_count") or 0) + 1
+            if artist:
+                _ACTIVE_JOB["artist"] = artist
+            if title:
+                _ACTIVE_JOB["title"] = title
+            if label:
+                _ACTIVE_JOB["item"] = label
+            return
+
+        # Release download line
+        if not any(marker in low for marker in _NOISE_LINE_MARKERS):
+            for pat in _RELEASE_DOWNLOAD_PATTERNS:
+                m_rel = pat.search(cleaned)
+                if m_rel:
+                    label = _clean_release_label(m_rel.group(1))
+                    if label:
+                        artist, title = _split_artist_title(label)
+                        _ACTIVE_JOB["status"] = "downloading"
+                        if artist:
+                            _ACTIVE_JOB["artist"] = artist
+                        if title:
+                            _ACTIVE_JOB["title"] = title
+                        _ACTIVE_JOB["item"] = label
+                    return
+
+        # Scanning / checking progress line
+        if any(marker in low for marker in _SCANNING_MARKERS):
+            if _ACTIVE_JOB.get("status") != "downloading":
+                _ACTIVE_JOB["status"] = "scanning"
+            _ACTIVE_JOB["item"] = cleaned[:180]
+            return
+
+        # Error marker line
+        if any(marker in low for marker in _ARL_ERROR_MARKERS) or any(
+            marker in low for marker in _RUNTIME_ERROR_MARKERS
+        ):
+            _ACTIVE_JOB["error"] = cleaned[:240]
+
+
+def finish_deemon_activity(status="idle", error=None, dl_info=None, action="deemon refresh"):
+    """Finalize the active Deemon job and persist real downloads/errors into /data/downloads_history.json."""
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    final_status = "error" if status == "error" else "idle"
+
+    history_entries = []
+    if isinstance(dl_info, dict) and dl_info.get("has_downloads"):
+        items = dl_info.get("releases") or dl_info.get("tracks") or []
+        for label in items:
+            artist, title = _split_artist_title(label)
+            history_entries.append({
+                "timestamp": now_iso,
+                "artist": artist or "Deemon",
+                "title": title or label,
+                "status": "ok",
+                "error": "",
+                "action": str(action or "deemon refresh"),
+            })
+
+    if final_status == "error" and error:
+        history_entries.append({
+            "timestamp": now_iso,
+            "artist": "Deemon",
+            "title": str(action or "deemon refresh"),
+            "status": "error",
+            "error": str(error)[:260],
+            "action": str(action or "deemon refresh"),
+        })
+
+    if history_entries:
+        append_downloads_history(history_entries)
+
+    with _ACTIVITY_LOCK:
+        _ACTIVE_JOB.update({
+            "active": False,
+            "status": final_status,
+            "updated_at": now_iso,
+            "progress": 100 if (final_status == "idle" and history_entries) else None,
+            "error": str(error)[:260] if (final_status == "error" and error) else None,
+        })
+
+
+def get_downloads_status(limit=50):
+    """Return live active_job state and recent_downloads history."""
+    with _ACTIVITY_LOCK:
+        active_snapshot = dict(_ACTIVE_JOB)
+    return {
+        "active_job": active_snapshot,
+        "recent_downloads": load_downloads_history(limit=limit),
+    }
 
 
 def _read_log_slice(log_path, start_offset=0):
@@ -613,7 +845,14 @@ def run_deemon_refresh_job(cfg=None):
         )
         run_env = _deemon_env(cfg=cfg)
         log_deemon_config_debug(run_env, action="deemon refresh")
-        c, o, e_out = run_cmd("deemon refresh", env=run_env, live_echo=True, cwd=workdir)
+        begin_deemon_activity("deemon refresh", initial_status="scanning")
+        c, o, e_out = run_cmd(
+            "deemon refresh",
+            env=run_env,
+            live_echo=True,
+            cwd=workdir,
+            on_line=update_deemon_activity_from_line,
+        )
         if o:
             all_out.append(o)
         if e_out:
@@ -636,7 +875,13 @@ def run_deemon_refresh_job(cfg=None):
                         monitor_artist(aid, action="add", cfg=cfg, release_types=[rts[1]])
                     except Exception:
                         pass
-                c2, o2, e2 = run_cmd("deemon refresh", env=run_env, live_echo=True, cwd=workdir)
+                c2, o2, e2 = run_cmd(
+                    "deemon refresh",
+                    env=run_env,
+                    live_echo=True,
+                    cwd=workdir,
+                    on_line=update_deemon_activity_from_line,
+                )
                 if o2:
                     all_out.append(o2)
                 if e2:
@@ -699,12 +944,20 @@ def run_deemon_refresh_job(cfg=None):
             except Exception as e:
                 print(f"[cron] Failed to persist last_run status: {e}")
 
+        # Parse real downloaded releases/tracks from stdout + newly appended deemon.log slice
+        log_slice = _read_log_slice(active_log_path, log_start_offset)
+        dl_info = parse_deemon_refresh_downloads(stdout_text=out or "", log_slice=log_slice)
+        finish_deemon_activity(
+            status="idle" if effective_ok else "error",
+            error=error_msg if not effective_ok else None,
+            dl_info=dl_info,
+            action="deemon refresh",
+        )
+
         # Notify on cron updates or failures (non-blocking, silent on errors)
         try:
             from .notifications import notify_event, notify_deemon_failure
             if effective_ok:
-                log_slice = _read_log_slice(active_log_path, log_start_offset)
-                dl_info = parse_deemon_refresh_downloads(stdout_text=out or "", log_slice=log_slice)
                 if dl_info["has_downloads"]:
                     summary = format_deemon_download_summary(dl_info)
                     if summary:
@@ -719,6 +972,7 @@ def run_deemon_refresh_job(cfg=None):
         return effective_ok, status
     except Exception as e:
         finished_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        finish_deemon_activity(status="error", error=str(e)[:260], action="deemon refresh")
         exc_status = save_last_deemon_status({
             "status": "error",
             "error_type": "runtime",

@@ -58,6 +58,7 @@ from app_data import (
     apply_deemon_cron_schedule, get_cron_status, start_deemon_refresh_async,
     detect_deemon_arl_error, analyze_deemon_output,
     load_last_deemon_status, save_last_deemon_status, dismiss_last_deemon_status,
+    get_downloads_status,
     # Auth
     User, verify_user_credentials, client_ip, check_ip_access,
     # Notifications
@@ -1322,6 +1323,28 @@ def api_monitoring_run_now():
     if not started:
         return jsonify({"ok": False, "already_running": True, "cron": status}), 409
     return jsonify({"ok": True, "started": True, "cron": status})
+
+
+@app.route("/downloads")
+@login_required
+def downloads_page():
+    """Live downloads and Deemon activity page."""
+    if not config_exists():
+        return redirect(url_for("welcome"))
+    initial_status = get_downloads_status(limit=50)
+    return render_template("downloads.html", initial_status=initial_status)
+
+
+@app.route("/api/downloads/status", methods=["GET"])
+@login_required
+def api_downloads_status():
+    """Return current live Deemon activity and recent downloads history."""
+    try:
+        limit = int(request.args.get("limit", 50))
+    except (TypeError, ValueError):
+        limit = 50
+    limit = max(1, min(200, limit))
+    return jsonify(get_downloads_status(limit=limit))
 
 @app.route("/genres")
 @app.route("/discover")

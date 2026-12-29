@@ -112,6 +112,14 @@ JS_KEYS = (
     "follow_modal.edit_types",
     "follow_modal.edit_types_tooltip",
     "follow_modal.updated",
+    "footer.check_now",
+    "downloads.status_idle",
+    "downloads.status_scanning",
+    "downloads.status_downloading",
+    "downloads.status_error",
+    "downloads.tracks_downloaded",
+    "downloads.badge_ok",
+    "downloads.badge_error",
 )
 
 

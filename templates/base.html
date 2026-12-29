@@ -25,6 +25,47 @@
       font-weight: 300 900;
     }
     body { font-family: 'Helvetica Neue', Arial, sans-serif; }
+    .topbar-downloads-btn {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      color: var(--text-secondary, #c4c4cc);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      text-decoration: none;
+      margin-right: 10px;
+      flex-shrink: 0;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+    .topbar-downloads-btn:hover,
+    .topbar-downloads-btn.active {
+      background: rgba(162, 56, 255, 0.2);
+      color: #fff;
+      border-color: rgba(162, 56, 255, 0.45);
+    }
+    .nav-activity-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4ade80;
+      box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.7);
+      animation: navDotPulse 1.6s infinite;
+    }
+    .topbar-downloads-btn .nav-activity-dot {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+    }
+    @keyframes navDotPulse {
+      0% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.7); }
+      70% { box-shadow: 0 0 0 6px rgba(74, 222, 128, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0); }
+    }
   </style>
 
   <link rel="stylesheet" href="{{ url_for('static', filename='css/toast.css') }}">
@@ -60,6 +101,18 @@
       </a>
       <a href="{{ url_for('library_dashboard') }}" class="nav-link {{ 'active' if request.endpoint=='library_dashboard' else '' }}">
         <span class="nav-text">{{ t('nav.monitoring') }}</span>
+        <span class="nav-arrow">></span>
+      </a>
+      <a href="{{ url_for('downloads_page') }}" class="nav-link {{ 'active' if request.endpoint=='downloads_page' else '' }}" id="navDownloadsLink">
+        <span class="nav-text" style="display:inline-flex;align-items:center;gap:8px;">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>{{ t('nav.downloads') }}</span>
+          <span class="nav-activity-dot" id="navDownloadsDot" hidden aria-label="Active"></span>
+        </span>
         <span class="nav-arrow">></span>
       </a>
       <a href="{{ url_for('genres_home') }}" class="nav-link {{ 'active' if request.endpoint in ('genres_home', 'genre_page') else '' }}">
@@ -112,6 +165,14 @@
 
   <div class="topbar-right">
     {% if request.endpoint != 'welcome' %}
+    <a href="{{ url_for('downloads_page') }}" class="topbar-downloads-btn {{ 'active' if request.endpoint=='downloads_page' else '' }}" title="{{ t('nav.downloads') }}" aria-label="{{ t('nav.downloads') }}">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+        <polyline points="7 10 12 15 17 10"></polyline>
+        <line x1="12" y1="15" x2="12" y2="3"></line>
+      </svg>
+      <span class="nav-activity-dot" id="topbarDownloadsDot" hidden aria-label="Active"></span>
+    </a>
     <form class="header-search" action="{{ url_for('search_view') }}" method="get" role="search">
       <input name="q" type="search" placeholder="{{ t('nav.header_search_placeholder') }}" value="{{ q|default('') }}" aria-label="{{ t('nav.search') }}"/>
       <button type="submit" class="header-search-btn" aria-label="{{ t('nav.search') }}" title="{{ t('nav.search') }}">
@@ -347,6 +408,22 @@ document.addEventListener('DOMContentLoaded', function() {
       {% endif %}
     });
   })();
+
+  // Lightweight activity indicator check for topbar/sidebar dot
+  {% if request.endpoint not in ('welcome', 'login', 'downloads_page') %}
+  (function(){
+    fetch('/api/downloads/status?limit=1', { credentials: 'same-origin' })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(data){
+        var active = Boolean(data && data.active_job && data.active_job.active);
+        var navDot = document.getElementById('navDownloadsDot');
+        var topDot = document.getElementById('topbarDownloadsDot');
+        if (navDot) navDot.hidden = !active;
+        if (topDot) topDot.hidden = !active;
+      })
+      .catch(function(){});
+  })();
+  {% endif %}
 
   // Date Picker Modal functionality
   (function() {
