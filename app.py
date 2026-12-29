@@ -1880,7 +1880,7 @@ def artist_page(aid):
     annotate_tracks_with_library(artist_name, top, index=lib_idx, artist_id=aid)
 
     # Sort discography strictly by release_date descending (newest on the far left)
-    # and split into Albums vs. Singles & EPs
+    # and split into 3 distinct sections matching follow options: Albums, EPs, Singles
     sorted_releases = sorted(
         albums or [],
         key=lambda r: (str(r.get("release_date") or ""), int(r.get("id") or 0)),
@@ -1888,11 +1888,15 @@ def artist_page(aid):
     )
     artist_albums = [
         r for r in sorted_releases
-        if str(r.get("record_type") or "album").strip().lower() not in ("single", "ep")
+        if str(r.get("record_type") or "album").strip().lower() not in ("ep", "single")
     ]
-    artist_singles_eps = [
+    artist_eps = [
         r for r in sorted_releases
-        if str(r.get("record_type") or "").strip().lower() in ("single", "ep")
+        if str(r.get("record_type") or "").strip().lower() == "ep"
+    ]
+    artist_singles = [
+        r for r in sorted_releases
+        if str(r.get("record_type") or "").strip().lower() == "single"
     ]
     artist_lib_stats = get_artist_library_stats(artist_name, artist_id=aid, index=lib_idx)
     artist_lib_size = (
@@ -1919,7 +1923,8 @@ def artist_page(aid):
         "artist.html",
         meta=meta,
         albums=artist_albums,
-        singles_eps=artist_singles_eps,
+        eps=artist_eps,
+        singles=artist_singles,
         top=top,
         similar=similar,
         bio=bio_text,
