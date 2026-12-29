@@ -13,6 +13,7 @@ from .constants import (
     CONFIG_PATH,
     DATA_DIR,
     DEEMON_CONFIG_DIR,
+    DEEMON_XDG_HOME,
     DEEMON_LOG_DIR,
     DEEMON_LOG_PATH,
     SECRET_KEY_PATH,
@@ -26,31 +27,112 @@ from .constants import (
 _PLACEHOLDER_SECRETS = {"", "dev-secret-change-me", "change-me-in-production"}
 
 
+def _ensure_symlink(link_path, target_path):
+    """Create or repair a symlink link_path -> target_path without destroying non-empty real dirs."""
+    if os.path.abspath(link_path) == os.path.abspath(target_path):
+        return
+    try:
+        parent = os.path.dirname(link_path)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        if os.path.islink(link_path):
+            if os.readlink(link_path) != target_path:
+                os.unlink(link_path)
+                os.symlink(target_path, link_path)
+        elif not os.path.exists(link_path):
+            os.symlink(target_path, link_path)
+        elif os.path.isdir(link_path) and not os.listdir(link_path):
+            os.rmdir(link_path)
+            os.symlink(target_path, link_path)
+    except OSError:
+        pass
+
+
 def ensure_deemon_paths():
-    """Ensure Deemon data, temp, uploads, and logs directories exist and link /data/logs -> /logs."""
-    for directory in (DATA_DIR, DEFAULT_TEMP_DIR, DEFAULT_UPLOADS_DIR, DEEMON_CONFIG_DIR, DEEMON_LOG_DIR):
+    """
+    Ensure Deemon data, temp, uploads, XDG, and logs directories exist,
+    link /data/.xdg/deemon -> /data (and /app/.xdg/deemon -> /data if writable),
+    and link /data/logs -> /logs.
+    """
+    for directory in (
+        DATA_DIR,
+        DEFAULT_TEMP_DIR,
+        DEFAULT_UPLOADS_DIR,
+        DEEMON_CONFIG_DIR,
+        DEEMON_XDG_HOME,
+        DEEMON_LOG_DIR,
+    ):
         try:
             os.makedirs(directory, exist_ok=True)
         except OSError:
             pass
 
+    # Link <DATA_DIR>/.xdg/deemon -> DEEMON_CONFIG_DIR (/data) so XDG_CONFIG_HOME=/data/.xdg
+    # always resolves deemon's config.json & deemon.db directly inside the persistent /data volume.
+    _ensure_symlink(os.path.join(DEEMON_XDG_HOME, "deemon"), DEEMON_CONFIG_DIR)
+
+    # Keep /app/.xdg/deemon aligned with DEEMON_CONFIG_DIR when /app/.xdg exists
+    if os.path.isdir("/app/.xdg"):
+        _ensure_symlink("/app/.xdg/deemon", DEEMON_CONFIG_DIR)
+
     # Link <DEEMON_CONFIG_DIR>/logs -> DEEMON_LOG_DIR (/logs) so deemon CLI writes logs to /logs/deemon.log
-    data_logs_link = os.path.join(DEEMON_CONFIG_DIR, "logs")
-    if os.path.abspath(data_logs_link) != os.path.abspath(DEEMON_LOG_DIR):
-        try:
-            if os.path.islink(data_logs_link):
-                if os.readlink(data_logs_link) != DEEMON_LOG_DIR:
-                    os.unlink(data_logs_link)
-                    os.symlink(DEEMON_LOG_DIR, data_logs_link)
-            elif not os.path.exists(data_logs_link):
-                os.symlink(DEEMON_LOG_DIR, data_logs_link)
-            elif os.path.isdir(data_logs_link) and not os.listdir(data_logs_link):
-                os.rmdir(data_logs_link)
-                os.symlink(DEEMON_LOG_DIR, data_logs_link)
-        except OSError:
-            pass
+    _ensure_symlink(os.path.join(DEEMON_CONFIG_DIR, "logs"), DEEMON_LOG_DIR)
 
     return DEEMON_CONFIG_DIR, DEEMON_LOG_PATH
+
+
+def get_deemon_xdg_config_home():
+    """
+    Return the XDG_CONFIG_HOME directory to pass to deemon CLI so that
+    $XDG_CONFIG_HOME/deemon/config.json resolves to /data/config.json
+    and deemon state is persisted in /data.
+    """
+    ensure_deemon_paths()
+    data_xdg_deemon = os.path.join(DEEMON_XDG_HOME, "deemon")
+    if os.path.exists(data_xdg_deemon) and os.path.realpath(data_xdg_deemon) == os.path.realpath(DEEMON_CONFIG_DIR):
+        return DEEMON_XDG_HOME
+    if os.path.isdir("/app/.xdg") and os.path.exists("/app/.xdg/deemon"):
+        return "/app/.xdg"
+    return (os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")).strip()
+
+
+def get_effective_deemon_config_path(env=None):
+    """Return (xdg_config_path, real_path) of the config.json file deemon will read."""
+    source_env = env if env is not None else os.environ
+    xdg_home = (source_env.get("XDG_CONFIG_HOME") or "").strip() or get_deemon_xdg_config_home()
+    cfg_path = os.path.join(xdg_home, "deemon", "config.json")
+    return cfg_path, os.path.realpath(cfg_path)
+
+
+def log_deemon_config_debug(run_env=None, action="deemon refresh"):
+    """
+    Log a safe debug line before running deemon indicating the exact config.json path
+    read by deemon and the effective check_account_status value (never logs ARL in cleartext).
+    """
+    cfg_path, real_path = get_effective_deemon_config_path(run_env)
+    check_status = None
+    arl_present = False
+    exists = os.path.exists(real_path)
+    if exists:
+        try:
+            with open(real_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict):
+                deemix_block = data.get("deemix")
+                if isinstance(deemix_block, dict):
+                    check_status = deemix_block.get("check_account_status")
+                    arl_present = bool((deemix_block.get("arl") or data.get("arl") or "").strip())
+                else:
+                    arl_present = bool((data.get("arl") or "").strip())
+        except Exception as e:
+            print(f"[deemon-debug] Failed to read {cfg_path} ({real_path}): {e}")
+    xdg_val = (run_env or os.environ).get("XDG_CONFIG_HOME", "")
+    print(
+        f"[deemon-debug] Pre-{action}: XDG_CONFIG_HOME={xdg_val}, "
+        f"config_path={cfg_path} (realpath={real_path}, exists={exists}), "
+        f"check_account_status={check_status}, arl_configured={arl_present}"
+    )
+    return cfg_path, real_path, check_status
 
 
 def get_or_create_secret_key():
@@ -307,11 +389,13 @@ def sync_deemon_config(cfg=None, record_type_override=None):
         except Exception as e:
             print(f"[config] sync_deemon_config warning (CONFIG_PATH): {e}")
 
-    # 2. Sync any distinct deemon config.json (workdir, XDG_CONFIG_HOME, ~/.config/deemon)
+    # 2. Sync any distinct deemon config.json (workdir, /data/.xdg/deemon, /app/.xdg/deemon, XDG_CONFIG_HOME, ~/.config/deemon)
     candidate_dirs = []
     workdir = (cfg.get("paths", {}).get("deemon_workdir") or "").strip()
     if workdir:
         candidate_dirs.append(workdir)
+    candidate_dirs.append(os.path.join(DEEMON_XDG_HOME, "deemon"))
+    candidate_dirs.append("/app/.xdg/deemon")
     xdg_home = (os.environ.get("XDG_CONFIG_HOME") or "").strip()
     if xdg_home:
         candidate_dirs.append(os.path.join(xdg_home, "deemon"))

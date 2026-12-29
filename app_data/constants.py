@@ -11,6 +11,7 @@ DEEMON_CONFIG_DIR = (
     or os.environ.get("CONFIG_DIR")
     or DATA_DIR
 )
+DEEMON_XDG_HOME = os.path.join(DATA_DIR, ".xdg")
 DEEMON_LOG_DIR = os.environ.get("LOGS_DIR", "/logs")
 DEEMON_LOG_PATH = os.path.join(DEEMON_LOG_DIR, "deemon.log")
 SECRET_KEY_PATH = os.path.join(DATA_DIR, ".secret_key")

@@ -26,6 +26,7 @@ from app_data import (
     load_cfg, save_cfg, config_exists, create_initial_config, ensure_security_defaults,
     ensure_deemon_paths, get_or_create_secret_key,
     resolve_deezer_arl, get_effective_deezer_arl, sync_deemon_config,
+    log_deemon_config_debug,
     normalize_monitoring_releases,
     # Cache
     load_cache, prewarm_cache, cached_home_context, refresh_home_cache_background,
@@ -2952,6 +2953,7 @@ def api_refresh_by_date():
         workdir = (cfg.get("paths", {}).get("deemon_workdir") or "").strip()
         from app_data.deemix import _deemon_env
         run_env = _deemon_env(cfg=cfg)
+        log_deemon_config_debug(run_env, action=f"deemon refresh --time-machine {date_str}")
         
         import subprocess
         cmd = ["deemon", "refresh", "--time-machine", date_str]

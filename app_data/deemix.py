@@ -13,11 +13,12 @@ from .constants import DOWNLOAD_LINE_RE, DATE_PREFIX_RE
 
 def _deemon_env(extra=None, cfg=None):
     """Build subprocess environment redirecting deemon CLI config/logs to /data and /logs and passing resolved ARL."""
-    from .config import ensure_deemon_paths, get_effective_deezer_arl
+    from .config import ensure_deemon_paths, get_deemon_xdg_config_home, get_effective_deezer_arl
     ensure_deemon_paths()
     env = os.environ.copy()
-    if os.path.isdir("/app/.xdg") and os.path.exists("/app/.xdg/deemon"):
-        env["XDG_CONFIG_HOME"] = "/app/.xdg"
+    xdg_home = get_deemon_xdg_config_home()
+    if xdg_home:
+        env["XDG_CONFIG_HOME"] = xdg_home
     resolved_arl = get_effective_deezer_arl(cfg)
     if resolved_arl and not env.get("DEEZER_ARL"):
         env["DEEZER_ARL"] = resolved_arl

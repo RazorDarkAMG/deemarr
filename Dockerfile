@@ -47,13 +47,16 @@ COPY . .
 
 RUN python -c "import setuptools; v = tuple(int(x) for x in setuptools.__version__.split('.')[:3]); print('Verified setuptools:', setuptools.__version__); assert v >= (84, 1, 0), f'setuptools too old: {setuptools.__version__}'" \
     && which deemon \
-    && deemon --version \
+    && XDG_CONFIG_HOME=/tmp/deemon-check deemon --version \
+    && rm -rf /tmp/deemon-check \
     && sh -c 'if grep -rn "70\.3\.0" /usr/local/lib/python3.11/ /opt/venv/ /usr/lib/python3/ 2>/dev/null; then echo "Stale 70.3.0 reference found!"; exit 1; fi' \
     && (getent group 1000 >/dev/null || groupadd -g 1000 appuser) \
     && useradd -m -u 1000 -g 1000 -s /bin/bash appuser \
-    && mkdir -p /data /data/uploads /data/temp /logs /app/logs /music /app/.xdg /home/appuser/.config \
+    && mkdir -p /data /data/uploads /data/temp /data/.xdg /logs /app/logs /music /app/.xdg /home/appuser/.config \
+    && rm -rf /app/.xdg/deemon /home/appuser/.config/deemon /data/.xdg/deemon \
     && ln -sfn /data /app/.xdg/deemon \
     && ln -sfn /data /home/appuser/.config/deemon \
+    && ln -sfn /data /data/.xdg/deemon \
     && chown -R 1000:1000 /app /data /logs /music /home/appuser
 
 USER 1000:1000

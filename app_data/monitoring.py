@@ -6,7 +6,7 @@ import json
 import threading
 from datetime import datetime, timezone
 from .constants import MONITORED_PATH, DATA_DIR, LAST_DEEMON_STATUS_PATH
-from .deemix import run_cmd
+from .deemix import run_cmd, _deemon_env
 
 # Module-level monitor cache
 MONITOR_CACHE = {"artists": set(), "playlists": set()}
@@ -385,6 +385,7 @@ def run_deemon_refresh_job(cfg=None):
         config_exists,
         sync_deemon_config,
         compute_deemon_record_types,
+        log_deemon_config_debug,
     )
 
     with _REFRESH_LOCK:
@@ -450,7 +451,9 @@ def run_deemon_refresh_job(cfg=None):
         analysis = None
 
         # Run main deemon refresh (honors per-artist record_type stored in deemon DB)
-        c, o, e_out = run_cmd("deemon refresh", live_echo=True, cwd=workdir)
+        run_env = _deemon_env(cfg=cfg)
+        log_deemon_config_debug(run_env, action="deemon refresh")
+        c, o, e_out = run_cmd("deemon refresh", env=run_env, live_echo=True, cwd=workdir)
         if o:
             all_out.append(o)
         if e_out:
@@ -473,7 +476,7 @@ def run_deemon_refresh_job(cfg=None):
                         monitor_artist(aid, action="add", cfg=cfg, release_types=[rts[1]])
                     except Exception:
                         pass
-                c2, o2, e2 = run_cmd("deemon refresh", live_echo=True, cwd=workdir)
+                c2, o2, e2 = run_cmd("deemon refresh", env=run_env, live_echo=True, cwd=workdir)
                 if o2:
                     all_out.append(o2)
                 if e2:
