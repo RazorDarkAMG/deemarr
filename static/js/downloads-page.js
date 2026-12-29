@@ -109,10 +109,16 @@
         }
       }
     }
-    if (detailsEl) detailsEl.hidden = !showDetails;
+    if (detailsEl) {
+      detailsEl.hidden = !showDetails;
+      detailsEl.style.display = showDetails ? '' : 'none';
+    }
 
     if (!showDetails) {
-      if (progressWrapEl) progressWrapEl.hidden = true;
+      if (progressWrapEl) {
+        progressWrapEl.hidden = true;
+        progressWrapEl.style.display = 'none';
+      }
       if (progressFillEl) {
         progressFillEl.classList.remove('indeterminate');
         progressFillEl.style.width = '0%';
@@ -148,6 +154,7 @@
     if (progressWrapEl && progressFillEl && progressPctEl) {
       if (isActive) {
         progressWrapEl.hidden = false;
+        progressWrapEl.style.display = '';
         if (typeof state.progress === 'number' && state.progress >= 0 && state.progress <= 100) {
           progressFillEl.classList.remove('indeterminate');
           progressFillEl.style.width = `${state.progress}%`;
@@ -159,6 +166,7 @@
         }
       } else {
         progressWrapEl.hidden = true;
+        progressWrapEl.style.display = 'none';
       }
     }
 

@@ -7,6 +7,10 @@
   gap: 20px;
 }
 
+.downloads-page [hidden] {
+  display: none !important;
+}
+
 .downloads-header {
   display: flex;
   flex-wrap: wrap;

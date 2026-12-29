@@ -541,6 +541,12 @@ button.pill-btn:hover,
   border: 1px solid rgba(16, 185, 129, 0.42);
 }
 
+.in-library-badge.missing-badge {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.16);
+  border: 1px solid rgba(239, 68, 68, 0.42);
+}
+
 /* Library Scan Stats Grid in Settings */
 .library-scan-stats {
   display: grid;

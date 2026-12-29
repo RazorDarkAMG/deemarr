@@ -69,6 +69,7 @@
   "artist.followers": "Followers",
   "artist.popularity": "Popularity",
   "artist.in_library": "In library",
+  "artist.missing": "Missing",
   "artist.download": "Download",
   "artist.monitor": "Monitor",
   "artist.monitored": "Monitored",
