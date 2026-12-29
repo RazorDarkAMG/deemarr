@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}">
+
+<div class="discover-section-page">
+  <div class="discover-section-header">
+    <a class="discover-back-btn" href="{{ url_for('home') }}">← {{ t('nav.home') }}</a>
+    <h1 class="discover-section-title">{{ t(title_i18n_key) }}</h1>
+    <span class="discover-section-count">{{ items|length }}</span>
+  </div>
+
+  {% if section == 'artists' %}
+  <div class="avatar-row full-section-grid full-section-grid--avatars" data-skeleton-imgs>
+    {% for a in items %}
+      <a class="avatar-card" href="{{ url_for('artist_page', aid=a.id) }}">
+        <img loading="lazy" class="avatar" sizes="(max-width: 600px) 45vw, 220px" src="{{ a.picture_medium or a.picture or a.picture_small }}" alt="{{ a.name }}">
+        <div class="name">{{ a.name }}</div>
+      </a>
+    {% endfor %}
+  </div>
+  {% elif section == 'albums' %}
+  <div class="album-row full-section-grid full-section-grid--cards" data-skeleton-imgs>
+    {% for al in items %}
+      <a class="album-card" href="{{ url_for('album_page', aid=al.id) }}">
+        <img loading="lazy" class="thumb" sizes="(max-width: 600px) 45vw, 250px" src="{{ al.cover_big or al.cover_medium or al.cover }}" alt="{{ al.title }}">
+        <div class="title">{{ al.title }}</div>
+        <div class="meta">
+          {% if al.release_date %}{{ al.release_date[:4] }}{% elif al.artist %}{{ al.artist.name }}{% else %}—{% endif %}
+        </div>
+      </a>
+    {% endfor %}
+  </div>
+  {% elif section == 'playlists' %}
+  <div class="album-row full-section-grid full-section-grid--cards" data-skeleton-imgs>
+    {% for p in items %}
+      <a class="album-card" href="{{ url_for('playlist_page', pid=p.id) }}">
+        <img loading="lazy" class="thumb" sizes="(max-width: 600px) 45vw, 250px" src="{{ p.picture_big or p.picture_xl or p.picture }}" alt="{{ p.title }}">
+        <div class="title">{{ p.title }}</div>
+        <div class="meta">{{ p.nb_tracks }} tracks</div>
+      </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

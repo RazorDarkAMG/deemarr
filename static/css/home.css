@@ -159,6 +159,17 @@
   font-size:20px; 
   font-weight:800;
   position: relative;
+  margin: 0;
+}
+
+.section-title-link {
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.section-title-link:hover {
+  color: #ff2d55;
 }
 
 .section-title::after {
@@ -177,16 +188,120 @@
 }
 
 .see-all{ 
-  color:#fff; 
-  font-size:12px; 
+  color:#b4b4be; 
+  font-size:13px; 
+  font-weight: 600;
   margin-left:auto; 
   text-decoration:none;
-  transition: all 0.2s ease;
+  transition: color 0.2s ease, transform 0.2s ease;
+  white-space: nowrap;
 }
 
 .see-all:hover {
   color: #ff2d55;
   transform: translateX(3px);
+}
+
+/* ============================================
+   === SINGLE-ROW DASHBOARD GRIDS (NO SCROLL) ===
+   ============================================ */
+.single-row-grid {
+  display: grid;
+  grid-template-rows: auto;
+  grid-auto-rows: 0;
+  row-gap: 0;
+  column-gap: 14px;
+  overflow: hidden;
+  padding: 6px 2px 10px;
+}
+
+.single-row-grid--avatars {
+  grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+}
+
+.single-row-grid--cards {
+  grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+}
+
+.single-row-grid > * {
+  overflow: hidden;
+  min-height: 0;
+  min-width: 0;
+}
+
+.single-row-grid .avatar-card,
+.single-row-grid .album-card,
+.full-section-grid .avatar-card,
+.full-section-grid .album-card {
+  width: 100%;
+  min-width: 0;
+}
+
+/* ============================================
+   === FULL SECTION PAGE (/discover/<section>) ===
+   ============================================ */
+.discover-section-page {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 12px 4px 48px;
+}
+
+.discover-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 22px;
+}
+
+.discover-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f4f4f6;
+  font-size: 0.88rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.discover-back-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.discover-section-title {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: #fff;
+}
+
+.discover-section-count {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #b4b4be;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.full-section-grid {
+  display: grid;
+  gap: 20px 16px;
+  padding: 4px 0 24px;
+}
+
+.full-section-grid--avatars {
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+}
+
+.full-section-grid--cards {
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
 }
 
 .hint{ 

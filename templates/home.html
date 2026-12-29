@@ -70,9 +70,12 @@
 
 <section class="section">
   <div class="section-head">
-    <h2 class="section-title">{{ t('home.trending_artists') }}</h2>
+    <h2 class="section-title">
+      <a class="section-title-link" href="{{ url_for('discover_section', section='artists') }}">{{ t('home.trending_artists') }}</a>
+    </h2>
+    <a class="see-all" href="{{ url_for('discover_section', section='artists') }}">{{ t('home.see_all') }} →</a>
   </div>
-  <div class="avatar-row scroll-x" data-skeleton-imgs>
+  <div class="avatar-row single-row-grid single-row-grid--avatars" data-skeleton-imgs>
     {% for a in (trending_artists or [])[:12] %}
       <a class="avatar-card" href="{{ url_for('artist_page', aid=a.id) }}">
         <img loading="lazy" class="avatar" sizes="(max-width: 600px) 45vw, 250px" src="{{ a.picture_medium or a.picture or a.picture_small }}" alt="{{ a.name }}">
@@ -91,17 +94,18 @@
 
 <section class="section">
   <div class="section-head">
-    <h2 class="section-title">{{ t('home.trending_now') }}</h2>
+    <h2 class="section-title">
+      <a class="section-title-link" href="{{ url_for('discover_section', section='albums') }}">{{ t('home.trending_now') }}</a>
+    </h2>
+    <a class="see-all" href="{{ url_for('discover_section', section='albums') }}">{{ t('home.see_all') }} →</a>
   </div>
-  <div class="album-row scroll-x" data-skeleton-imgs>
+  <div class="album-row single-row-grid single-row-grid--cards" data-skeleton-imgs>
     {% for al in (trending_albums or [])[:20] %}
       <a class="album-card" href="{{ url_for('album_page', aid=al.id) }}">
         <img loading="lazy" class="thumb" sizes="(max-width: 600px) 45vw, 250px" src="{{ al.cover_big or al.cover_medium or al.cover }}" alt="{{ al.title }}">
         <div class="title">{{ al.title }}</div>
         <div class="meta">
-          {% if al.release_date %}{{ al.release_date[:4] }}{% elif al.artist %}
-          <a href="{{ url_for('artist_page', aid=al.artist.id) }}">{{ al.artist.name }}</a>
-          {% else %}—{% endif %}
+          {% if al.release_date %}{{ al.release_date[:4] }}{% elif al.artist %}{{ al.artist.name }}{% else %}—{% endif %}
         </div>
       </a>
     {% else %}
@@ -117,9 +121,12 @@
 
 <section class="section">
   <div class="section-head">
-    <h2 class="section-title">{{ t('home.community_playlists') }}</h2>
+    <h2 class="section-title">
+      <a class="section-title-link" href="{{ url_for('discover_section', section='playlists') }}">{{ t('home.community_playlists') }}</a>
+    </h2>
+    <a class="see-all" href="{{ url_for('discover_section', section='playlists') }}">{{ t('home.see_all') }} →</a>
   </div>
-  <div class="album-row scroll-x" data-skeleton-imgs>
+  <div class="album-row single-row-grid single-row-grid--cards" data-skeleton-imgs>
     {% for p in (community_playlists or [])[:20] %}
       <a class="album-card" href="{{ url_for('playlist_page', pid=p.id) }}">
         <img loading="lazy" class="thumb" sizes="(max-width: 600px) 45vw, 250px" src="{{ p.picture_big or p.picture_xl or p.picture }}" alt="{{ p.title }}">

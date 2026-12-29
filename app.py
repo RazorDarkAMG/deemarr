@@ -318,6 +318,25 @@ def welcome():
     
     return render_template("welcome.html")
 
+def _get_home_context(cfg):
+    """Return cached homepage context (30-min TTL) or rebuild from disk cache."""
+    from app_data.cache import _home_cache
+    from datetime import datetime, timedelta
+
+    now = datetime.now()
+    expected_key = home_cache_key(cfg)
+    if (
+        _home_cache.get("data")
+        and _home_cache.get("ts")
+        and _home_cache.get("key") == expected_key
+        and now - _home_cache["ts"] < timedelta(minutes=30)
+    ):
+        return _home_cache["data"]
+
+    cache = load_cache()
+    return cached_home_context(cfg, cache)
+
+
 @app.route("/")
 def home():
     if not config_exists():
@@ -327,36 +346,40 @@ def home():
     lib_status = get_library_status()
     library_scanned = bool(lib_status.get("scanned") or lib_status.get("finished_at"))
     library_scan_running = bool(lib_status.get("running"))
-    
-    # Try to use already cached data first
-    from app_data.cache import _home_cache
-    from datetime import datetime, timedelta
-    
-    now = datetime.now()
-    expected_key = home_cache_key(cfg)
-    if (
-        _home_cache.get("data")
-        and _home_cache.get("ts")
-        and _home_cache.get("key") == expected_key
-        and now - _home_cache["ts"] < timedelta(minutes=30)
-    ):
-        print("[home] Using preloaded cache data")
-        return render_template(
-            "home.html",
-            library_scanned=library_scanned,
-            library_scan_running=library_scan_running,
-            **_home_cache["data"]
-        )
-    
-    # Fallback to rebuilding cache if needed
-    print("[home] Cache expired or missing, rebuilding...")
-    cache = load_cache()
-    ctx = cached_home_context(cfg, cache)
+
+    ctx = _get_home_context(cfg)
     return render_template(
         "home.html",
         library_scanned=library_scanned,
         library_scan_running=library_scan_running,
         **ctx
+    )
+
+
+@app.route("/discover/<section>")
+@login_required
+def discover_section(section):
+    """Full multi-row grid view for a homepage discovery section (artists, albums, playlists)."""
+    if not config_exists():
+        return redirect(url_for("welcome"))
+    section_key = str(section or "").strip().lower()
+    section_meta = {
+        "artists": ("home.trending_artists", "trending_artists"),
+        "albums": ("home.trending_now", "trending_albums"),
+        "playlists": ("home.community_playlists", "community_playlists"),
+    }
+    if section_key not in section_meta:
+        return redirect(url_for("home"))
+
+    cfg = load_cfg()
+    ctx = _get_home_context(cfg)
+    title_i18n_key, ctx_key = section_meta[section_key]
+    items = ctx.get(ctx_key) or []
+    return render_template(
+        "discover_section.html",
+        section=section_key,
+        title_i18n_key=title_i18n_key,
+        items=items,
     )
 
 @app.route("/youtube")
