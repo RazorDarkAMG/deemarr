@@ -111,7 +111,7 @@ def run_cmd(command, env=None, live_echo=True, cwd=None, on_line=None):
         return completed.returncode, completed.stdout, completed.stderr
 
 
-def deemix_download(url, arl, cfg):
+def deemix_download(url, arl, cfg, on_line=None):
     """Download content using deemix"""
     from .config import get_effective_deezer_arl
     deemix_cmd = (cfg.get("paths", {}).get("deemix_cmd") or "").strip()
@@ -119,7 +119,7 @@ def deemix_download(url, arl, cfg):
     effective_arl = (arl or "").strip() or get_effective_deezer_arl(cfg)
     extra = {"DEEZER_ARL": effective_arl} if effective_arl else None
     cmd = f'{deemix_cmd} {shlex.quote(url)}' if deemix_cmd else f'deemix {shlex.quote(url)}'
-    return run_cmd(cmd, env=_deemon_env(extra, cfg=cfg), cwd=workdir if workdir else None)
+    return run_cmd(cmd, env=_deemon_env(extra, cfg=cfg), cwd=workdir if workdir else None, on_line=on_line)
 
 
 def deemix_download_album(playlist_url, output_path, arl, cfg):

@@ -374,7 +374,6 @@
   {% if request.endpoint != 'welcome' %}
   <div class="footer-buttons">
     <button id="refreshCacheBtn" title="{{ t('footer.check_now') }}">{{ t('footer.check_now') }}</button>
-    <button id="checkByDateBtn" title="{{ t('footer.check_by_date') }}" class="btn-secondary">{{ t('footer.check_by_date') }}</button>
     <button id="importCsvBtn" title="{{ t('footer.import_csv') }}" class="btn-secondary">{{ t('footer.import_csv') }}</button>
   </div>
   {% endif %}
@@ -456,23 +455,6 @@ document.addEventListener('DOMContentLoaded', function() {
   <audio id="fp-audio" preload="none" crossorigin="anonymous"></audio>
 </div>
 <script defer src="{{ url_for('static', filename='js/player.js') }}"></script>
-
-<!-- Date Picker Modal -->
-<div class="date-modal-overlay" id="dateModalOverlay">
-  <div class="date-modal">
-    <h3>Check Releases by Date</h3>
-    <p>Enter a date to refresh releases from that specific day. This uses deemon's time-machine feature to check what was released on your chosen date.</p>
-    <input 
-      type="date" 
-      id="dateInput" 
-      class="date-modal-input"
-    />
-    <div class="date-modal-buttons">
-      <button class="date-modal-btn date-modal-btn-secondary" id="dateCancelBtn">Cancel</button>
-      <button class="date-modal-btn date-modal-btn-primary" id="dateSubmitBtn">Check Releases</button>
-    </div>
-  </div>
-</div>
 
 <!-- CSV Import Modal -->
 <div class="date-modal-overlay" id="csvModalOverlay">
@@ -597,124 +579,6 @@ document.addEventListener('DOMContentLoaded', function() {
       .catch(function(){});
   })();
   {% endif %}
-
-  // Date Picker Modal functionality
-  (function() {
-    const checkByDateBtn = document.getElementById('checkByDateBtn');
-    const dateModalOverlay = document.getElementById('dateModalOverlay');
-    const dateInput = document.getElementById('dateInput');
-    const dateSubmitBtn = document.getElementById('dateSubmitBtn');
-    const dateCancelBtn = document.getElementById('dateCancelBtn');
-    
-    if (!checkByDateBtn) return;
-    
-    // Set max date to today
-    const today = new Date();
-    const todayStr = today.toISOString().split('T')[0];
-    dateInput.setAttribute('max', todayStr);
-    
-    // Set default date to yesterday
-    const yesterday = new Date();
-    yesterday.setDate(yesterday.getDate() - 1);
-    dateInput.value = yesterday.toISOString().split('T')[0];
-    
-    // Open modal
-    checkByDateBtn.addEventListener('click', function() {
-      dateModalOverlay.classList.add('active');
-      setTimeout(function() {
-        dateInput.focus();
-      }, 100);
-    });
-    
-    // Close modal
-    function closeModal() {
-      dateModalOverlay.classList.remove('active');
-    }
-    
-    dateCancelBtn.addEventListener('click', closeModal);
-    
-    dateModalOverlay.addEventListener('click', function(e) {
-      if (e.target === dateModalOverlay) {
-        closeModal();
-      }
-    });
-    
-    document.addEventListener('keydown', function(e) {
-      if (e.key === 'Escape' && dateModalOverlay.classList.contains('active')) {
-        closeModal();
-      }
-    });
-    
-    // Submit date
-    dateSubmitBtn.addEventListener('click', function() {
-      const selectedDate = dateInput.value;
-      
-      if (!selectedDate) {
-        if (window.toast) {
-          toast.error('Please select a date');
-        } else {
-          alert('Please select a date');
-        }
-        return;
-      }
-      
-      // Validate date is not in the future
-      const selected = new Date(selectedDate);
-      const now = new Date();
-      now.setHours(23, 59, 59, 999); // End of today
-      
-      if (selected > now) {
-        if (window.toast) {
-          toast.error('Cannot check future dates');
-        } else {
-          alert('Cannot check future dates');
-        }
-        return;
-      }
-      
-      closeModal();
-      
-      {% if request.endpoint != 'welcome' %}
-      const req = fetch('{{ url_for("api_refresh_by_date") }}', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRFToken': csrftoken()
-        },
-        body: JSON.stringify({ date: selectedDate })
-      });
-      
-      if (window.toast && toast.promise) {
-        toast.promise(req, {
-          loading: 'Checking releases from ' + selectedDate + '...',
-          success: 'Successfully checked releases from ' + selectedDate,
-          error: 'Failed to check releases'
-        });
-      }
-      
-      req.then(r => r.json())
-        .then(j => {
-          if (!j.ok && window.toast) {
-            toast.error(j.error || 'Refresh failed');
-          } else if (j.ok && window.toast) {
-            console.log('Deemon output:', j.stdout);
-          }
-        })
-        .catch(err => {
-          if (window.toast) {
-            toast.error('Network error: ' + err.message);
-          }
-        });
-      {% endif %}
-    });
-    
-    // Allow Enter key to submit
-    dateInput.addEventListener('keydown', function(e) {
-      if (e.key === 'Enter') {
-        dateSubmitBtn.click();
-      }
-    });
-  })();
 
   // CSV Import Modal functionality
   (function() {

@@ -608,17 +608,146 @@ def update_deemon_activity_from_line(raw_line):
             _ACTIVE_JOB["error"] = cleaned[:240]
 
 
-def finish_deemon_activity(status="idle", error=None, dl_info=None, action="deemon refresh"):
+def update_deemon_activity_progress(
+    status=None,
+    artist=None,
+    title=None,
+    item=None,
+    progress=None,
+    downloaded_count=None,
+    action=None,
+):
+    """Update live _ACTIVE_JOB fields directly during multi-step missing-releases sync."""
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with _ACTIVITY_LOCK:
+        if not _ACTIVE_JOB.get("active"):
+            return
+        _ACTIVE_JOB["updated_at"] = now_iso
+        if status in ("scanning", "downloading"):
+            _ACTIVE_JOB["status"] = status
+        if action is not None:
+            _ACTIVE_JOB["action"] = str(action)
+        if artist is not None:
+            _ACTIVE_JOB["artist"] = str(artist)
+        if title is not None:
+            _ACTIVE_JOB["title"] = str(title)
+        if item is not None:
+            _ACTIVE_JOB["item"] = str(item)
+        if progress is not None:
+            _ACTIVE_JOB["progress"] = max(0, min(100, int(progress)))
+        if downloaded_count is not None:
+            _ACTIVE_JOB["downloaded_count"] = int(downloaded_count)
+
+
+def find_missing_monitored_releases(cfg=None, lib_idx=None):
+    """
+    Sonarr/Radarr-style discography check across all monitored artists.
+    For each monitored artist, strictly respects their selected release types
+    ('album', 'ep', 'single' in monitored.json), fetches their deduplicated Deezer
+    discography (identical to artist_page), compares against library_index.json,
+    and returns the ordered list of missing releases to download.
+    """
+    from .deezer import deezer_get_artist, deduplicate_releases
+    from .library_scanner import load_library_index, annotate_albums_with_library
+
+    monitored_artists, _ = load_monitored()
+    if not monitored_artists:
+        return []
+
+    artist_rt_map = load_monitored_release_types()
+    if lib_idx is None:
+        lib_idx = load_library_index()
+
+    missing = []
+    seen_album_ids = set()
+    total_artists = len(monitored_artists)
+
+    for idx, raw_aid in enumerate(monitored_artists, start=1):
+        aid = str(raw_aid or "").strip()
+        if not aid:
+            continue
+
+        allowed_types = set(normalize_release_types(artist_rt_map.get(aid)))
+        update_deemon_activity_progress(
+            status="scanning",
+            artist="",
+            title="",
+            item=f"Analyse discographie ({idx}/{total_artists})…",
+            progress=int(((idx - 1) / max(1, total_artists)) * 100),
+        )
+
+        try:
+            meta, albums, _, _ = deezer_get_artist(aid)
+        except Exception as e:
+            print(f"[sync] Failed to fetch Deezer discography for artist {aid}: {e}")
+            continue
+
+        artist_name = ((meta or {}).get("name") or f"Artist {aid}").strip()
+        all_releases = list(albums or [])
+        annotate_albums_with_library(artist_name, all_releases, index=lib_idx, artist_id=aid)
+
+        buckets = {
+            "album": [
+                r for r in all_releases
+                if str(r.get("record_type") or "album").strip().lower() not in ("ep", "single")
+            ],
+            "ep": [
+                r for r in all_releases
+                if str(r.get("record_type") or "").strip().lower() == "ep"
+            ],
+            "single": [
+                r for r in all_releases
+                if str(r.get("record_type") or "").strip().lower() == "single"
+            ],
+        }
+
+        for rtype in ("album", "ep", "single"):
+            if rtype not in allowed_types:
+                continue
+            deduped = sorted(
+                deduplicate_releases(buckets[rtype]),
+                key=lambda r: (str(r.get("release_date") or ""), int(r.get("id") or 0)),
+                reverse=True,
+            )
+            for rel in deduped:
+                if rel.get("in_library"):
+                    continue
+                alb_id = str(rel.get("id") or "").strip()
+                if not alb_id or alb_id in seen_album_ids:
+                    continue
+                seen_album_ids.add(alb_id)
+                title = str(rel.get("title") or "").strip() or f"Album {alb_id}"
+                missing.append({
+                    "artist_id": aid,
+                    "artist": artist_name,
+                    "album_id": alb_id,
+                    "title": title,
+                    "record_type": rtype,
+                    "release_date": str(rel.get("release_date") or ""),
+                    "url": f"https://www.deezer.com/album/{alb_id}",
+                })
+
+    return missing
+
+
+def finish_deemon_activity(
+    status="idle",
+    error=None,
+    dl_info=None,
+    action="deemon refresh",
+    already_recorded_count=0,
+    record_empty_scan=True,
+):
     """Finalize the active Deemon job and persist real downloads/scans/errors into /data/downloads_history.json."""
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     final_status = "error" if status == "error" else "idle"
     action_str = str(action or "deemon refresh")
 
     history_entries = []
-    downloaded_items_count = 0
+    downloaded_items_count = int(already_recorded_count or 0)
     if isinstance(dl_info, dict) and dl_info.get("has_downloads"):
         items = dl_info.get("releases") or dl_info.get("tracks") or []
-        downloaded_items_count = len(items)
+        downloaded_items_count += len(items)
         for label in items:
             artist, title = _split_artist_title(label)
             history_entries.append({
@@ -639,7 +768,12 @@ def finish_deemon_activity(status="idle", error=None, dl_info=None, action="deem
             "error": str(error)[:260],
             "action": action_str,
         })
-    elif final_status == "idle" and downloaded_items_count == 0 and action_str.startswith("deemon refresh"):
+    elif (
+        record_empty_scan
+        and final_status == "idle"
+        and downloaded_items_count == 0
+        and (action_str.startswith("deemon refresh") or action_str.startswith("sync"))
+    ):
         # Record completed scan with 0 new releases as an informative entry
         history_entries.append({
             "timestamp": now_iso,
@@ -874,7 +1008,6 @@ def run_deemon_refresh_job(cfg=None):
         code = 0
         analysis = None
 
-        # Run main deemon refresh (honors per-artist record_type stored in deemon DB)
         _, active_log_path = ensure_writable_deemon_log_dir()
         log_start_offset = (
             os.path.getsize(active_log_path)
@@ -882,61 +1015,120 @@ def run_deemon_refresh_job(cfg=None):
             else 0
         )
         run_env = _deemon_env(cfg=cfg)
-        log_deemon_config_debug(run_env, action="deemon refresh")
-        begin_deemon_activity("deemon refresh", initial_status="scanning")
-        c, o, e_out = run_cmd(
-            "deemon refresh",
-            env=run_env,
-            live_echo=True,
-            cwd=workdir,
-            on_line=update_deemon_activity_from_line,
-        )
-        if o:
-            all_out.append(o)
-        if e_out:
-            all_err.append(e_out)
-        analysis = analyze_deemon_output(c, stdout=o, stderr=e_out, action="deemon refresh")
-        code = c
+        log_deemon_config_debug(run_env, action="sync missing releases")
+        begin_deemon_activity("sync missing releases", initial_status="scanning")
 
-        # If any monitored artist selected exactly 2 release types (e.g. album + ep),
-        # run a secondary pass for their second type so both selected types are checked.
-        if analysis.get("error_type") != "arl":
-            artist_rt_map = load_monitored_release_types()
-            two_type_artists = [
-                (aid, rts) for aid, rts in artist_rt_map.items()
-                if len(rts) == 2
-            ]
-            if two_type_artists:
-                from .deemix import monitor_artist
-                for aid, rts in two_type_artists:
-                    try:
-                        monitor_artist(aid, action="add", cfg=cfg, release_types=[rts[1]])
-                    except Exception:
-                        pass
-                c2, o2, e2 = run_cmd(
-                    "deemon refresh",
-                    env=run_env,
-                    live_echo=True,
-                    cwd=workdir,
+        # Phase 1: Discover all missing monitored releases (strictly respecting per-artist types)
+        missing_releases = find_missing_monitored_releases(cfg=cfg)
+        downloaded_releases = []
+        downloaded_labels_lower = set()
+        arl_aborted = False
+
+        # Phase 2: Download every missing release via deemix with live activity tracking
+        if missing_releases:
+            from .deemix import deemix_download
+            total_missing = len(missing_releases)
+            print(f"[sync] Found {total_missing} missing release(s) across monitored artists")
+            for idx, rel in enumerate(missing_releases, start=1):
+                rel_label = f"{rel['artist']} - {rel['title']}"
+                pct = int(((idx - 1) / total_missing) * 100)
+                update_deemon_activity_progress(
+                    status="downloading",
+                    artist=rel["artist"],
+                    title=rel["title"],
+                    item=f"{rel_label} ({idx}/{total_missing})",
+                    progress=pct,
+                    downloaded_count=len(downloaded_releases),
+                )
+                rel_start_ts = datetime.now(timezone.utc).timestamp()
+                c_dl, o_dl, e_dl = deemix_download(
+                    rel["url"],
+                    effective_arl,
+                    cfg,
                     on_line=update_deemon_activity_from_line,
                 )
-                if o2:
-                    all_out.append(o2)
-                if e2:
-                    all_err.append(e2)
-                step2 = analyze_deemon_output(c2, stdout=o2, stderr=e2, action="deemon refresh")
-                if c2 != 0 and code == 0:
-                    code = c2
-                if step2["status"] == "error":
-                    analysis = step2
-                elif analysis["status"] == "ok" and step2["status"] == "warning":
-                    analysis = step2
-                # Restore first type for those artists
-                for aid, rts in two_type_artists:
+                if o_dl:
+                    all_out.append(o_dl)
+                if e_dl:
+                    all_err.append(e_dl)
+                dl_analysis = analyze_deemon_output(
+                    c_dl,
+                    stdout=o_dl,
+                    stderr=e_dl,
+                    action=f"download {rel_label}",
+                )
+                now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+                if dl_analysis.get("error_type") == "arl":
+                    append_downloads_history([{
+                        "timestamp": now_iso,
+                        "artist": rel["artist"],
+                        "title": rel["title"],
+                        "status": "error",
+                        "error": dl_analysis.get("message") or "ARL error",
+                        "action": "sync missing releases",
+                    }])
+                    analysis = dl_analysis
+                    code = c_dl or 1
+                    arl_aborted = True
+                    break
+                elif dl_analysis.get("status") == "error" or c_dl != 0:
+                    err_text = dl_analysis.get("message") or f"Download failed (exit {c_dl})"
+                    append_downloads_history([{
+                        "timestamp": now_iso,
+                        "artist": rel["artist"],
+                        "title": rel["title"],
+                        "status": "error",
+                        "error": err_text[:260],
+                        "action": "sync missing releases",
+                    }])
+                else:
+                    downloaded_releases.append(rel_label)
+                    downloaded_labels_lower.add(rel_label.lower())
+                    append_downloads_history([{
+                        "timestamp": now_iso,
+                        "artist": rel["artist"],
+                        "title": rel["title"],
+                        "status": "ok",
+                        "error": "",
+                        "action": "sync missing releases",
+                    }])
                     try:
-                        monitor_artist(aid, action="add", cfg=cfg, release_types=[rts[0]])
-                    except Exception:
-                        pass
+                        from .metadata_rules import apply_rules_after_download
+                        apply_rules_after_download(
+                            artist_name=rel["artist"],
+                            artist_id=rel["artist_id"],
+                            since_ts=rel_start_ts,
+                            cfg=cfg,
+                        )
+                    except Exception as e:
+                        print(f"[sync] apply_rules_after_download warning ({rel_label}): {e}")
+
+        # Phase 3: Run deemon refresh afterward to keep Deemon DB aligned (unless ARL already failed)
+        if not arl_aborted:
+            update_deemon_activity_progress(
+                status="scanning",
+                artist="",
+                title="",
+                item="Synchronisation de la base Deemon (deemon refresh)…",
+                action="deemon refresh",
+                downloaded_count=len(downloaded_releases),
+            )
+            log_deemon_config_debug(run_env, action="deemon refresh")
+            c, o, e_out = run_cmd(
+                "deemon refresh",
+                env=run_env,
+                live_echo=True,
+                cwd=workdir,
+                on_line=update_deemon_activity_from_line,
+            )
+            if o:
+                all_out.append(o)
+            if e_out:
+                all_err.append(e_out)
+            refresh_analysis = analyze_deemon_output(c, stdout=o, stderr=e_out, action="deemon refresh")
+            if analysis is None or refresh_analysis.get("status") == "error":
+                analysis = refresh_analysis
+                code = c
 
         out = "\n".join(all_out)
         err = "\n".join(all_err)
@@ -956,6 +1148,13 @@ def run_deemon_refresh_job(cfg=None):
                 apply_rules_after_download(since_ts=start_ts, cfg=cfg)
             except Exception as e:
                 print(f"[cron] apply_rules_after_download warning: {e}")
+
+        if downloaded_releases:
+            try:
+                from .library_scanner import scan_library_incremental
+                scan_library_incremental(cfg)
+            except Exception as e:
+                print(f"[sync] Incremental library scan warning: {e}")
 
         try:
             refresh_monitors_cache(cfg)
@@ -982,22 +1181,46 @@ def run_deemon_refresh_job(cfg=None):
             except Exception as e:
                 print(f"[cron] Failed to persist last_run status: {e}")
 
-        # Parse real downloaded releases/tracks from stdout + newly appended deemon.log slice
+        # Parse any additional releases/tracks downloaded by deemon refresh itself
         log_slice = _read_log_slice(active_log_path, log_start_offset)
-        dl_info = parse_deemon_refresh_downloads(stdout_text=out or "", log_slice=log_slice)
+        refresh_dl_info = parse_deemon_refresh_downloads(stdout_text=out or "", log_slice=log_slice)
+        extra_releases = [
+            r for r in (refresh_dl_info.get("releases") or [])
+            if r.lower() not in downloaded_labels_lower
+        ]
+        extra_dl_info = {
+            "releases": extra_releases,
+            "tracks": [] if downloaded_releases else (refresh_dl_info.get("tracks") or []),
+            "release_count": len(extra_releases),
+            "track_count": 0 if downloaded_releases else len(refresh_dl_info.get("tracks") or []),
+            "has_downloads": bool(extra_releases or (not downloaded_releases and refresh_dl_info.get("tracks"))),
+        }
         finish_deemon_activity(
             status="idle" if effective_ok else "error",
             error=error_msg if not effective_ok else None,
-            dl_info=dl_info,
-            action="deemon refresh",
+            dl_info=extra_dl_info if extra_dl_info["has_downloads"] else None,
+            action="sync missing releases",
+            already_recorded_count=len(downloaded_releases),
+            record_empty_scan=True,
         )
+
+        # Combine Phase 2 + Phase 3 downloads for Gotify notification (never notify on 0 downloads)
+        combined_releases = list(downloaded_releases) + extra_releases
+        combined_tracks = refresh_dl_info.get("tracks") or []
+        combined_dl_info = {
+            "releases": combined_releases,
+            "tracks": combined_tracks,
+            "release_count": len(combined_releases),
+            "track_count": len(combined_tracks),
+            "has_downloads": bool(combined_releases or combined_tracks),
+        }
 
         # Notify on cron updates or failures (non-blocking, silent on errors)
         try:
             from .notifications import notify_event, notify_deemon_failure
             if effective_ok:
-                if dl_info["has_downloads"]:
-                    summary = format_deemon_download_summary(dl_info)
+                if combined_dl_info["has_downloads"]:
+                    summary = format_deemon_download_summary(combined_dl_info)
                     if summary:
                         notify_event("cron_updates", "Deemarr — Nouvelles sorties", summary)
                 else:
