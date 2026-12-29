@@ -2064,6 +2064,12 @@ def album_page(aid):
     artist_id = artist_obj.get("id")
     album_title = (meta or {}).get("title", "")
     tracks = ((meta or {}).get("tracks") or {}).get("data") or []
+    if tracks:
+        try:
+            from app_data.library_scanner import cache_album_track_titles
+            cache_album_track_titles(aid, [t.get("title") for t in tracks if isinstance(t, dict)])
+        except Exception:
+            pass
     annotate_tracks_with_library(artist_name, tracks, album_title=album_title, index=lib_idx, artist_id=artist_id)
     album_in_library = is_album_in_library(
         artist_name,
@@ -2071,6 +2077,7 @@ def album_page(aid):
         index=lib_idx,
         artist_id=artist_id,
         tracks=tracks,
+        album_id=aid,
     )
     return render_template("album.html", meta=meta, similar_albums=similar, album_in_library=album_in_library)
 

@@ -11,9 +11,15 @@ import time
 import unicodedata
 from datetime import datetime, timezone
 
+from concurrent.futures import ThreadPoolExecutor
 from mutagen import File as MutagenFile
 
-from .constants import DEFAULT_MUSIC_DIR, LIBRARY_INDEX_PATH, ARTIST_OVERRIDES_PATH
+from .constants import (
+    DEFAULT_MUSIC_DIR,
+    LIBRARY_INDEX_PATH,
+    ARTIST_OVERRIDES_PATH,
+    ALBUM_TRACKS_CACHE_PATH,
+)
 
 AUDIO_EXTENSIONS = {".mp3", ".flac", ".m4a", ".ogg", ".wav"}
 
@@ -23,6 +29,8 @@ _YEAR_RE = re.compile(r"(\d{4})")
 _LEADING_TRACK_NUM_RE = re.compile(r"^\s*\d{1,3}\s*[-._)]\s*")
 
 _SCAN_LOCK = threading.Lock()
+_ALBUM_TRACKS_LOCK = threading.Lock()
+_ALBUM_TRACKS_CACHE = None
 _SCAN_STATE = {
     "running": False,
     "mode": "full",
@@ -894,17 +902,150 @@ def _artist_local_folder_names(idx, artist_name="", artist_entry=None):
     return folders
 
 
-def is_album_in_library(artist_name, album_title, index=None, artist_id=None, tracks=None):
+_TRACK_OWNERSHIP_THRESHOLD = 0.8
+
+
+def _load_album_tracks_cache(path=ALBUM_TRACKS_CACHE_PATH):
+    """Load persisted Deezer album_id -> [track_titles] cache from /data/album_tracks_cache.json."""
+    global _ALBUM_TRACKS_CACHE
+    with _ALBUM_TRACKS_LOCK:
+        if isinstance(_ALBUM_TRACKS_CACHE, dict):
+            return _ALBUM_TRACKS_CACHE
+        data = {}
+        if path and os.path.isfile(path):
+            try:
+                with open(path, "r", encoding="utf-8") as f:
+                    loaded = json.load(f)
+                if isinstance(loaded, dict):
+                    data = loaded
+            except Exception as e:
+                print(f"[library_scanner] Failed to read {path}: {e}")
+        _ALBUM_TRACKS_CACHE = data
+        return _ALBUM_TRACKS_CACHE
+
+
+def _save_album_tracks_cache(cache_dict, path=ALBUM_TRACKS_CACHE_PATH):
+    """Persist Deezer album_id -> [track_titles] cache atomically."""
+    if not path or not isinstance(cache_dict, dict):
+        return
+    try:
+        parent = os.path.dirname(path)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        tmp_path = f"{path}.tmp"
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            json.dump(cache_dict, f, ensure_ascii=False)
+        os.replace(tmp_path, path)
+    except Exception as e:
+        print(f"[library_scanner] Failed to persist {path}: {e}")
+
+
+def cache_album_track_titles(album_id, track_titles, path=ALBUM_TRACKS_CACHE_PATH):
+    """Store track titles for a Deezer album_id in the lightweight cache."""
+    sid = str(album_id or "").strip()
+    cleaned = [str(t or "").strip() for t in (track_titles or []) if str(t or "").strip()]
+    if not sid or not cleaned:
+        return
+    cache = _load_album_tracks_cache(path=path)
+    with _ALBUM_TRACKS_LOCK:
+        if cache.get(sid) != cleaned:
+            cache[sid] = cleaned
+            _save_album_tracks_cache(cache, path=path)
+
+
+def _fetch_album_tracks_batch(album_ids, path=ALBUM_TRACKS_CACHE_PATH):
+    """
+    Fetch missing Deezer album tracklists in parallel (max 6 workers) and persist them
+    to /data/album_tracks_cache.json. Returns dict {album_id: [track_titles]}.
+    """
+    cache = _load_album_tracks_cache(path=path)
+    missing_ids = []
+    with _ALBUM_TRACKS_LOCK:
+        for raw_id in album_ids:
+            sid = str(raw_id or "").strip()
+            if sid and sid not in cache:
+                missing_ids.append(sid)
+
+    if not missing_ids:
+        return cache
+
+    try:
+        from .deezer import deezer_get
+    except Exception:
+        return cache
+
+    def _fetch_one(aid):
+        try:
+            res = deezer_get(f"/album/{aid}/tracks", params={"limit": 100}, timeout=6)
+            data = (res or {}).get("data") or []
+            titles = [str(t.get("title") or "").strip() for t in data if isinstance(t, dict) and (t.get("title") or "").strip()]
+            return aid, titles
+        except Exception:
+            return aid, None
+
+    fetched = {}
+    with ThreadPoolExecutor(max_workers=min(6, len(missing_ids))) as pool:
+        for aid, titles in pool.map(_fetch_one, missing_ids):
+            if titles:
+                fetched[aid] = titles
+
+    if fetched:
+        with _ALBUM_TRACKS_LOCK:
+            cache.update(fetched)
+            _save_album_tracks_cache(cache, path=path)
+    return cache
+
+
+def _collect_artist_local_track_titles(artist_entry):
+    """Collect all normalized local track titles across all local albums of an artist."""
+    local_titles = set()
+    if not isinstance(artist_entry, dict):
+        return local_titles
+    for alb_entry in (artist_entry.get("albums") or {}).values():
+        if not isinstance(alb_entry, dict):
+            continue
+        for t in (alb_entry.get("track_titles") or []):
+            nt = normalize_name(t)
+            if nt:
+                local_titles.add(nt)
+    return local_titles
+
+
+def _tracks_match_library(artist_entry, track_titles, local_titles_cache=None):
+    """
+    Single source of truth for track-level album ownership.
+    Returns True if all tracks (when <= 2) or >= 80% of tracks exist locally for this artist.
+    """
+    valid = [normalize_name(t) for t in (track_titles or []) if normalize_name(t)]
+    if not valid:
+        return False
+    local_titles = (
+        local_titles_cache
+        if local_titles_cache is not None
+        else _collect_artist_local_track_titles(artist_entry)
+    )
+    if not local_titles:
+        return False
+
+    owned = 0
+    for nt in valid:
+        if nt in local_titles or any((nt in lt or lt in nt) for lt in local_titles):
+            owned += 1
+
+    total = len(valid)
+    if total <= 2:
+        return owned == total
+    return (owned / total) >= _TRACK_OWNERSHIP_THRESHOLD
+
+
+def is_album_in_library(artist_name, album_title, index=None, artist_id=None, tracks=None, album_id=None):
     """
     Check whether (artist_name, album_title) exists in the local library index.
-    Uses harmonized album title matching (case, accents, '&'/'and', punctuation,
-    Roman/Arabic numerals, folder-style artist/year/FLAC prefixes/suffixes, plus
-    actual album folder names in library_index['files']) and, when `tracks` are
-    provided, also considers the album present if the majority/all of its tracks
-    exist locally.
+    Uses harmonized album title/folder matching AND track-level matching (>= 80% of tracks
+    present locally for the artist, using provided `tracks` or cached tracklist for `album_id`).
     """
     norm_album = normalize_name(album_title)
-    if not norm_album and not tracks:
+    if not norm_album and not tracks and not album_id:
         return False
 
     idx = index if index is not None else load_library_index()
@@ -939,26 +1080,24 @@ def is_album_in_library(artist_name, album_title, index=None, artist_id=None, tr
                     if len(lv) > len(tv) and (f" {tv} " in f" {lv} "):
                         return True
 
-    # Track-majority fallback (when track list is available, e.g. on /album/<id>)
+    # Track-level ownership check (single source of truth shared between album page, artist page, and sync)
+    track_titles = []
     if tracks:
-        valid_tracks = [t for t in tracks if isinstance(t, dict) and (t.get("title") or "").strip()]
-        if valid_tracks:
-            owned = 0
-            for tr in valid_tracks:
-                if tr.get("in_library") is True:
-                    owned += 1
-                elif tr.get("in_library") is None:
-                    if is_track_in_library(
-                        artist_name,
-                        tr.get("title") or "",
-                        album_title=album_title,
-                        index=idx,
-                        artist_id=artist_id,
-                    ):
-                        owned += 1
-            total = len(valid_tracks)
-            if (total <= 2 and owned == total) or (total > 2 and (owned / total) >= 0.5):
-                return True
+        for tr in tracks:
+            if isinstance(tr, dict):
+                t_name = str(tr.get("title") or "").strip()
+                if t_name:
+                    track_titles.append(t_name)
+            elif isinstance(tr, str) and tr.strip():
+                track_titles.append(tr.strip())
+    elif album_id:
+        cache = _load_album_tracks_cache()
+        cached_titles = cache.get(str(album_id).strip())
+        if cached_titles:
+            track_titles = list(cached_titles)
+
+    if track_titles and _tracks_match_library(artist_entry, track_titles):
+        return True
 
     return False
 
@@ -992,15 +1131,47 @@ def is_track_in_library(artist_name, track_title, album_title=None, index=None, 
     return False
 
 
-def annotate_albums_with_library(artist_name, albums, index=None, artist_id=None):
-    """Mark each Deezer album dict with 'in_library': True/False."""
+def annotate_albums_with_library(artist_name, albums, index=None, artist_id=None, check_tracks=True):
+    """
+    Mark each Deezer album dict with 'in_library': True/False using title/folder matching
+    PLUS track-level ownership matching (>= 80% of tracks present in library_index.json),
+    backed by /data/album_tracks_cache.json for fast repeated lookups.
+    """
     if not albums:
         return albums
     idx = index if index is not None else load_library_index()
+    artist_entry = _find_artist_entry(idx, artist_name=artist_name, artist_id=artist_id)
+
+    unmatched = []
     for album in albums:
-        if isinstance(album, dict):
-            title = album.get("title") or ""
-            album["in_library"] = is_album_in_library(artist_name, title, index=idx, artist_id=artist_id)
+        if not isinstance(album, dict):
+            continue
+        if not artist_entry:
+            album["in_library"] = False
+            continue
+        title = album.get("title") or ""
+        aid = str(album.get("id") or "").strip()
+        owned = is_album_in_library(
+            artist_name,
+            title,
+            index=idx,
+            artist_id=artist_id,
+            album_id=aid or None,
+        )
+        album["in_library"] = owned
+        if not owned and check_tracks and aid:
+            unmatched.append(album)
+
+    if unmatched and artist_entry:
+        local_titles = _collect_artist_local_track_titles(artist_entry)
+        if local_titles:
+            cache = _fetch_album_tracks_batch([a.get("id") for a in unmatched])
+            for album in unmatched:
+                aid = str(album.get("id") or "").strip()
+                track_titles = cache.get(aid) or []
+                if track_titles and _tracks_match_library(artist_entry, track_titles, local_titles_cache=local_titles):
+                    album["in_library"] = True
+
     return albums
 
 
