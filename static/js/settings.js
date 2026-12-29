@@ -223,7 +223,8 @@ document.addEventListener('DOMContentLoaded', function() {
         '5': 'library',
         '6': 'arl',
         '7': 'cache',
-        '8': 'security'
+        '8': 'notifications',
+        '9': 'security'
       };
       
       if (tabShortcuts[e.key]) {
@@ -434,6 +435,155 @@ document.addEventListener('DOMContentLoaded', function() {
         if (window.toast && typeof window.toast.error === 'function') {
           window.toast.error('Library scan error: ' + err.message);
         }
+      }
+    });
+  }
+
+  // Notifications settings (Gotify, Discord, Generic Webhook)
+  const notificationsForm = document.getElementById('notificationsForm');
+  const saveNotificationsBtn = document.getElementById('saveNotificationsBtn');
+  const testNotificationsBtn = document.getElementById('testNotificationsBtn');
+  const notifStatusBox = document.getElementById('notifStatusBox');
+
+  function notifT(key, fallback) {
+    if (window.I18N && window.I18N[key]) return window.I18N[key];
+    return fallback;
+  }
+
+  function getCsrfToken() {
+    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+    return csrfMeta ? csrfMeta.content : '';
+  }
+
+  function collectNotificationsPayload() {
+    const priorityVal = parseInt(document.getElementById('notif_gotify_priority')?.value ?? '5', 10);
+    return {
+      events: {
+        import_complete: Boolean(document.getElementById('notif_event_import_complete')?.checked),
+        import_failed: Boolean(document.getElementById('notif_event_import_failed')?.checked),
+        cron_updates: Boolean(document.getElementById('notif_event_cron_updates')?.checked)
+      },
+      gotify: {
+        enabled: Boolean(document.getElementById('notif_gotify_enabled')?.checked),
+        url: (document.getElementById('notif_gotify_url')?.value || '').trim(),
+        token: (document.getElementById('notif_gotify_token')?.value || '').trim(),
+        priority: Number.isNaN(priorityVal) ? 5 : priorityVal
+      },
+      discord: {
+        enabled: Boolean(document.getElementById('notif_discord_enabled')?.checked),
+        webhook_url: (document.getElementById('notif_discord_webhook')?.value || '').trim()
+      },
+      webhook: {
+        enabled: Boolean(document.getElementById('notif_webhook_enabled')?.checked),
+        url: (document.getElementById('notif_webhook_url')?.value || '').trim()
+      }
+    };
+  }
+
+  function showNotifStatus(ok, text) {
+    if (!notifStatusBox) return;
+    notifStatusBox.style.display = 'block';
+    notifStatusBox.classList.remove('is-success', 'is-error');
+    notifStatusBox.classList.add(ok ? 'is-success' : 'is-error');
+    notifStatusBox.textContent = text;
+  }
+
+  // Secret show/hide toggle buttons
+  document.querySelectorAll('.secret-toggle-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const targetId = btn.getAttribute('data-target');
+      const input = targetId ? document.getElementById(targetId) : null;
+      if (!input) return;
+      const isPassword = input.type === 'password';
+      input.type = isPassword ? 'text' : 'password';
+      const label = isPassword
+        ? notifT('settings.notif_hide_secret', 'Hide')
+        : notifT('settings.notif_show_secret', 'Show');
+      btn.textContent = label;
+      btn.setAttribute('aria-label', label);
+    });
+  });
+
+  if (notificationsForm) {
+    notificationsForm.addEventListener('submit', async function(e) {
+      e.preventDefault();
+      if (saveNotificationsBtn) saveNotificationsBtn.disabled = true;
+      try {
+        const res = await fetch('/api/notifications', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCsrfToken()
+          },
+          body: JSON.stringify(collectNotificationsPayload())
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) {
+          const msg = notifT('settings.notif_saved', 'Notification settings saved!');
+          showNotifStatus(true, msg);
+          if (window.toast && typeof window.toast.success === 'function') {
+            window.toast.success(msg);
+          }
+        } else {
+          const msg = data.error || notifT('settings.notif_save_error', 'Failed to save notification settings');
+          showNotifStatus(false, msg);
+          if (window.toast && typeof window.toast.error === 'function') {
+            window.toast.error(msg);
+          }
+        }
+      } catch (err) {
+        const msg = notifT('settings.notif_save_error', 'Failed to save notification settings') + ': ' + err.message;
+        showNotifStatus(false, msg);
+      } finally {
+        if (saveNotificationsBtn) saveNotificationsBtn.disabled = false;
+      }
+    });
+  }
+
+  if (testNotificationsBtn) {
+    testNotificationsBtn.addEventListener('click', async function() {
+      const origText = testNotificationsBtn.textContent;
+      testNotificationsBtn.disabled = true;
+      testNotificationsBtn.textContent = notifT('settings.notif_testing', 'Sending test…');
+      try {
+        const res = await fetch('/api/notifications/test', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': getCsrfToken()
+          },
+          body: JSON.stringify(collectNotificationsPayload())
+        });
+        const data = await res.json().catch(() => ({}));
+        const results = Array.isArray(data.results) ? data.results : [];
+        if (results.length === 0) {
+          const msg = data.error || notifT('settings.notif_no_service', 'No notification service is enabled');
+          showNotifStatus(false, msg);
+          if (window.toast && typeof window.toast.error === 'function') window.toast.error(msg);
+        } else {
+          const summary = results
+            .map(r => r.ok
+              ? `${r.service}: HTTP ${r.status_code || 200} OK`
+              : `${r.service}: ${r.status_code ? 'HTTP ' + r.status_code + ' — ' : ''}${r.error || 'Error'}`)
+            .join(' | ');
+          if (data.ok) {
+            const msg = `${notifT('settings.notif_test_success', 'Test notification sent!')} (${summary})`;
+            showNotifStatus(true, msg);
+            if (window.toast && typeof window.toast.success === 'function') window.toast.success(msg);
+          } else {
+            const msg = `${notifT('settings.notif_test_failed', 'Test notification failed')}: ${summary}`;
+            showNotifStatus(false, msg);
+            if (window.toast && typeof window.toast.error === 'function') window.toast.error(msg);
+          }
+        }
+      } catch (err) {
+        const msg = notifT('settings.notif_test_failed', 'Test notification failed') + ': ' + err.message;
+        showNotifStatus(false, msg);
+      } finally {
+        testNotificationsBtn.disabled = false;
+        testNotificationsBtn.textContent = origText || notifT('settings.notif_test_btn', 'Send Test');
       }
     });
   }

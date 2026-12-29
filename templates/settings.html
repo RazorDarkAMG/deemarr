@@ -30,6 +30,7 @@
       <button class="tab-btn" data-tab="library">{{ t('settings.tab_library') }}</button>
       <button class="tab-btn" data-tab="arl">{{ t('settings.tab_arl') }}</button>
       <button class="tab-btn" data-tab="cache">{{ t('settings.tab_cache') }}</button>
+      <button class="tab-btn" data-tab="notifications">{{ t('settings.tab_notifications') }}</button>
       <button class="tab-btn" data-tab="security">{{ t('settings.tab_security') }}</button>
     </div>
 
@@ -373,6 +374,129 @@
           </div>
 
           <button type="submit" class="btn btn-primary">Save Cache Settings</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Notifications Settings -->
+    {% set ncfg = notif_cfg if notif_cfg is defined and notif_cfg else {} %}
+    {% set nevents = ncfg.get('events', {}) %}
+    {% set ngotify = ncfg.get('gotify', {}) %}
+    {% set ndiscord = ncfg.get('discord', {}) %}
+    {% set nwebhook = ncfg.get('webhook', {}) %}
+    <div class="tab-content" id="notifications">
+      <div class="settings-section">
+        <h2>{{ t('settings.notifications_title') }}</h2>
+        <p class="form-help" style="margin-bottom: 20px;">{{ t('settings.notifications_subtitle') }}</p>
+
+        <form id="notificationsForm" class="notifications-form">
+          <!-- Events -->
+          <div class="notif-card">
+            <div class="notif-card-header">
+              <h3>{{ t('settings.notif_events_title') }}</h3>
+            </div>
+            <div class="checkbox-group">
+              <label class="checkbox-label">
+                <input type="checkbox" id="notif_event_import_complete" {% if nevents.get('import_complete', True) %}checked{% endif %}>
+                <span class="checkmark"></span>
+                {{ t('settings.notif_event_import_complete') }}
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" id="notif_event_import_failed" {% if nevents.get('import_failed', True) %}checked{% endif %}>
+                <span class="checkmark"></span>
+                {{ t('settings.notif_event_import_failed') }}
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" id="notif_event_cron_updates" {% if nevents.get('cron_updates', True) %}checked{% endif %}>
+                <span class="checkmark"></span>
+                {{ t('settings.notif_event_cron_updates') }}
+              </label>
+            </div>
+          </div>
+
+          <!-- Gotify -->
+          <div class="notif-card">
+            <div class="notif-card-header">
+              <h3>Gotify</h3>
+              <label class="checkbox-label notif-enable-toggle">
+                <input type="checkbox" id="notif_gotify_enabled" {% if ngotify.get('enabled') %}checked{% endif %}>
+                <span class="checkmark"></span>
+                {{ t('settings.notif_enable') }}
+              </label>
+            </div>
+            <div class="form-group">
+              <label for="notif_gotify_url">{{ t('settings.notif_gotify_url') }}</label>
+              <input type="url" id="notif_gotify_url" class="form-control"
+                     value="{{ ngotify.get('url', '') }}"
+                     placeholder="https://gotify.example.com">
+            </div>
+            <div class="form-group">
+              <label for="notif_gotify_token">{{ t('settings.notif_gotify_token') }}</label>
+              <div class="secret-input-wrap">
+                <input type="password" id="notif_gotify_token" class="form-control"
+                       value="{{ ngotify.get('token', '') }}"
+                       autocomplete="new-password"
+                       placeholder="{{ t('settings.notif_gotify_token_placeholder') }}">
+                <button type="button" class="secret-toggle-btn" data-target="notif_gotify_token"
+                        aria-label="{{ t('settings.notif_show_secret') }}">{{ t('settings.notif_show_secret') }}</button>
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="notif_gotify_priority">{{ t('settings.notif_gotify_priority') }}</label>
+              <input type="number" id="notif_gotify_priority" class="form-control"
+                     value="{{ ngotify.get('priority', 5) }}" min="0" max="10">
+              <small class="form-help">{{ t('settings.notif_gotify_priority_help') }}</small>
+            </div>
+          </div>
+
+          <!-- Discord -->
+          <div class="notif-card">
+            <div class="notif-card-header">
+              <h3>Discord</h3>
+              <label class="checkbox-label notif-enable-toggle">
+                <input type="checkbox" id="notif_discord_enabled" {% if ndiscord.get('enabled') %}checked{% endif %}>
+                <span class="checkmark"></span>
+                {{ t('settings.notif_enable') }}
+              </label>
+            </div>
+            <div class="form-group">
+              <label for="notif_discord_webhook">{{ t('settings.notif_discord_webhook') }}</label>
+              <div class="secret-input-wrap">
+                <input type="password" id="notif_discord_webhook" class="form-control"
+                       value="{{ ndiscord.get('webhook_url', '') }}"
+                       autocomplete="new-password"
+                       placeholder="https://discord.com/api/webhooks/...">
+                <button type="button" class="secret-toggle-btn" data-target="notif_discord_webhook"
+                        aria-label="{{ t('settings.notif_show_secret') }}">{{ t('settings.notif_show_secret') }}</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Generic Webhook -->
+          <div class="notif-card">
+            <div class="notif-card-header">
+              <h3>{{ t('settings.notif_webhook_title') }}</h3>
+              <label class="checkbox-label notif-enable-toggle">
+                <input type="checkbox" id="notif_webhook_enabled" {% if nwebhook.get('enabled') %}checked{% endif %}>
+                <span class="checkmark"></span>
+                {{ t('settings.notif_enable') }}
+              </label>
+            </div>
+            <div class="form-group">
+              <label for="notif_webhook_url">{{ t('settings.notif_webhook_url') }}</label>
+              <input type="url" id="notif_webhook_url" class="form-control"
+                     value="{{ nwebhook.get('url', '') }}"
+                     placeholder="https://example.com/webhook">
+              <small class="form-help">{{ t('settings.notif_webhook_help') }}</small>
+            </div>
+          </div>
+
+          <div id="notifStatusBox" class="notif-status-box" style="display: none;"></div>
+
+          <div class="notif-actions">
+            <button type="submit" id="saveNotificationsBtn" class="btn btn-primary">{{ t('settings.notif_save_btn') }}</button>
+            <button type="button" id="testNotificationsBtn" class="btn btn-secondary">{{ t('settings.notif_test_btn') }}</button>
+          </div>
         </form>
       </div>
     </div>

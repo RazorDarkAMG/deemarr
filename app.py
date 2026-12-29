@@ -52,6 +52,9 @@ from app_data import (
     apply_deemon_cron_schedule, get_cron_status, start_deemon_refresh_async,
     # Auth
     User, verify_user_credentials, client_ip, check_ip_access,
+    # Notifications
+    load_notifications_config, save_notifications_config,
+    notify_event, send_test_notification,
     # Upload
     is_allowed_file, process_lrc_file, save_lrc_to_final_location, get_lrc_file_for_music,
     read_mp3_tags, write_audio_tags, embed_album_cover, move_file_to_library,
@@ -796,6 +799,8 @@ def save_tags():
             except Exception as cleanup_error:
                 print(f"[upload] Warning: Failed to cleanup temp file {filepath}: {cleanup_error}")
             
+            item_label = " - ".join(p for p in [tags.get('artist'), tags.get('title')] if p) or os.path.basename(destination)
+            notify_event("import_complete", "Deemarr — Import completed", f"Local import saved: {item_label}")
             return jsonify({
                 'success': True,
                 'message': message,
@@ -803,6 +808,7 @@ def save_tags():
             })
         else:
             print(f"[upload] Failed to move file: {message}")
+            notify_event("import_failed", "Deemarr — Import failed", f"Local import failed ({os.path.basename(filepath)}): {message}")
             return jsonify({
                 'success': False,
                 'error': message
@@ -877,6 +883,8 @@ def move_to_library():
             except Exception as cleanup_error:
                 print(f"[upload] Warning: Failed to cleanup temp file {filepath}: {cleanup_error}")
             
+            item_label = " - ".join(p for p in [tags.get('artist'), tags.get('title')] if p) or os.path.basename(destination)
+            notify_event("import_complete", "Deemarr — Import completed", f"Local file moved to library: {item_label}")
             return jsonify({
                 'success': True,
                 'message': message,
@@ -884,6 +892,7 @@ def move_to_library():
             })
         else:
             print(f"[upload] Failed to move file: {message}")
+            notify_event("import_failed", "Deemarr — Import failed", f"Failed to move file ({os.path.basename(filepath)}): {message}")
             return jsonify({
                 'success': False,
                 'error': message
@@ -1594,14 +1603,45 @@ def settings():
             err = f"Unexpected error: {str(e)}"
 
     _, arl_source = resolve_deezer_arl(cfg)
+    notif_cfg = load_notifications_config()
     return render_template(
         "settings.html",
         cfg=cfg,
         saved=saved,
         error=err,
         arl_source=arl_source,
+        notif_cfg=notif_cfg,
         get_tag_library_requirements=get_tag_library_requirements,
     )
+
+
+@app.route("/api/notifications", methods=["GET", "POST"])
+@login_required
+def api_notifications():
+    """Read or update notification service settings stored in /data/notifications.json."""
+    if request.method == "GET":
+        return jsonify({"ok": True, "config": load_notifications_config()})
+    try:
+        payload = request.get_json(silent=True) or {}
+        saved_cfg = save_notifications_config(payload)
+        return jsonify({"ok": True, "config": saved_cfg})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route("/api/notifications/test", methods=["POST"])
+@login_required
+def api_notifications_test():
+    """Send an immediate test notification using submitted or saved configuration."""
+    try:
+        payload = request.get_json(silent=True)
+        override_cfg = payload if isinstance(payload, dict) and payload else None
+        all_ok, results, error_msg = send_test_notification(override_cfg=override_cfg)
+        if not results and error_msg:
+            return jsonify({"ok": False, "error": error_msg, "results": []}), 400
+        return jsonify({"ok": all_ok, "results": results, "error": error_msg})
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e), "results": []}), 500
 
 @app.route("/secrets", methods=["GET", "POST"])
 @login_required
@@ -1787,11 +1827,22 @@ def api_youtube_download():
         )
         
         if not result.get("ok"):
+            notify_event(
+                "import_failed",
+                "Deemarr — YouTube download failed",
+                f"{tags['artist']} - {tags['track_name']}: {result.get('error', 'Unknown error')}",
+            )
             return jsonify(result), 400
-            
+
+        notify_event(
+            "import_complete",
+            "Deemarr — YouTube download completed",
+            f"Downloaded: {tags['artist']} - {tags['track_name']}",
+        )
         return jsonify(result)
         
     except Exception as e:
+        notify_event("import_failed", "Deemarr — YouTube download failed", f"Server error: {str(e)[:200]}")
         return jsonify({
             "ok": False,
             "error": f"Server error: {str(e)[:200]}"
@@ -1815,11 +1866,23 @@ def api_youtube_download_playlist():
         result = download_youtube_playlist(url, data, cover_mode)
         
         if not result.get("ok"):
+            notify_event(
+                "import_failed",
+                "Deemarr — YouTube playlist failed",
+                f"{data.get('artist')} ({url}): {result.get('error', 'Unknown error')}",
+            )
             return jsonify(result), 400
-            
+
+        pl_label = f"{data.get('artist')} - {data.get('album')}" if data.get('album') else data.get('artist')
+        notify_event(
+            "import_complete",
+            "Deemarr — YouTube playlist completed",
+            f"Downloaded playlist: {pl_label}",
+        )
         return jsonify(result)
         
     except Exception as e:
+        notify_event("import_failed", "Deemarr — YouTube playlist failed", f"Server error: {str(e)[:200]}")
         return jsonify({
             "ok": False,
             "error": f"Server error: {str(e)[:200]}"
@@ -2093,6 +2156,7 @@ def api_download():
     if not url:
         return jsonify({"ok": False, "error": "Missing url"}), 400
 
+    label = url
     # Anti-duplicate check for Deezer albums against local library index
     if not force:
         m = re.search(r"deezer\.com/(?:[a-z]{2}/)?album/(\d+)", url)
@@ -2101,6 +2165,8 @@ def api_download():
                 album_meta = deezer_get_album(m.group(1))
                 artist_name = ((album_meta or {}).get("artist") or {}).get("name", "")
                 album_title = (album_meta or {}).get("title", "")
+                if artist_name and album_title:
+                    label = f"{artist_name} - {album_title}"
                 if is_album_in_library(artist_name, album_title):
                     print(f"[api_download] Skipping album already in library: {artist_name} - {album_title}")
                     return jsonify({
@@ -2114,6 +2180,11 @@ def api_download():
 
     cfg = load_cfg()
     code, out, err = deemix_download(url, get_effective_deezer_arl(cfg), cfg)
+    if code == 0:
+        notify_event("import_complete", "Deemarr — Download completed", f"Downloaded: {label}")
+    else:
+        err_detail = (err or out or f"exit {code}").strip()[-200:]
+        notify_event("import_failed", "Deemarr — Download failed", f"Failed to download {label}: {err_detail}")
     return jsonify({"ok": code == 0, "stdout": out[-2000:], "stderr": err[-2000:]})
 
 @app.route("/api/download-playlist-as-album", methods=["POST"])
@@ -2162,12 +2233,23 @@ def api_download_playlist_as_album():
         )
         
         if not result.get("ok"):
+            notify_event(
+                "import_failed",
+                "Deemarr — Playlist import failed",
+                f"{artist_name} - {album_name}: {result.get('error', 'Unknown error')}",
+            )
             return jsonify(result), 400
-            
+
+        notify_event(
+            "import_complete",
+            "Deemarr — Playlist imported",
+            f"Imported playlist as album: {artist_name} - {album_name}",
+        )
         return jsonify(result)
         
     except Exception as e:
         print(f"[api_download_playlist_as_album] Exception: {str(e)}")
+        notify_event("import_failed", "Deemarr — Playlist import failed", f"Server error: {str(e)[:200]}")
         return jsonify({
             "ok": False,
             "error": f"Server error: {str(e)}"

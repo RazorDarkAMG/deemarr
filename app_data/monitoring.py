@@ -131,6 +131,33 @@ def run_deemon_refresh_job(cfg=None):
             except Exception as e:
                 print(f"[cron] Failed to persist last_run status: {e}")
 
+        # Notify on cron updates or failures (non-blocking, silent on errors)
+        try:
+            from .notifications import notify_event
+            if code == 0:
+                output_text = out or ""
+                dl_count = output_text.lower().count("track downloaded")
+                has_new = dl_count > 0 or any(
+                    kw in output_text.lower()
+                    for kw in ("new release", "downloading ", "downloaded:")
+                )
+                if has_new:
+                    summary = (
+                        f"Deemon auto-monitoring downloaded {dl_count} track(s)."
+                        if dl_count > 0
+                        else "Deemon auto-monitoring detected and downloaded new releases."
+                    )
+                    notify_event("cron_updates", "Deemarr — New Releases", summary)
+            else:
+                err_snippet = (err or out or f"exit {code}").strip()[-200:]
+                notify_event(
+                    "import_failed",
+                    "Deemarr — Auto-monitoring failed",
+                    f"Deemon refresh exited with code {code}: {err_snippet}",
+                )
+        except Exception as e:
+            print(f"[cron] Notification dispatch warning: {e}")
+
         return code == 0, status
     except Exception as e:
         finished_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")

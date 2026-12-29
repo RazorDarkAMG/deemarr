@@ -88,6 +88,12 @@ from .monitoring import (
     start_deemon_refresh_async,
 )
 from .auth import User, verify_user_credentials, client_ip, check_ip_access
+from .notifications import (
+    load_notifications_config,
+    save_notifications_config,
+    notify_event,
+    send_test_notification,
+)
 from .upload import (
     is_allowed_file,
     is_lrc_file,
@@ -201,6 +207,12 @@ __all__ = [
     'verify_user_credentials',
     'client_ip',
     'check_ip_access',
+
+    # Notifications
+    'load_notifications_config',
+    'save_notifications_config',
+    'notify_event',
+    'send_test_notification',
     
     # Upload
     'is_allowed_file',
