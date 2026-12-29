@@ -25,6 +25,111 @@ from .constants import (
 )
 
 _PLACEHOLDER_SECRETS = {"", "dev-secret-change-me", "change-me-in-production"}
+_LAST_LOG_FALLBACK_WARN = None
+
+
+def _is_dir_writable(dir_path, log_filename="deemon.log"):
+    """Return True if dir_path exists and is genuinely writable (including deemon.log if present)."""
+    if not dir_path or not os.path.isdir(dir_path):
+        return False
+    if not os.access(dir_path, os.W_OK | os.X_OK):
+        return False
+    log_file = os.path.join(dir_path, log_filename)
+    if os.path.exists(log_file):
+        if not os.access(log_file, os.W_OK):
+            return False
+        try:
+            with open(log_file, "a", encoding="utf-8"):
+                pass
+            return True
+        except OSError:
+            return False
+    probe = os.path.join(dir_path, f".deemarr_write_probe_{os.getpid()}")
+    try:
+        with open(probe, "w", encoding="utf-8") as f:
+            f.write("")
+        os.unlink(probe)
+        return True
+    except OSError:
+        try:
+            if os.path.exists(probe):
+                os.unlink(probe)
+        except OSError:
+            pass
+        return False
+
+
+def ensure_writable_deemon_log_dir():
+    """
+    Ensure the log directory used by deemon (<DEEMON_CONFIG_DIR>/logs -> /logs or fallback)
+    is genuinely writable by the current UID/GID.
+    If DEEMON_LOG_DIR (/logs) is not writable (e.g. root-owned host volume with user: 1000:100),
+    automatically fall back to a real directory at <DEEMON_CONFIG_DIR>/logs (/data/logs/deemon.log)
+    or /tmp/deemon-logs/deemon.log (/tmp/deemon.log) as a last resort, logging a clear warning.
+    Returns (writable_log_dir, writable_log_path).
+    """
+    global _LAST_LOG_FALLBACK_WARN
+    data_logs_path = os.path.join(DEEMON_CONFIG_DIR, "logs")
+
+    # 1. Primary: configured DEEMON_LOG_DIR (/logs)
+    try:
+        os.makedirs(DEEMON_LOG_DIR, exist_ok=True)
+    except OSError:
+        pass
+    if _is_dir_writable(DEEMON_LOG_DIR):
+        _ensure_symlink(data_logs_path, DEEMON_LOG_DIR)
+        _LAST_LOG_FALLBACK_WARN = None
+        return DEEMON_LOG_DIR, os.path.join(DEEMON_LOG_DIR, "deemon.log")
+
+    # Primary /logs is not writable — prepare fallback candidates
+    uid = os.getuid() if hasattr(os, "getuid") else "?"
+    gid = os.getgid() if hasattr(os, "getgid") else "?"
+
+    # 2. Fallback 1: real directory inside DEEMON_CONFIG_DIR (/data/logs/deemon.log)
+    try:
+        if os.path.islink(data_logs_path):
+            os.unlink(data_logs_path)
+        os.makedirs(data_logs_path, exist_ok=True)
+    except OSError:
+        pass
+    if _is_dir_writable(data_logs_path):
+        fallback_log = os.path.join(data_logs_path, "deemon.log")
+        warn_key = (DEEMON_LOG_DIR, fallback_log)
+        if _LAST_LOG_FALLBACK_WARN != warn_key:
+            print(
+                f"[deemon-logs] WARNING: '{DEEMON_LOG_DIR}' is not writable by current user "
+                f"(uid={uid}, gid={gid}). Falling back to '{fallback_log}'."
+            )
+            _LAST_LOG_FALLBACK_WARN = warn_key
+        return data_logs_path, fallback_log
+
+    # 3. Fallback 2 (last resort): /tmp/deemon-logs/deemon.log or /tmp/deemon.log
+    tmp_logs_dir = "/tmp/deemon-logs"
+    try:
+        os.makedirs(tmp_logs_dir, exist_ok=True)
+    except OSError:
+        pass
+    if _is_dir_writable(tmp_logs_dir):
+        _ensure_symlink(data_logs_path, tmp_logs_dir)
+        fallback_log = os.path.join(tmp_logs_dir, "deemon.log")
+        warn_key = (DEEMON_LOG_DIR, fallback_log)
+        if _LAST_LOG_FALLBACK_WARN != warn_key:
+            print(
+                f"[deemon-logs] WARNING: '{DEEMON_LOG_DIR}' and '{data_logs_path}' are not writable "
+                f"(uid={uid}, gid={gid}). Falling back to '{fallback_log}'."
+            )
+            _LAST_LOG_FALLBACK_WARN = warn_key
+        return tmp_logs_dir, fallback_log
+
+    fallback_log = "/tmp/deemon.log"
+    warn_key = (DEEMON_LOG_DIR, fallback_log)
+    if _LAST_LOG_FALLBACK_WARN != warn_key:
+        print(
+            f"[deemon-logs] WARNING: '{DEEMON_LOG_DIR}' and '{data_logs_path}' are not writable "
+            f"(uid={uid}, gid={gid}). Falling back to '{fallback_log}'."
+        )
+        _LAST_LOG_FALLBACK_WARN = warn_key
+    return "/tmp", fallback_log
 
 
 def _ensure_symlink(link_path, target_path):
@@ -75,10 +180,10 @@ def ensure_deemon_paths():
     if os.path.isdir("/app/.xdg"):
         _ensure_symlink("/app/.xdg/deemon", DEEMON_CONFIG_DIR)
 
-    # Link <DEEMON_CONFIG_DIR>/logs -> DEEMON_LOG_DIR (/logs) so deemon CLI writes logs to /logs/deemon.log
-    _ensure_symlink(os.path.join(DEEMON_CONFIG_DIR, "logs"), DEEMON_LOG_DIR)
+    # Ensure <DEEMON_CONFIG_DIR>/logs points to a genuinely writable log dir (/logs, /data/logs, or /tmp)
+    _, effective_log_path = ensure_writable_deemon_log_dir()
 
-    return DEEMON_CONFIG_DIR, DEEMON_LOG_PATH
+    return DEEMON_CONFIG_DIR, effective_log_path
 
 
 def get_deemon_xdg_config_home():
@@ -126,11 +231,13 @@ def log_deemon_config_debug(run_env=None, action="deemon refresh"):
                     arl_present = bool((data.get("arl") or "").strip())
         except Exception as e:
             print(f"[deemon-debug] Failed to read {cfg_path} ({real_path}): {e}")
+    _, effective_log_path = ensure_writable_deemon_log_dir()
     xdg_val = (run_env or os.environ).get("XDG_CONFIG_HOME", "")
     print(
         f"[deemon-debug] Pre-{action}: XDG_CONFIG_HOME={xdg_val}, "
         f"config_path={cfg_path} (realpath={real_path}, exists={exists}), "
-        f"check_account_status={check_status}, arl_configured={arl_present}"
+        f"check_account_status={check_status}, arl_configured={arl_present}, "
+        f"log_path={effective_log_path}"
     )
     return cfg_path, real_path, check_status
 

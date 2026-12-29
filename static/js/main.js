@@ -649,12 +649,6 @@ document.addEventListener('DOMContentLoaded', () => {
   
   // Initialize instant search
   InstantSearch.init();
-  
-  // Setup cache refresh button
-  const refreshBtn = document.getElementById('refreshCacheBtn');
-  if (refreshBtn) {
-    refreshBtn.addEventListener('click', refreshCache);
-  }
 });
 
 // Expose global functions

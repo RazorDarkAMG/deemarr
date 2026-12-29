@@ -533,6 +533,7 @@
   const cronCustomInput = document.getElementById('cronCustomInput');
   const cronSaveBtn = document.getElementById('cronSaveBtn');
   const cronRunNowBtn = document.getElementById('cronRunNowBtn');
+  const footerCheckNowBtn = document.getElementById('refreshCacheBtn');
   const cronStatusBadge = document.getElementById('cronStatusBadge');
   const cronNextRun = document.getElementById('cronNextRun');
   const cronErrorBanner = document.getElementById('cronErrorBanner');
@@ -630,6 +631,13 @@
         ? tr('monitoring.cron_running', 'Running…')
         : tr('monitoring.cron_run_now', 'Run now');
     }
+    if (footerCheckNowBtn) {
+      footerCheckNowBtn.disabled = isRunning;
+      footerCheckNowBtn.classList.toggle('loading', isRunning);
+      footerCheckNowBtn.textContent = isRunning
+        ? tr('monitoring.cron_running', 'Running…')
+        : tr('footer.check_now', 'Check now');
+    }
     if (cronWasRunning && !isRunning) {
       const st = latestDeemonStatus || deemonStatus;
       const effectiveStatus = (st && st.status) || cronState.last_status;
@@ -702,50 +710,65 @@
     });
   }
 
-  if (cronRunNowBtn) {
-    cronRunNowBtn.addEventListener('click', async () => {
+  async function triggerDeemonCheckNow() {
+    if (cronRunNowBtn) {
       cronRunNowBtn.disabled = true;
       cronRunNowBtn.textContent = tr('monitoring.cron_running', 'Running…');
-      try {
-        const res = await fetch('/api/monitoring/run-now', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'X-CSRFToken': csrftoken() }
-        });
-        const data = await res.json().catch(() => ({}));
-        if (res.ok && data.ok) {
-          cronWasRunning = true;
-          renderCronUI(data.cron || { ...cronState, running: true });
-          showToast(tr('monitoring.cron_started', 'Manual check started'), 'info');
-        } else if (res.status === 409) {
-          cronWasRunning = true;
-          renderCronUI(data.cron || { ...cronState, running: true });
-          showToast(tr('monitoring.cron_already_running', 'A check is already running'), 'info');
-        } else {
-          const errMsg = (data && data.error) || tr('monitoring.error_occurred', 'An error occurred');
-          const errType = (data && data.error_type) || 'error';
-          cronWasRunning = false;
-          renderCronUI({
-            ...(data.cron || cronState),
-            running: false,
-            last_status: 'error',
-            last_error: errMsg,
-            last_error_type: errType
-          }, (data && data.status) || {
-            status: 'error',
-            error_type: errType,
-            message: errMsg,
-            log_excerpt: errMsg,
-            dismissed: false
-          });
-          showToast(errMsg, 'error', { sticky: true });
-        }
-      } catch (e) {
+    }
+    if (footerCheckNowBtn) {
+      footerCheckNowBtn.disabled = true;
+      footerCheckNowBtn.classList.add('loading');
+      footerCheckNowBtn.textContent = tr('monitoring.cron_running', 'Running…');
+    }
+    try {
+      const res = await fetch('/api/monitoring/run-now', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-CSRFToken': csrftoken() }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.ok) {
+        cronWasRunning = true;
+        renderCronUI(data.cron || { ...cronState, running: true });
+        showToast(tr('monitoring.cron_started', 'Manual check started'), 'success');
+      } else if (res.status === 409) {
+        cronWasRunning = true;
+        renderCronUI(data.cron || { ...cronState, running: true });
+        showToast(tr('monitoring.cron_already_running', 'A check is already running'), 'info');
+      } else {
+        const errMsg = (data && data.error) || tr('monitoring.error_occurred', 'An error occurred');
+        const errType = (data && data.error_type) || 'error';
         cronWasRunning = false;
-        renderCronUI({ ...cronState, running: false });
-        showToast(e.message || tr('monitoring.error_occurred', 'An error occurred'), 'error', { sticky: true });
+        renderCronUI({
+          ...(data.cron || cronState),
+          running: false,
+          last_status: 'error',
+          last_error: errMsg,
+          last_error_type: errType
+        }, (data && data.status) || {
+          status: 'error',
+          error_type: errType,
+          message: errMsg,
+          log_excerpt: errMsg,
+          dismissed: false
+        });
+        showToast(errMsg, 'error', { sticky: true });
       }
-    });
+    } catch (e) {
+      cronWasRunning = false;
+      renderCronUI({ ...cronState, running: false });
+      showToast(e.message || tr('monitoring.error_occurred', 'An error occurred'), 'error', { sticky: true });
+    }
+  }
+
+  window.triggerDeemonCheckNow = triggerDeemonCheckNow;
+
+  if (cronRunNowBtn) {
+    cronRunNowBtn.addEventListener('click', triggerDeemonCheckNow);
+  }
+  if (footerCheckNowBtn) {
+    footerCheckNowBtn.dataset.deemonWired = '1';
+    footerCheckNowBtn.addEventListener('click', triggerDeemonCheckNow);
   }
 
   // --- Fast Incremental Library Refresh & Full Scan ---

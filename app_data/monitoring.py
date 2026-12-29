@@ -385,6 +385,7 @@ def run_deemon_refresh_job(cfg=None):
         config_exists,
         sync_deemon_config,
         compute_deemon_record_types,
+        ensure_writable_deemon_log_dir,
         log_deemon_config_debug,
     )
 
@@ -451,6 +452,7 @@ def run_deemon_refresh_job(cfg=None):
         analysis = None
 
         # Run main deemon refresh (honors per-artist record_type stored in deemon DB)
+        ensure_writable_deemon_log_dir()
         run_env = _deemon_env(cfg=cfg)
         log_deemon_config_debug(run_env, action="deemon refresh")
         c, o, e_out = run_cmd("deemon refresh", env=run_env, live_echo=True, cwd=workdir)

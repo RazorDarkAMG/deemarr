@@ -301,28 +301,49 @@ document.addEventListener('DOMContentLoaded', function() {
     window.notify = function (msg) { alert(String(msg || '')); };
   }
 
-  // Optional: tie the "Check now" button to an API + toasts
+  // Wire the footer "Check now" button to Deemon manual refresh (/api/monitoring/run-now) + toasts
   (function(){
     var btn = document.getElementById('refreshCacheBtn');
     if (!btn) return;
     btn.addEventListener('click', function(){
       {% if request.endpoint != 'welcome' %}
-      var req = fetch('{{ url_for("api_refresh_cache") }}', {
-        method: 'POST',
-        headers: { 'X-CSRFToken': csrftoken() }
-      });
-      if (window.toast && toast.promise){
-        toast.promise(req, {
-          loading: 'Refreshing cache…',
-          success: 'Cache refreshed',
-          error: 'Could not refresh cache'
-        });
+      // On /library, monitoring-page.js handles the click directly (synced with the scheduler card)
+      if (btn.dataset.deemonWired === '1') return;
+      if (typeof window.triggerDeemonCheckNow === 'function') {
+        window.triggerDeemonCheckNow();
+        return;
       }
-      req.then(function(r){ return r.json(); })
-        .then(function(j){
-          if (!j.ok && window.toast) toast.error(j.error || 'Refresh failed');
+      var tr = function(key, fallback) {
+        return (window.I18N && window.I18N[key]) || fallback;
+      };
+      var originalLabel = btn.textContent;
+      btn.disabled = true;
+      btn.classList.add('loading');
+      btn.textContent = tr('monitoring.cron_running', 'Running…');
+      fetch('/api/monitoring/run-now', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-CSRFToken': csrftoken() }
+      })
+        .then(function(r){ return r.json().catch(function(){ return {}; }).then(function(d){ return { status: r.status, ok: r.ok, data: d }; }); })
+        .then(function(res){
+          if (res.ok && res.data && res.data.ok) {
+            if (window.toast) toast.success(tr('monitoring.cron_started', 'Manual check started'));
+          } else if (res.status === 409) {
+            if (window.toast) toast.info(tr('monitoring.cron_already_running', 'A check is already running'));
+          } else {
+            var errMsg = (res.data && res.data.error) || tr('monitoring.error_occurred', 'An error occurred');
+            if (window.toast) toast.error(errMsg, { sticky: true });
+          }
         })
-        .catch(function(){});
+        .catch(function(e){
+          if (window.toast) toast.error((e && e.message) || tr('monitoring.error_occurred', 'An error occurred'), { sticky: true });
+        })
+        .finally(function(){
+          btn.disabled = false;
+          btn.classList.remove('loading');
+          btn.textContent = originalLabel;
+        });
       {% endif %}
     });
   })();
