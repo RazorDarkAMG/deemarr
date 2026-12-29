@@ -324,60 +324,133 @@
     }, true);
   }
 
+  function _showToast(msg, level) {
+    const kind = level || "info";
+    if (window.toast && typeof window.toast[kind] === "function") {
+      window.toast[kind](msg);
+      return;
+    }
+    if (window.toast && typeof window.toast.info === "function") {
+      window.toast.info(msg);
+      return;
+    }
+    if (typeof window.notify === "function") {
+      window.notify(msg, kind === "error" ? 4000 : 2500);
+    }
+  }
+
+  function _trVars(key, fallback, vars) {
+    let text = tr(key, fallback);
+    if (vars) {
+      for (const [k, v] of Object.entries(vars)) {
+        text = text.replace(`{${k}}`, String(v));
+      }
+    }
+    return text;
+  }
+
   // Expose a global refresh to re-sync monitored state on demand
   window.refreshMonitoringUI = async function(showFeedback = false) {
     try {
       const data = await fetchMonitors();
       applyMonitoringState(data);
       if (showFeedback) {
-        if (typeof window.toast === "function") {
-          window.toast("Monitor state refreshed");
-        } else if (typeof window.notify === "function") {
-          window.notify("Monitor state refreshed", 1500);
-        }
+        _showToast(tr("artist.rescan_done", "Library refreshed"), "success");
       }
     } catch (e) {
       console.error("[monitoring] Refresh failed:", e);
       if (showFeedback) {
-        if (typeof window.notify === "function") {
-          window.notify("Failed to refresh monitor state", 3000);
-        }
+        _showToast(tr("artist.rescan_error", "Failed to refresh"), "error");
       }
     }
   };
 
-  function wireRefreshButton(){
-    const btn = document.querySelector("[data-refresh-monitor]");
-    if(!btn) return;
-    btn.addEventListener("click", async (e)=>{
-      e.preventDefault();
-      btn.setAttribute("aria-busy","true");
-      btn.disabled = true;
-      const originalText = btn.textContent;
-      btn.textContent = "Refreshing...";
-      
-      try { 
-        // Call API to refresh server-side cache first
-        await fetch("/api/refresh_monitors", {
-          method: "POST",
-          headers: {
-            "X-CSRFToken": _csrf()
-          },
-          credentials: "same-origin"
-        });
-        
-        // Then refresh UI
-        await window.refreshMonitoringUI(true); 
-      } catch (e) {
-        console.error("[monitoring] Refresh failed:", e);
-        if (typeof window.notify === "function") {
-          window.notify("Failed to refresh monitors", 3000);
-        }
-      } finally { 
-        btn.removeAttribute("aria-busy");
-        btn.disabled = false;
-        btn.textContent = originalText;
+  function _applyArtistRescanUI(data) {
+    if (!data || !data.ok) return;
+    const ownedSet = new Set((data.owned_release_ids || []).map(String));
+    const inLibLabel = tr("artist.in_library", "In library");
+    const missingLabel = tr("artist.missing", "Missing");
+
+    document.querySelectorAll(".card[data-release-id]").forEach(card => {
+      const rid = String(card.getAttribute("data-release-id") || "").trim();
+      if (!rid) return;
+      const badge = card.querySelector(".in-library-badge");
+      if (!badge) return;
+      if (ownedSet.has(rid)) {
+        badge.classList.remove("missing-badge");
+        badge.textContent = inLibLabel;
+      } else {
+        badge.classList.add("missing-badge");
+        badge.textContent = missingLabel;
       }
+    });
+
+    const stats = data.stats || {};
+    const statsItem = document.getElementById("artistLibStatsItem");
+    const statsText = document.getElementById("artistLibStatsText");
+    if (statsItem && statsText) {
+      if (stats.in_library) {
+        const parts = [
+          _trVars("monitoring.albums_count", "{count} album(s)", { count: stats.albums_count || 0 }),
+          _trVars("library.tracks_count", "{count} track(s)", { count: stats.tracks_count || 0 })
+        ];
+        if (stats.size_formatted) parts.push(stats.size_formatted);
+        statsText.textContent = parts.join(" · ");
+        statsItem.style.display = "";
+      } else {
+        statsText.textContent = "";
+        statsItem.style.display = "none";
+      }
+    }
+  }
+
+  function wireRefreshButton(){
+    const btns = document.querySelectorAll("[data-refresh-monitor]");
+    if (!btns.length) return;
+    btns.forEach(btn => {
+      btn.addEventListener("click", async (e) => {
+        e.preventDefault();
+        btn.setAttribute("aria-busy", "true");
+        btn.disabled = true;
+        const originalText = btn.textContent;
+        btn.textContent = "⟳ " + tr("artist.refreshing", "Refreshing…");
+
+        const artistId = (btn.getAttribute("data-artist-id") || "").trim();
+        try {
+          if (artistId) {
+            const res = await fetch(`/api/artist/${encodeURIComponent(artistId)}/rescan`, {
+              method: "POST",
+              headers: { "X-CSRFToken": _csrf() },
+              credentials: "same-origin"
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.ok) {
+              _applyArtistRescanUI(data);
+              try {
+                const monData = await fetchMonitors();
+                applyMonitoringState(monData);
+              } catch (_) {}
+              _showToast(tr("artist.rescan_done", "Artist library refreshed"), "success");
+            } else {
+              _showToast((data && data.error) || tr("artist.rescan_error", "Failed to refresh artist library"), "error");
+            }
+          } else {
+            await fetch("/api/refresh_monitors", {
+              method: "POST",
+              headers: { "X-CSRFToken": _csrf() },
+              credentials: "same-origin"
+            });
+            await window.refreshMonitoringUI(true);
+          }
+        } catch (err) {
+          console.error("[monitoring] Refresh failed:", err);
+          _showToast((err && err.message) || tr("artist.rescan_error", "Failed to refresh artist library"), "error");
+        } finally {
+          btn.removeAttribute("aria-busy");
+          btn.disabled = false;
+          btn.textContent = originalText;
+        }
+      });
     });
   }
 

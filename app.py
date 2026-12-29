@@ -1349,6 +1349,58 @@ def api_downloads_status():
     return jsonify(get_downloads_status(limit=limit))
 
 
+@app.route("/api/artist/<artist_id>/rescan", methods=["POST"])
+@login_required
+def api_artist_rescan(artist_id):
+    """Targeted rescan of a single artist's local folder in /music + live library badges & stats."""
+    try:
+        cfg = load_cfg() if config_exists() else {}
+        meta, albums, _, _ = deezer_get_artist(artist_id)
+        artist_name = ((meta or {}).get("name") or "").strip()
+
+        lib_idx = None
+        if artist_name:
+            lib_idx = rescan_artist_folder(artist_name, artist_id=artist_id, cfg=cfg)
+        if not lib_idx:
+            lib_idx = load_library_index()
+
+        all_releases = list(albums or [])
+        annotate_albums_with_library(artist_name, all_releases, index=lib_idx, artist_id=artist_id)
+        owned_release_ids = [
+            str(r.get("id"))
+            for r in all_releases
+            if r.get("id") and r.get("in_library")
+        ]
+
+        artist_lib_stats = get_artist_library_stats(artist_name, artist_id=artist_id, index=lib_idx)
+        artist_lib_size = (
+            format_bytes(artist_lib_stats["size_bytes"], lang=get_current_language(cfg))
+            if artist_lib_stats.get("size_bytes", 0) > 0
+            else ""
+        )
+
+        monitored_artists, _ = load_monitored()
+        is_monitored = str(artist_id) in {str(a) for a in monitored_artists}
+
+        return jsonify({
+            "ok": True,
+            "artist_id": str(artist_id),
+            "artist_name": artist_name,
+            "is_monitored": is_monitored,
+            "owned_release_ids": owned_release_ids,
+            "stats": {
+                "in_library": bool(artist_lib_stats.get("in_library")),
+                "albums_count": int(artist_lib_stats.get("albums_count") or 0),
+                "tracks_count": int(artist_lib_stats.get("tracks_count") or 0),
+                "size_bytes": int(artist_lib_stats.get("size_bytes") or 0),
+                "size_formatted": artist_lib_size,
+            },
+        })
+    except Exception as e:
+        print(f"[api_artist_rescan] Error rescanning artist {artist_id}: {e}")
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
 @app.route("/api/downloads/history/clear", methods=["POST"])
 @login_required
 def api_downloads_history_clear():

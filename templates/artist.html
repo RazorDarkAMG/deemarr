@@ -124,14 +124,14 @@
             <div class="info-main">{{ '{:,}'.format(meta.nb_fan) }}</div>
           </div>
         {% endif %}
-        {% if artist_lib_stats and artist_lib_stats.in_library %}
-          <div class="info-item">
-            <div class="info-eyebrow">{{ t('artist.in_library') }}</div>
-            <div class="info-main">
-              {{ t('monitoring.albums_count', count=artist_lib_stats.albums_count) }} · {{ t('library.tracks_count', count=artist_lib_stats.tracks_count) }}{% if artist_lib_size %} · {{ artist_lib_size }}{% endif %}
-            </div>
+        <div class="info-item" id="artistLibStatsItem" style="{{ '' if (artist_lib_stats and artist_lib_stats.in_library) else 'display:none;' }}">
+          <div class="info-eyebrow">{{ t('artist.in_library') }}</div>
+          <div class="info-main" id="artistLibStatsText">
+            {% if artist_lib_stats and artist_lib_stats.in_library %}
+            {{ t('monitoring.albums_count', count=artist_lib_stats.albums_count) }} · {{ t('library.tracks_count', count=artist_lib_stats.tracks_count) }}{% if artist_lib_size %} · {{ artist_lib_size }}{% endif %}
+            {% endif %}
           </div>
-        {% endif %}
+        </div>
       </div>
 
       {% if meta.bio or bio %}
@@ -149,13 +149,13 @@
 <section style="margin-top:18px">
   <div class="section-head" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
     <h2 class="album-title" style="font-size:18px;margin:0;">{{ t('artist.albums') }}</h2>
-    <button class="btn" data-refresh-monitor aria-label="{{ t('artist.refresh_monitor') }}" title="{{ t('artist.refresh_monitor') }}" style="padding:6px 12px;font-size:12px;">
+    <button class="btn" data-refresh-monitor data-artist-id="{{ meta.id }}" aria-label="{{ t('artist.refresh_monitor') }}" title="{{ t('artist.refresh_monitor') }}" style="padding:6px 12px;font-size:12px;">
       ⟳ {{ t('artist.refresh_monitor') }}
     </button>
   </div>
   <div class="row row-scroll">
     {% for r in albums %}
-    <a class="card" href="{{ url_for('album_page', aid=r.id) }}">
+    <a class="card" href="{{ url_for('album_page', aid=r.id) }}" data-release-id="{{ r.id }}">
       <div class="square">
         <img class="thumb" loading="lazy" src="{{ r.cover_xl or r.cover_big or r.cover }}" alt="{{ r.title }}"/>
       </div>
@@ -174,14 +174,14 @@
   <div class="section-head" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
     <h2 class="album-title" style="font-size:18px;margin:0;">{{ t('artist.eps') }}</h2>
     {% if not albums %}
-    <button class="btn" data-refresh-monitor aria-label="{{ t('artist.refresh_monitor') }}" title="{{ t('artist.refresh_monitor') }}" style="padding:6px 12px;font-size:12px;">
+    <button class="btn" data-refresh-monitor data-artist-id="{{ meta.id }}" aria-label="{{ t('artist.refresh_monitor') }}" title="{{ t('artist.refresh_monitor') }}" style="padding:6px 12px;font-size:12px;">
       ⟳ {{ t('artist.refresh_monitor') }}
     </button>
     {% endif %}
   </div>
   <div class="row row-scroll">
     {% for r in eps %}
-    <a class="card" href="{{ url_for('album_page', aid=r.id) }}">
+    <a class="card" href="{{ url_for('album_page', aid=r.id) }}" data-release-id="{{ r.id }}">
       <div class="square">
         <img class="thumb" loading="lazy" src="{{ r.cover_xl or r.cover_big or r.cover }}" alt="{{ r.title }}"/>
       </div>
@@ -200,14 +200,14 @@
   <div class="section-head" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
     <h2 class="album-title" style="font-size:18px;margin:0;">{{ t('artist.singles') }}</h2>
     {% if not albums and not eps %}
-    <button class="btn" data-refresh-monitor aria-label="{{ t('artist.refresh_monitor') }}" title="{{ t('artist.refresh_monitor') }}" style="padding:6px 12px;font-size:12px;">
+    <button class="btn" data-refresh-monitor data-artist-id="{{ meta.id }}" aria-label="{{ t('artist.refresh_monitor') }}" title="{{ t('artist.refresh_monitor') }}" style="padding:6px 12px;font-size:12px;">
       ⟳ {{ t('artist.refresh_monitor') }}
     </button>
     {% endif %}
   </div>
   <div class="row row-scroll">
     {% for r in singles %}
-    <a class="card" href="{{ url_for('album_page', aid=r.id) }}">
+    <a class="card" href="{{ url_for('album_page', aid=r.id) }}" data-release-id="{{ r.id }}">
       <div class="square">
         <img class="thumb" loading="lazy" src="{{ r.cover_xl or r.cover_big or r.cover }}" alt="{{ r.title }}"/>
       </div>
