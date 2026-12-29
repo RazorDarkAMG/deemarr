@@ -156,6 +156,7 @@
           class="card-quick-dl-btn"
           data-quick-download
           data-deezer-url="https://www.deezer.com/album/{{ r.id }}"
+          data-artist="{{ meta.name }}"
           data-title="{{ r.title }}"
           data-type="album"
           title="{{ t('artist.download') }} — {{ r.title }}"
@@ -198,6 +199,7 @@
           class="card-quick-dl-btn"
           data-quick-download
           data-deezer-url="https://www.deezer.com/album/{{ r.id }}"
+          data-artist="{{ meta.name }}"
           data-title="{{ r.title }}"
           data-type="album"
           title="{{ t('artist.download') }} — {{ r.title }}"
@@ -240,6 +242,7 @@
           class="card-quick-dl-btn"
           data-quick-download
           data-deezer-url="https://www.deezer.com/album/{{ r.id }}"
+          data-artist="{{ meta.name }}"
           data-title="{{ r.title }}"
           data-type="album"
           title="{{ t('artist.download') }} — {{ r.title }}"
@@ -289,6 +292,7 @@
         {% else %}
         <button class="btn pill-btn" 
           data-deezer-url="https://www.deezer.com/track/{{ track.id }}"
+          data-artist="{{ meta.name }}"
           data-title="{{ track.title }}"
           data-type="track">
           {{ t('artist.download') }}

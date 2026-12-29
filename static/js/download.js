@@ -56,8 +56,17 @@
                 btn.dataset.url;
     
     // Get metadata for better UI
-    const title = btn.dataset.title || btn.getAttribute('aria-label') || 'Item';
+    const rawTitle = (btn.dataset.title || btn.getAttribute('aria-label') || 'Item').trim();
+    const artistName = (btn.dataset.artist || btn.getAttribute('data-artist') || '').trim();
+    const title = (artistName && !rawTitle.toLowerCase().startsWith(artistName.toLowerCase()))
+      ? `${artistName} — ${rawTitle}`
+      : rawTitle;
     const type = btn.dataset.type || 'album';
+
+    const tr = (key, fallback, itemVal) => {
+      const tpl = (window.I18N && window.I18N[key]) || fallback;
+      return tpl.replace('{item}', String(itemVal || ''));
+    };
     
     console.log('[DOWNLOAD.JS] Extracted data', { url, title, type });
     
@@ -79,7 +88,7 @@
     if (window.DownloadQueue) {
       window.DownloadQueue.add({ url, title, type });
       if (isQuickDl && window.toast && typeof toast.success === 'function') {
-        toast.success(`Téléchargement ajouté : ${title}`);
+        toast.success(tr('downloads.toast_added', 'Download added: {item}', title));
       }
       
       // Visual feedback on button
@@ -138,10 +147,12 @@
         btn.classList.add('download-success');
         btn.innerHTML = '✓ Downloaded';
         
+        const dlTpl = (window.I18N && window.I18N['downloads.toast_downloaded']) || 'Downloaded: {item}';
+        const dlMsg = dlTpl.replace('{item}', title);
         if (window.toast && toast.success) {
-          toast.success('Download completed: ' + title);
+          toast.success(dlMsg);
         } else if (window.notify) {
-          notify('Downloaded: ' + title);
+          notify(dlMsg);
         }
         
         setTimeout(() => {

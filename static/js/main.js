@@ -126,12 +126,14 @@ const DownloadQueue = {
         download.status = 'completed';
         download.endTime = Date.now();
         download.progress = 100;
-        toastSuccess(`Downloaded: ${download.title}`);
+        const okTpl = (window.I18N && window.I18N['downloads.toast_downloaded']) || 'Downloaded: {item}';
+        toastSuccess(okTpl.replace('{item}', download.title));
       } catch (error) {
         download.status = 'error';
         download.error = error.message;
         download.endTime = Date.now();
-        toastError(`Failed: ${download.title}`);
+        const errTpl = (window.I18N && window.I18N['downloads.toast_failed']) || 'Failed: {item}';
+        toastError(errTpl.replace('{item}', download.title));
       }
       
       // Move to history
