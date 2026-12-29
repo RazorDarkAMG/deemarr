@@ -823,6 +823,31 @@ def get_downloads_status(limit=50):
     }
 
 
+_DEEMIX_SUCCESS_MARKERS = (
+    "finished downloading",
+    "all done!",
+    "completed download of",
+    "track downloaded.",
+    "track tagged.",
+)
+
+
+def _is_deemix_download_successful(exit_code, combined_output="", dl_analysis=None):
+    """
+    Determine whether a deemix download succeeded.
+    Treats exit_code == 0 or explicit deemix completion markers ('Finished downloading',
+    'All done!', 'Completed download of', 'Track downloaded.') as success, ignoring
+    benign stderr/warnings, while still failing on pure ARL errors with no downloads.
+    """
+    low = (combined_output or "").lower()
+    has_success_marker = any(marker in low for marker in _DEEMIX_SUCCESS_MARKERS)
+    if (dl_analysis or {}).get("error_type") == "arl" and not has_success_marker:
+        return False
+    if exit_code == 0 or has_success_marker:
+        return True
+    return False
+
+
 def _read_log_slice(log_path, start_offset=0):
     """Read only the bytes appended to deemon.log since start_offset."""
     if not log_path or not os.path.isfile(log_path):
@@ -1062,7 +1087,8 @@ def run_deemon_refresh_job(cfg=None):
                     "",
                     "\n".join(part.strip() for part in (o_dl, e_dl) if part and part.strip()),
                 ).strip()
-                if dl_analysis.get("error_type") == "arl":
+                dl_succeeded = _is_deemix_download_successful(c_dl, combined_dl_output, dl_analysis)
+                if not dl_succeeded and dl_analysis.get("error_type") == "arl":
                     err_detail = combined_dl_output[-600:] if combined_dl_output else (dl_analysis.get("message") or "ARL error")
                     append_downloads_history([{
                         "timestamp": now_iso,
@@ -1076,7 +1102,7 @@ def run_deemon_refresh_job(cfg=None):
                     code = c_dl or 1
                     arl_aborted = True
                     break
-                elif dl_analysis.get("status") == "error" or c_dl != 0:
+                elif not dl_succeeded:
                     err_detail = combined_dl_output[-600:] if combined_dl_output else (dl_analysis.get("message") or f"Download failed (exit {c_dl})")
                     print(f"[sync] Download failed for {rel_label} (exit={c_dl}): {err_detail}")
                     append_downloads_history([{
