@@ -447,6 +447,9 @@ def _default_active_job():
         "downloaded_count": 0,
         "started_at": None,
         "updated_at": None,
+        "last_completed_at": None,
+        "last_downloaded_count": 0,
+        "last_action": "",
         "last_line": "",
         "error": None,
     }
@@ -511,6 +514,9 @@ def begin_deemon_activity(action="deemon refresh", initial_status="scanning"):
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     status = initial_status if initial_status in ("scanning", "downloading") else "scanning"
     with _ACTIVITY_LOCK:
+        prev_completed = _ACTIVE_JOB.get("last_completed_at")
+        prev_dl_count = _ACTIVE_JOB.get("last_downloaded_count", 0)
+        prev_action = _ACTIVE_JOB.get("last_action", "")
         _ACTIVE_JOB.clear()
         _ACTIVE_JOB.update({
             "active": True,
@@ -523,6 +529,9 @@ def begin_deemon_activity(action="deemon refresh", initial_status="scanning"):
             "downloaded_count": 0,
             "started_at": now_iso,
             "updated_at": now_iso,
+            "last_completed_at": prev_completed,
+            "last_downloaded_count": prev_dl_count,
+            "last_action": prev_action,
             "last_line": "",
             "error": None,
         })
@@ -600,13 +609,16 @@ def update_deemon_activity_from_line(raw_line):
 
 
 def finish_deemon_activity(status="idle", error=None, dl_info=None, action="deemon refresh"):
-    """Finalize the active Deemon job and persist real downloads/errors into /data/downloads_history.json."""
+    """Finalize the active Deemon job and persist real downloads/scans/errors into /data/downloads_history.json."""
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     final_status = "error" if status == "error" else "idle"
+    action_str = str(action or "deemon refresh")
 
     history_entries = []
+    downloaded_items_count = 0
     if isinstance(dl_info, dict) and dl_info.get("has_downloads"):
         items = dl_info.get("releases") or dl_info.get("tracks") or []
+        downloaded_items_count = len(items)
         for label in items:
             artist, title = _split_artist_title(label)
             history_entries.append({
@@ -615,17 +627,27 @@ def finish_deemon_activity(status="idle", error=None, dl_info=None, action="deem
                 "title": title or label,
                 "status": "ok",
                 "error": "",
-                "action": str(action or "deemon refresh"),
+                "action": action_str,
             })
 
     if final_status == "error" and error:
         history_entries.append({
             "timestamp": now_iso,
             "artist": "Deemon",
-            "title": str(action or "deemon refresh"),
+            "title": action_str,
             "status": "error",
             "error": str(error)[:260],
-            "action": str(action or "deemon refresh"),
+            "action": action_str,
+        })
+    elif final_status == "idle" and downloaded_items_count == 0 and action_str.startswith("deemon refresh"):
+        # Record completed scan with 0 new releases as an informative entry
+        history_entries.append({
+            "timestamp": now_iso,
+            "artist": "Deemon",
+            "title": "Aucune nouvelle sortie trouvée",
+            "status": "info",
+            "error": "",
+            "action": action_str,
         })
 
     if history_entries:
@@ -636,18 +658,34 @@ def finish_deemon_activity(status="idle", error=None, dl_info=None, action="deem
             "active": False,
             "status": final_status,
             "updated_at": now_iso,
-            "progress": 100 if (final_status == "idle" and history_entries) else None,
+            "last_completed_at": now_iso,
+            "last_downloaded_count": downloaded_items_count,
+            "last_action": action_str,
+            "progress": None,
             "error": str(error)[:260] if (final_status == "error" and error) else None,
         })
 
 
 def get_downloads_status(limit=50):
     """Return live active_job state and recent_downloads history."""
+    recent = load_downloads_history(limit=limit)
     with _ACTIVITY_LOCK:
         active_snapshot = dict(_ACTIVE_JOB)
+    if not active_snapshot.get("last_completed_at") and recent:
+        latest = recent[0]
+        if isinstance(latest, dict):
+            active_snapshot["last_completed_at"] = latest.get("timestamp")
+            active_snapshot["last_action"] = latest.get("action") or "deemon refresh"
+            if latest.get("status") == "ok":
+                ts = latest.get("timestamp")
+                active_snapshot["last_downloaded_count"] = sum(
+                    1 for item in recent if isinstance(item, dict) and item.get("timestamp") == ts and item.get("status") == "ok"
+                )
+            else:
+                active_snapshot["last_downloaded_count"] = 0
     return {
         "active_job": active_snapshot,
-        "recent_downloads": load_downloads_history(limit=limit),
+        "recent_downloads": recent,
     }
 
 

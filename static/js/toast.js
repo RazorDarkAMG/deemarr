@@ -364,7 +364,7 @@
       // Persist
       _persist({ type, title, message, timestamp: Date.now() });
       
-      document.dispatchEvent(new CustomEvent('toast:shown', {detail:{id, type, message}}));
+      document.dispatchEvent(new CustomEvent('toast:shown', {detail:{id, type, title, message}}));
       return id;
     }
 

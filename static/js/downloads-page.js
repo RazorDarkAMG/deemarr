@@ -95,10 +95,31 @@
     }
 
     const showDetails = isActive || (status === 'error' && Boolean(state.error));
-    if (emptyEl) emptyEl.hidden = showDetails;
+    if (emptyEl) {
+      emptyEl.hidden = showDetails;
+      if (!showDetails) {
+        if (state.last_completed_at) {
+          const tsStr = formatDateTime(state.last_completed_at);
+          const dlCount = Number(state.last_downloaded_count || 0);
+          emptyEl.textContent = dlCount > 0
+            ? tr('downloads.last_check_downloaded', 'Last check: {time} — {count} release(s) downloaded', { time: tsStr, count: dlCount })
+            : tr('downloads.last_check_none', 'Last check: {time} — no new releases found', { time: tsStr });
+        } else {
+          emptyEl.textContent = tr('downloads.idle_message', 'No Deemon task is currently running.');
+        }
+      }
+    }
     if (detailsEl) detailsEl.hidden = !showDetails;
 
-    if (!showDetails) return;
+    if (!showDetails) {
+      if (progressWrapEl) progressWrapEl.hidden = true;
+      if (progressFillEl) {
+        progressFillEl.classList.remove('indeterminate');
+        progressFillEl.style.width = '0%';
+      }
+      if (progressPctEl) progressPctEl.textContent = '';
+      return;
+    }
 
     if (itemEl) {
       if (state.artist && state.title) {
@@ -168,12 +189,16 @@
 
     if (historyBodyEl) {
       historyBodyEl.innerHTML = list.map(entry => {
-        const ok = (entry.status || 'ok') === 'ok';
-        const badgeClass = ok ? 'dl-status-badge--ok' : 'dl-status-badge--error';
-        const badgeText = ok
+        const st = entry.status || 'ok';
+        const isOk = st === 'ok';
+        const isInfo = st === 'info';
+        const badgeClass = isOk
+          ? 'dl-status-badge--ok'
+          : (isInfo ? 'dl-status-badge--info' : 'dl-status-badge--error');
+        const badgeText = isOk
           ? tr('downloads.badge_ok', 'Success')
-          : tr('downloads.badge_error', 'Failed');
-        const errHtml = !ok && entry.error
+          : (isInfo ? tr('downloads.badge_info', 'No changes') : tr('downloads.badge_error', 'Failed'));
+        const errHtml = (!isOk && !isInfo && entry.error)
           ? `<div class="dl-error-detail">${escHtml(entry.error)}</div>`
           : '';
         return `

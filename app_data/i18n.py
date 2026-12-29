@@ -118,8 +118,13 @@ JS_KEYS = (
     "downloads.status_downloading",
     "downloads.status_error",
     "downloads.tracks_downloaded",
+    "downloads.idle_message",
+    "downloads.last_check_none",
+    "downloads.last_check_downloaded",
     "downloads.badge_ok",
+    "downloads.badge_info",
     "downloads.badge_error",
+    "notifications_ui.empty",
 )
 
 
