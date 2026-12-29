@@ -503,6 +503,23 @@ def append_downloads_history(entries):
             print(f"[monitoring] Failed to persist {DOWNLOADS_HISTORY_PATH}: {e}")
 
 
+def clear_downloads_history():
+    """Clear /data/downloads_history.json atomically by writing an empty list."""
+    with _ACTIVITY_LOCK:
+        try:
+            parent = os.path.dirname(DOWNLOADS_HISTORY_PATH)
+            if parent:
+                os.makedirs(parent, exist_ok=True)
+            tmp_path = f"{DOWNLOADS_HISTORY_PATH}.tmp"
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                json.dump([], f)
+            os.replace(tmp_path, DOWNLOADS_HISTORY_PATH)
+            return True
+        except Exception as e:
+            print(f"[monitoring] Failed to clear {DOWNLOADS_HISTORY_PATH}: {e}")
+            return False
+
+
 def is_deemon_activity_active():
     """Return True if a Deemon activity job is currently marked active."""
     with _ACTIVITY_LOCK:

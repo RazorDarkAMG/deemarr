@@ -52,7 +52,12 @@
   <section class="downloads-card" id="downloadsHistoryCard">
     <div class="downloads-card-header">
       <h2 class="downloads-card-title">{{ t('downloads.recent_history') }}</h2>
-      <span class="downloads-count-pill" id="downloadsHistoryCount">0</span>
+      <div class="downloads-history-header-right">
+        <span class="downloads-count-pill" id="downloadsHistoryCount">0</span>
+        <button type="button" id="downloadsClearHistoryBtn" class="downloads-clear-btn">
+          {{ t('downloads.clear_history') }}
+        </button>
+      </div>
     </div>
 
     <div class="downloads-history-empty" id="downloadsHistoryEmpty" hidden>

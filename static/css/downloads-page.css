@@ -197,6 +197,12 @@
   word-break: break-word;
 }
 
+.downloads-history-header-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .downloads-count-pill {
   padding: 2px 10px;
   border-radius: 999px;
@@ -204,6 +210,29 @@
   color: var(--text-secondary, #a1a1aa);
   font-size: 0.82rem;
   font-weight: 600;
+}
+
+.downloads-clear-btn {
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  color: var(--text-secondary, #b4b4be);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.downloads-clear-btn:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
+}
+
+.downloads-clear-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .downloads-table-wrap {

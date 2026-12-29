@@ -17,6 +17,8 @@
   "downloads.last_check_downloaded": "Last check: {time} — {count} release(s) downloaded",
   "downloads.tracks_downloaded": "{count} track(s) downloaded",
   "downloads.history_empty": "No Deemon downloads or events recorded yet.",
+  "downloads.clear_history": "Clear",
+  "downloads.history_cleared": "History cleared",
   "downloads.col_date": "Date",
   "downloads.col_artist": "Artist",
   "downloads.col_release": "Release",

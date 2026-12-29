@@ -58,7 +58,7 @@ from app_data import (
     apply_deemon_cron_schedule, get_cron_status, start_deemon_refresh_async,
     detect_deemon_arl_error, analyze_deemon_output,
     load_last_deemon_status, save_last_deemon_status, dismiss_last_deemon_status,
-    get_downloads_status,
+    get_downloads_status, clear_downloads_history,
     # Auth
     User, verify_user_credentials, client_ip, check_ip_access,
     # Notifications
@@ -1346,6 +1346,16 @@ def api_downloads_status():
         limit = 50
     limit = max(1, min(200, limit))
     return jsonify(get_downloads_status(limit=limit))
+
+
+@app.route("/api/downloads/history/clear", methods=["POST"])
+@login_required
+def api_downloads_history_clear():
+    """Clear recent Deemon downloads history in /data/downloads_history.json."""
+    ok = clear_downloads_history()
+    if not ok:
+        return jsonify({"status": "error", "ok": False, "error": "Failed to clear history"}), 500
+    return jsonify({"status": "ok", "ok": True})
 
 @app.route("/genres")
 @app.route("/discover")

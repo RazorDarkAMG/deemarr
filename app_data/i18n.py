@@ -124,6 +124,7 @@ JS_KEYS = (
     "downloads.badge_ok",
     "downloads.badge_info",
     "downloads.badge_error",
+    "downloads.history_cleared",
     "notifications_ui.empty",
 )
 

@@ -27,6 +27,7 @@
 
   const refreshBtn = document.getElementById('downloadsRefreshBtn');
   const checkNowBtn = document.getElementById('downloadsCheckNowBtn');
+  const clearHistoryBtn = document.getElementById('downloadsClearHistoryBtn');
 
   function tr(key, fallback, vars) {
     let text = (window.I18N && window.I18N[key]) || fallback || key;
@@ -184,6 +185,7 @@
   function renderHistory(items) {
     const list = Array.isArray(items) ? items : [];
     if (historyCountEl) historyCountEl.textContent = String(list.length);
+    if (clearHistoryBtn) clearHistoryBtn.disabled = list.length === 0;
 
     if (list.length === 0) {
       if (historyEmptyEl) historyEmptyEl.hidden = false;
@@ -265,6 +267,30 @@
 
   if (refreshBtn) {
     refreshBtn.addEventListener('click', () => fetchDownloadsStatus(true));
+  }
+
+  if (clearHistoryBtn) {
+    clearHistoryBtn.addEventListener('click', async () => {
+      clearHistoryBtn.disabled = true;
+      try {
+        const res = await fetch('/api/downloads/history/clear', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'X-CSRFToken': typeof csrftoken === 'function' ? csrftoken() : '' }
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && (data.status === 'ok' || data.ok)) {
+          renderHistory([]);
+          if (window.toast) toast.success(tr('downloads.history_cleared', 'History cleared'));
+        } else {
+          if (window.toast) toast.error((data && data.error) || tr('monitoring.error_occurred', 'An error occurred'));
+          fetchDownloadsStatus(false);
+        }
+      } catch (e) {
+        if (window.toast) toast.error((e && e.message) || tr('monitoring.error_occurred', 'An error occurred'));
+        fetchDownloadsStatus(false);
+      }
+    });
   }
 
   if (checkNowBtn) {
