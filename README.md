@@ -58,8 +58,9 @@ services:
       - ./data:/data
       - ./logs:/logs
       - /path/to/music:/music
-      # Optional: share Deemix ARL automatically (read-only)
+      # Optional: share Deemix ARL and download/naming config automatically (read-only)
       - ./deemix-config/login.json:/deemix-config/login.json:ro
+      - ./deemix-config/config.json:/deemix-config/config.json:ro
     restart: unless-stopped
 
   deemix:
@@ -89,6 +90,7 @@ services:
 | `./logs:/logs` | Persistent volume for Deemon and application logs (`/logs/deemon.log`) | `/logs` |
 | `/path/to/music:/music` | Host music library directory shared with `deemix` | `/music` |
 | `./deemix-config/login.json:/deemix-config/login.json:ro` | Optional read-only mount to auto-detect the Deezer ARL from Deemix (priority: `DEEZER_ARL` env → UI → `login.json`) | `/deemix-config/login.json` |
+| `./deemix-config/config.json:/deemix-config/config.json:ro` | Optional read-only mount using your Deemix `config.json` as the single source of truth for folder structure, file naming, bitrate, and download settings (never modified; `downloadLocation` is automatically forced to `/music` internally) | `/deemix-config/config.json` |
 
 ### First Launch
 

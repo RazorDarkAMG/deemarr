@@ -25,7 +25,7 @@ from app_data import (
     # Config
     load_cfg, save_cfg, config_exists, create_initial_config, ensure_security_defaults,
     ensure_deemon_paths, get_or_create_secret_key,
-    resolve_deezer_arl, get_effective_deezer_arl, sync_deemon_config,
+    resolve_deezer_arl, get_effective_deezer_arl, sync_deemix_config_file, sync_deemon_config,
     log_deemon_config_debug,
     normalize_monitoring_releases,
     # Cache
@@ -87,6 +87,7 @@ from app_data.album import download_playlist_as_album_enhanced
 # Flask App Setup
 app = Flask(__name__)
 ensure_deemon_paths()
+sync_deemix_config_file()
 app.config['SECRET_KEY'] = get_or_create_secret_key()
 app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE='Lax')
 

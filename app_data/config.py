@@ -421,7 +421,9 @@ def _build_deemon_deemix_block(cfg, effective_arl=None):
         effective_arl = get_effective_deezer_arl(cfg)
     # Default check_account_status to False unless explicitly enabled in Deemarr settings
     check_status = bool((cfg or {}).get("deemon_check_account_status", False))
-    existing.setdefault("path", "")
+    deemix_cfg_dir = os.path.join(DEEMON_XDG_HOME, "deemix")
+    if not existing.get("path"):
+        existing["path"] = deemix_cfg_dir
     existing["arl"] = effective_arl or ""
     existing["check_account_status"] = check_status
     existing.setdefault("halt_download_on_error", False)
@@ -455,17 +457,89 @@ def _sync_single_deemon_config_file(path, desired_deemix, desired_global):
             json.dump(alt_data, f, indent=2)
 
 
+def _resolve_mounted_deemix_config_path():
+    """Return path to read-only mounted /deemix-config/config.json if present."""
+    src_base = (os.environ.get("DEEMIX_CONFIG_PATH") or DEEMIX_CONFIG_PATH or "/deemix-config").strip()
+    if src_base.endswith("config.json"):
+        candidates = [src_base]
+    elif src_base.endswith(".json"):
+        candidates = [os.path.join(os.path.dirname(src_base), "config.json")]
+    else:
+        candidates = [os.path.join(src_base, "config.json")]
+    for path in candidates:
+        if path and os.path.isfile(path):
+            return path
+    return ""
+
+
+def sync_deemix_config_file(xdg_home=None, download_location=None):
+    """
+    Read-only sync of mounted /deemix-config/config.json as the single source of truth
+    for folder structure, file naming, bitrate, and deemix download settings.
+    Never modifies the mounted source file; writes an internal copy to
+    <XDG_CONFIG_HOME>/deemix/config.json with downloadLocation forced to /music.
+    Returns the internal config.json path if synced, else "".
+    """
+    src_cfg = _resolve_mounted_deemix_config_path()
+    if not src_cfg:
+        return ""
+
+    target_xdg = (xdg_home or "").strip() or get_deemon_xdg_config_home()
+    if not target_xdg:
+        return ""
+
+    deemix_dir = os.path.join(target_xdg, "deemix")
+    target_cfg = os.path.join(deemix_dir, "config.json")
+    forced_location = (download_location or "").strip() or DEFAULT_MUSIC_DIR
+
+    try:
+        with open(src_cfg, "r", encoding="utf-8") as sf:
+            loaded = json.load(sf)
+        if not isinstance(loaded, dict):
+            return ""
+    except Exception as e:
+        print(f"[deemix-config] Warning reading mounted {src_cfg}: {e}")
+        return ""
+
+    merged = dict(loaded)
+    merged["downloadLocation"] = forced_location
+
+    try:
+        os.makedirs(deemix_dir, exist_ok=True)
+        existing = None
+        if os.path.isfile(target_cfg):
+            try:
+                with open(target_cfg, "r", encoding="utf-8") as df:
+                    existing = json.load(df)
+            except Exception:
+                existing = None
+        if existing != merged:
+            tmp_path = f"{target_cfg}.tmp"
+            with open(tmp_path, "w", encoding="utf-8") as df:
+                json.dump(merged, df, indent=2, ensure_ascii=False)
+            os.replace(tmp_path, target_cfg)
+            print(
+                f"[deemix-config] Synced mounted {src_cfg} -> {target_cfg} "
+                f"(downloadLocation={forced_location})"
+            )
+        return target_cfg
+    except OSError as e:
+        print(f"[deemix-config] Warning writing {target_cfg}: {e}")
+        return ""
+
+
 def sync_deemix_arl_file(effective_arl, xdg_home=None):
     """
     Ensure <XDG_CONFIG_HOME>/deemix/.arl contains the active Deezer ARL (0600) so
     non-interactive `deemix` CLI invocations never prompt via Click ('Paste here your arl: Aborted!').
-    Also seeds <XDG_CONFIG_HOME>/deemix/config.json from /deemix-config/config.json if present and missing.
+    Also applies mounted /deemix-config/config.json (read-only) with downloadLocation=/music.
     """
-    arl_val = str(effective_arl or "").strip()
-    if not arl_val:
-        return ""
     target_xdg = (xdg_home or "").strip() or get_deemon_xdg_config_home()
-    if not target_xdg:
+    if target_xdg:
+        sync_deemix_config_file(xdg_home=target_xdg)
+
+    arl_val = str(effective_arl or "").strip()
+    if not arl_val or not target_xdg:
         return ""
     deemix_dir = os.path.join(target_xdg, "deemix")
     arl_file = os.path.join(deemix_dir, ".arl")
@@ -488,19 +562,6 @@ def sync_deemix_arl_file(effective_arl, xdg_home=None):
                 os.chmod(arl_file, 0o600)
             except OSError:
                 pass
-        # Seed deemix config.json from read-only /deemix-config if user mounted it
-        target_deemix_cfg = os.path.join(deemix_dir, "config.json")
-        if not os.path.exists(target_deemix_cfg):
-            src_dir = (os.environ.get("DEEMIX_CONFIG_PATH") or DEEMIX_CONFIG_PATH or "/deemix-config").strip()
-            src_cfg = src_dir if src_dir.endswith("config.json") else os.path.join(src_dir, "config.json")
-            if os.path.isfile(src_cfg):
-                try:
-                    with open(src_cfg, "r", encoding="utf-8") as sf:
-                        raw_cfg = sf.read()
-                    with open(target_deemix_cfg, "w", encoding="utf-8") as df:
-                        df.write(raw_cfg)
-                except OSError:
-                    pass
     except OSError as e:
         print(f"[deemix-config] Warning syncing {arl_file}: {e}")
     return arl_file
@@ -573,7 +634,8 @@ def sync_deemon_config(cfg=None, record_type_override=None):
         except Exception as e:
             print(f"[config] sync_deemon_config warning ({alt_cfg_path}): {e}")
 
-    # 2b. Keep <XDG_CONFIG_HOME>/deemix/.arl synced so `deemix` CLI never aborts with an interactive prompt
+    # 2b. Always sync mounted /deemix-config/config.json (read-only) + <XDG_CONFIG_HOME>/deemix/.arl
+    sync_deemix_config_file()
     if arl:
         sync_deemix_arl_file(arl)
 

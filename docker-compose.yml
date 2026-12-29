@@ -11,8 +11,9 @@ services:
       - ./data:/data
       - ./logs:/logs
       - /path/to/music:/music
-      # Optional: share Deemix ARL automatically (read-only)
+      # Optional: share Deemix ARL and download/naming config automatically (read-only)
       - ./deemix-config/login.json:/deemix-config/login.json:ro
+      - ./deemix-config/config.json:/deemix-config/config.json:ro
     restart: unless-stopped
 
   deemix:
