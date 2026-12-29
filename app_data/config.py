@@ -406,11 +406,66 @@ def compute_deemon_record_types(raw):
     return selected or ["album"]
 
 
+_DEEMIX_BITRATE_TO_DEEMON = {
+    "9": "FLAC",
+    "flac": "FLAC",
+    "3": "320",
+    "320": "320",
+    "mp3_320": "320",
+    "1": "128",
+    "128": "128",
+    "mp3_128": "128",
+}
+
+_DEEMIX_BITRATE_TO_CLI = {
+    "9": "flac",
+    "flac": "flac",
+    "3": "320",
+    "320": "320",
+    "mp3_320": "320",
+    "1": "128",
+    "128": "128",
+    "mp3_128": "128",
+}
+
+
+def get_deemix_configured_bitrate(xdg_home=None):
+    """
+    Read maxBitrate from the synced Deemix config.json (or mounted /deemix-config/config.json).
+    Returns (cli_bitrate, deemon_bitrate) e.g. ('flac', 'FLAC') or ('', '') if unset.
+    """
+    candidates = []
+    target_xdg = (xdg_home or "").strip() or get_deemon_xdg_config_home()
+    if target_xdg:
+        candidates.append(os.path.join(target_xdg, "deemix", "config.json"))
+    mounted = _resolve_mounted_deemix_config_path()
+    if mounted:
+        candidates.append(mounted)
+    for path in candidates:
+        if not path or not os.path.isfile(path):
+            continue
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            if isinstance(data, dict) and data.get("maxBitrate") is not None:
+                raw = str(data.get("maxBitrate")).strip().lower()
+                cli_br = _DEEMIX_BITRATE_TO_CLI.get(raw, "")
+                deemon_br = _DEEMIX_BITRATE_TO_DEEMON.get(raw, "")
+                if cli_br or deemon_br:
+                    return cli_br, deemon_br
+        except Exception:
+            continue
+    return "", ""
+
+
 def _build_deemon_global_block(cfg, record_type_override=None):
     """Build/update the 'global' block expected by deemon CLI in /data/config.json."""
     existing = dict((cfg or {}).get("global") or {})
     record_types = compute_deemon_record_types((cfg or {}).get("monitoring_releases"))
     existing["record_type"] = record_type_override or record_types[0]
+    _, deemon_br = get_deemix_configured_bitrate()
+    if deemon_br:
+        existing["bitrate"] = deemon_br
     return existing
 
 

@@ -734,6 +734,17 @@ def find_missing_monitored_releases(cfg=None, lib_idx=None):
                     continue
                 seen_album_ids.add(alb_id)
                 title = str(rel.get("title") or "").strip() or f"Album {alb_id}"
+                cover_url = (
+                    rel.get("cover_medium")
+                    or rel.get("cover_big")
+                    or rel.get("cover")
+                    or rel.get("cover_xl")
+                    or ""
+                )
+                try:
+                    nb_tracks = int(rel.get("nb_tracks") or 0)
+                except (TypeError, ValueError):
+                    nb_tracks = 0
                 missing.append({
                     "artist_id": aid,
                     "artist": artist_name,
@@ -741,6 +752,8 @@ def find_missing_monitored_releases(cfg=None, lib_idx=None):
                     "title": title,
                     "record_type": rtype,
                     "release_date": str(rel.get("release_date") or ""),
+                    "cover_url": str(cover_url).strip(),
+                    "nb_tracks": nb_tracks,
                     "url": f"https://www.deezer.com/album/{alb_id}",
                 })
 
@@ -1098,11 +1111,19 @@ def run_deemon_refresh_job(cfg=None):
                     downloaded_count=len(downloaded_releases),
                 )
                 rel_start_ts = datetime.now(timezone.utc).timestamp()
+                streamed_tracks = {"count": 0}
+
+                def _on_rel_line(line):
+                    update_deemon_activity_from_line(line)
+                    low_ln = _ANSI_ESCAPE_RE.sub("", str(line or "")).lower()
+                    if "track downloaded." in low_ln:
+                        streamed_tracks["count"] += 1
+
                 c_dl, o_dl, e_dl = deemix_download(
                     rel["url"],
                     effective_arl,
                     cfg,
-                    on_line=update_deemon_activity_from_line,
+                    on_line=_on_rel_line,
                 )
                 if o_dl:
                     all_out.append(o_dl)
@@ -1126,6 +1147,7 @@ def run_deemon_refresh_job(cfg=None):
                         "timestamp": now_iso,
                         "artist": rel["artist"],
                         "title": rel["title"],
+                        "cover_url": rel.get("cover_url") or "",
                         "status": "error",
                         "error": err_detail,
                         "action": "sync missing releases",
@@ -1141,12 +1163,13 @@ def run_deemon_refresh_job(cfg=None):
                         "timestamp": now_iso,
                         "artist": rel["artist"],
                         "title": rel["title"],
+                        "cover_url": rel.get("cover_url") or "",
                         "status": "error",
                         "error": err_detail,
                         "action": "sync missing releases",
                     }])
                 else:
-                    rel_track_count = combined_dl_output.lower().count("track downloaded.")
+                    rel_track_count = streamed_tracks["count"] or int(rel.get("nb_tracks") or 0)
                     total_tracks_downloaded += rel_track_count
                     title_display = (
                         f"{rel['title']} ({rel_track_count} pistes)"
@@ -1159,6 +1182,7 @@ def run_deemon_refresh_job(cfg=None):
                         "timestamp": now_iso,
                         "artist": rel["artist"],
                         "title": title_display,
+                        "cover_url": rel.get("cover_url") or "",
                         "status": "ok",
                         "error": "",
                         "action": "sync missing releases",

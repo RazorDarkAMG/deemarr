@@ -8,17 +8,34 @@ import platform
 import subprocess
 import sys
 from datetime import datetime, timedelta
-from .constants import DOWNLOAD_LINE_RE, DATE_PREFIX_RE, DEFAULT_MUSIC_DIR
+from .constants import DOWNLOAD_LINE_RE, DATE_PREFIX_RE, DEFAULT_MUSIC_DIR, DEFAULT_TEMP_DIR
 
 
 def _deemon_env(extra=None, cfg=None):
-    """Build subprocess environment redirecting deemon CLI config/logs to /data and /logs and passing resolved ARL."""
+    """Build subprocess environment redirecting deemon/deemix config, temp, and logs to writable /data paths."""
     from .config import ensure_deemon_paths, get_deemon_xdg_config_home, get_effective_deezer_arl
     ensure_deemon_paths()
     env = os.environ.copy()
     xdg_home = get_deemon_xdg_config_home()
     if xdg_home:
         env["XDG_CONFIG_HOME"] = xdg_home
+
+    # Ensure TMPDIR/TEMP/TMP point to a writable /data/temp dir so deemix never hits
+    # PermissionError on shared /tmp/deemix-imgs/*.jpg under non-root UID/GID (e.g. 1000:100).
+    temp_dir = (
+        ((cfg or {}).get("paths", {}).get("temp_download_folder") or "").strip()
+        or DEFAULT_TEMP_DIR
+    )
+    try:
+        os.makedirs(temp_dir, exist_ok=True)
+        os.makedirs(os.path.join(temp_dir, "deemix-imgs"), exist_ok=True)
+        if os.access(temp_dir, os.W_OK | os.X_OK):
+            env["TMPDIR"] = temp_dir
+            env["TEMP"] = temp_dir
+            env["TMP"] = temp_dir
+    except OSError:
+        pass
+
     resolved_arl = get_effective_deezer_arl(cfg)
     if resolved_arl and not env.get("DEEZER_ARL"):
         env["DEEZER_ARL"] = resolved_arl
@@ -114,7 +131,12 @@ def run_cmd(command, env=None, live_echo=True, cwd=None, on_line=None):
 
 def deemix_download(url, arl, cfg, on_line=None):
     """Download content using deemix CLI non-interactively into the music library."""
-    from .config import get_effective_deezer_arl, sync_deemix_arl_file
+    from .config import (
+        get_effective_deezer_arl,
+        sync_deemix_arl_file,
+        sync_deemix_config_file,
+        get_deemix_configured_bitrate,
+    )
     deemix_cmd = (cfg.get("paths", {}).get("deemix_cmd") or "").strip()
     workdir = (cfg.get("paths", {}).get("deemon_workdir") or "").strip()
     music_dir = (
@@ -125,15 +147,23 @@ def deemix_download(url, arl, cfg, on_line=None):
     effective_arl = (arl or "").strip() or get_effective_deezer_arl(cfg)
     extra = {"DEEZER_ARL": effective_arl} if effective_arl else None
     run_env = _deemon_env(extra, cfg=cfg)
+    xdg_home = run_env.get("XDG_CONFIG_HOME")
+    sync_deemix_config_file(xdg_home=xdg_home, download_location=music_dir)
     if effective_arl:
-        sync_deemix_arl_file(effective_arl, xdg_home=run_env.get("XDG_CONFIG_HOME"))
+        sync_deemix_arl_file(effective_arl, xdg_home=xdg_home)
+
+    cli_bitrate, _ = get_deemix_configured_bitrate(xdg_home=xdg_home)
+    bitrate_flag = f" -b {shlex.quote(cli_bitrate)}" if cli_bitrate else ""
 
     quoted_url = shlex.quote(url)
     if deemix_cmd:
         has_path_flag = (" -p " in f" {deemix_cmd} ") or (" --path " in f" {deemix_cmd} ")
-        cmd = f'{deemix_cmd} {quoted_url}' if has_path_flag else f'{deemix_cmd} -p {shlex.quote(music_dir)} {quoted_url}'
+        has_br_flag = (" -b " in f" {deemix_cmd} ") or (" --bitrate " in f" {deemix_cmd} ")
+        path_part = "" if has_path_flag else f" -p {shlex.quote(music_dir)}"
+        br_part = "" if has_br_flag else bitrate_flag
+        cmd = f'{deemix_cmd}{path_part}{br_part} {quoted_url}'
     else:
-        cmd = f'deemix -p {shlex.quote(music_dir)} {quoted_url}'
+        cmd = f'deemix -p {shlex.quote(music_dir)}{bitrate_flag} {quoted_url}'
     return run_cmd(cmd, env=run_env, cwd=workdir if workdir else None, on_line=on_line)
 
 

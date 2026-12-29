@@ -211,11 +211,22 @@
         const errHtml = (!isOk && !isInfo && entry.error)
           ? `<div class="dl-error-detail">${escHtml(entry.error)}</div>`
           : '';
+        const coverHtml = entry.cover_url
+          ? `<img class="dl-release-cover" src="${escHtml(entry.cover_url)}" alt="" loading="lazy" />`
+          : '';
         return `
           <tr>
             <td class="dl-date-cell">${escHtml(formatDateTime(entry.timestamp))}</td>
             <td class="dl-artist-cell">${escHtml(entry.artist || '—')}</td>
-            <td class="dl-release-cell">${escHtml(entry.title || '—')}${errHtml}</td>
+            <td class="dl-release-cell">
+              <div class="dl-release-row">
+                ${coverHtml}
+                <div class="dl-release-text">
+                  <div>${escHtml(entry.title || '—')}</div>
+                  ${errHtml}
+                </div>
+              </div>
+            </td>
             <td><span class="dl-status-badge ${badgeClass}">${escHtml(badgeText)}</span></td>
           </tr>
         `;
