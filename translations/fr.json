@@ -277,6 +277,8 @@
   "artist.rescan_error": "Impossible d'actualiser la bibliothèque de l'artiste",
   "album.already_in_library": "Déjà dans la bibliothèque",
   "album.download_album": "Télécharger l'album",
+  "album.redownload": "Retélécharger",
+  "album.back": "Retour",
   "album.tracks": "Pistes",
   "library.albums": "Albums",
   "library.tracks": "Pistes",

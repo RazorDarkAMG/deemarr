@@ -277,6 +277,8 @@
   "artist.rescan_error": "Failed to refresh artist library",
   "album.already_in_library": "Already in library",
   "album.download_album": "Download Album",
+  "album.redownload": "Re-download",
+  "album.back": "Back",
   "album.tracks": "Tracks",
   "library.albums": "Albums",
   "library.tracks": "Tracks",

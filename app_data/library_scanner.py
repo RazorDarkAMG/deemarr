@@ -791,10 +791,62 @@ def _find_artist_entry(idx, artist_name="", artist_id=None):
     return None
 
 
-def is_album_in_library(artist_name, album_title, index=None, artist_id=None):
-    """Check whether (artist_name, album_title) exists in the local library index."""
+_ALBUM_CONNECTOR_RE = re.compile(r"\b(and|et)\b", re.IGNORECASE)
+_ALBUM_QUALITY_SUFFIX_RE = re.compile(
+    r"\b(flac|mp3|320|320kbps|24bit|16bit|web|cd|explicit|clean)\b",
+    re.IGNORECASE,
+)
+_LEADING_YEAR_RE = re.compile(r"^\s*(?:19|20)\d{2}\s+")
+_TRAILING_YEAR_RE = re.compile(r"\s+(?:19|20)\d{2}\s*$")
+
+
+def _album_match_variants(title, artist_name=""):
+    """
+    Build harmonized normalized variants of an album title (handling case, accents,
+    '&' / 'and' / 'et', punctuation '.' / ',' / '-', multiple spaces, and folder-style
+    prefixes/suffixes like 'Alonzo - 2021 - Capo Dei Capi Vol. II & III - FLAC').
+    """
+    raw = str(title or "").strip()
+    if not raw:
+        return set()
+
+    # Variant 1: standard normalize_name
+    base = normalize_name(raw)
+    # Variant 2: replace & / + with ' and ' before stripping punctuation
+    amp_as_and = normalize_name(raw.replace("&", " and ").replace("+", " and "))
+    # Variant 3: remove standalone 'and' / 'et' connectors as well
+    no_conn = _SPACE_RE.sub(" ", _ALBUM_CONNECTOR_RE.sub(" ", amp_as_and)).strip()
+
+    variants = {v for v in (base, amp_as_and, no_conn) if v}
+
+    # Strip optional folder-derived noise (leading artist name, year, trailing FLAC/MP3/etc.)
+    norm_artist = normalize_name(artist_name)
+    for v in list(variants):
+        cleaned = v
+        if norm_artist and cleaned.startswith(norm_artist + " "):
+            cleaned = cleaned[len(norm_artist):].strip()
+        cleaned = _LEADING_YEAR_RE.sub("", cleaned).strip()
+        cleaned = _TRAILING_YEAR_RE.sub("", cleaned).strip()
+        cleaned = _SPACE_RE.sub(" ", _ALBUM_QUALITY_SUFFIX_RE.sub(" ", cleaned)).strip()
+        cleaned = _TRAILING_YEAR_RE.sub("", cleaned).strip()
+        if cleaned:
+            variants.add(cleaned)
+            cleaned_no_conn = _SPACE_RE.sub(" ", _ALBUM_CONNECTOR_RE.sub(" ", cleaned)).strip()
+            if cleaned_no_conn:
+                variants.add(cleaned_no_conn)
+
+    return variants
+
+
+def is_album_in_library(artist_name, album_title, index=None, artist_id=None, tracks=None):
+    """
+    Check whether (artist_name, album_title) exists in the local library index.
+    Uses harmonized album title matching (case, accents, '&'/'and', punctuation,
+    folder-style artist/year/FLAC prefixes/suffixes) and, when `tracks` are provided,
+    also considers the album present if the majority/all of its tracks exist locally.
+    """
     norm_album = normalize_name(album_title)
-    if not norm_album:
+    if not norm_album and not tracks:
         return False
 
     idx = index if index is not None else load_library_index()
@@ -802,7 +854,49 @@ def is_album_in_library(artist_name, album_title, index=None, artist_id=None):
     if not artist_entry:
         return False
 
-    return norm_album in (artist_entry.get("albums") or {})
+    albums = artist_entry.get("albums") or {}
+    if norm_album and norm_album in albums:
+        return True
+
+    # Harmonized comparison against all local album keys & titles for this artist
+    target_variants = _album_match_variants(album_title, artist_name=artist_name)
+    if target_variants:
+        for local_key, local_entry in albums.items():
+            local_variants = _album_match_variants(local_key, artist_name=artist_name)
+            if isinstance(local_entry, dict) and local_entry.get("title"):
+                local_variants |= _album_match_variants(local_entry.get("title"), artist_name=artist_name)
+            if target_variants & local_variants:
+                return True
+            # Whole-word containment for folder-derived names (e.g. 'artist 2021 album flac')
+            for tv in target_variants:
+                if len(tv) < 6:
+                    continue
+                for lv in local_variants:
+                    if len(lv) > len(tv) and (f" {tv} " in f" {lv} "):
+                        return True
+
+    # Track-majority fallback (when track list is available, e.g. on /album/<id>)
+    if tracks:
+        valid_tracks = [t for t in tracks if isinstance(t, dict) and (t.get("title") or "").strip()]
+        if valid_tracks:
+            owned = 0
+            for tr in valid_tracks:
+                if tr.get("in_library") is True:
+                    owned += 1
+                elif tr.get("in_library") is None:
+                    if is_track_in_library(
+                        artist_name,
+                        tr.get("title") or "",
+                        album_title=album_title,
+                        index=idx,
+                        artist_id=artist_id,
+                    ):
+                        owned += 1
+            total = len(valid_tracks)
+            if (total <= 2 and owned == total) or (total > 2 and (owned / total) >= 0.5):
+                return True
+
+    return False
 
 
 def is_track_in_library(artist_name, track_title, album_title=None, index=None, artist_id=None):

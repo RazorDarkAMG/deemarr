@@ -37,6 +37,12 @@
   <div class="particles" id="particles"></div>
   <div class="album-backdrop" aria-hidden="true"></div>
 
+  <div class="album-top-nav">
+    <a class="album-back-btn" id="albumBackBtn" href="{{ url_for('artist_page', aid=meta.artist.id) if meta.artist and meta.artist.id else url_for('home') }}">
+      ← {{ t('album.back') }}
+    </a>
+  </div>
+
   <div class="album-head">
     <div class="album-cover-container">
       <div class="vinyl-backdrop"></div>
@@ -57,6 +63,13 @@
       <div class="album-actions">
         {% if album_in_library %}
         <span class="album-in-library-pill">✓ {{ t('album.already_in_library') }}</span>
+        <button class="btn album-redownload-btn"
+          data-deezer-url="https://www.deezer.com/album/{{ meta.id }}"
+          data-title="{{ meta.title }}"
+          data-type="album"
+          type="button">
+          {{ t('album.redownload') }}
+        </button>
         {% else %}
         <button class="btn btn-red" 
           data-deezer-url="https://www.deezer.com/album/{{ meta.id }}"
@@ -121,6 +134,20 @@
   {% endif %}
 </div>
 
+<script>
+(function() {
+  var backBtn = document.getElementById('albumBackBtn');
+  if (!backBtn) return;
+  backBtn.addEventListener('click', function(e) {
+    try {
+      if (document.referrer && new URL(document.referrer).origin === window.location.origin && window.history.length > 1) {
+        e.preventDefault();
+        window.history.back();
+      }
+    } catch (err) {}
+  });
+})();
+</script>
 <script defer src="{{ url_for('static', filename='js/album.js') }}"></script>
 
 {% endblock %}

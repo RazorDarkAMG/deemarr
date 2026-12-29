@@ -2063,9 +2063,15 @@ def album_page(aid):
     artist_name = artist_obj.get("name", "")
     artist_id = artist_obj.get("id")
     album_title = (meta or {}).get("title", "")
-    album_in_library = is_album_in_library(artist_name, album_title, index=lib_idx, artist_id=artist_id)
     tracks = ((meta or {}).get("tracks") or {}).get("data") or []
     annotate_tracks_with_library(artist_name, tracks, album_title=album_title, index=lib_idx, artist_id=artist_id)
+    album_in_library = is_album_in_library(
+        artist_name,
+        album_title,
+        index=lib_idx,
+        artist_id=artist_id,
+        tracks=tracks,
+    )
     return render_template("album.html", meta=meta, similar_albums=similar, album_in_library=album_in_library)
 
 @app.route("/playlist/<pid>")
