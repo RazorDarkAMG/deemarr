@@ -470,6 +470,116 @@ def _split_artist_title(label):
     return "", clean
 
 
+def _build_artist_name_to_id_map(existing_entries=None):
+    """
+    Build a case-insensitive / normalized lookup map {artist_name_key: artist_id}
+    from local caches (artist_names_cache.json, artist_overrides.json,
+    library_index.json, artists.csv, and existing history entries).
+    """
+    from .library_scanner import normalize_name, load_library_index, load_artist_overrides
+
+    lookup = {}
+
+    def _register(name, aid):
+        sid = str(aid or "").strip()
+        sname = str(name or "").strip()
+        if not sid or not sname or sname.lower() == "deemon":
+            return
+        low = sname.lower()
+        norm = normalize_name(sname)
+        if low and low not in lookup:
+            lookup[low] = sid
+        if norm and norm not in lookup:
+            lookup[norm] = sid
+
+    # 1. Existing history entries that already carry artist_id
+    for entry in (existing_entries or []):
+        if isinstance(entry, dict) and entry.get("artist_id") and entry.get("artist"):
+            _register(entry.get("artist"), entry.get("artist_id"))
+
+    # 2. Manual overrides (/data/artist_overrides.json)
+    try:
+        for norm_name, did in (load_artist_overrides() or {}).items():
+            _register(norm_name, did)
+    except Exception:
+        pass
+
+    # 3. /data/artist_names_cache.json (id -> name or id -> {name: ...})
+    cache_file = os.path.join(DATA_DIR, "artist_names_cache.json")
+    if os.path.isfile(cache_file):
+        try:
+            with open(cache_file, "r", encoding="utf-8") as f:
+                raw_cache = json.load(f)
+            if isinstance(raw_cache, dict):
+                for aid, val in raw_cache.items():
+                    if isinstance(val, dict):
+                        _register(val.get("name"), aid)
+                    elif isinstance(val, str):
+                        _register(val, aid)
+        except Exception:
+            pass
+
+    # 4. /data/library_index.json (artists -> {name, deezer_id})
+    try:
+        lib_idx = load_library_index()
+        for norm_name, art in ((lib_idx or {}).get("artists") or {}).items():
+            if not isinstance(art, dict):
+                continue
+            did = str(art.get("deezer_id") or "").strip()
+            if did:
+                _register(art.get("name") or norm_name, did)
+                _register(norm_name, did)
+    except Exception:
+        pass
+
+    # 5. /data/artists.csv (optional CSV with id,name)
+    csv_file = os.path.join(DATA_DIR, "artists.csv")
+    if os.path.isfile(csv_file):
+        try:
+            import csv as _csv
+            with open(csv_file, "r", encoding="utf-8") as f:
+                for row in _csv.DictReader(f):
+                    _register(row.get("name"), row.get("id"))
+        except Exception:
+            pass
+
+    return lookup
+
+
+def _enrich_history_with_artist_ids(entries):
+    """Resolve missing artist_id on legacy history entries using local caches (in-place on copies)."""
+    if not entries:
+        return entries
+    needs_lookup = any(
+        isinstance(e, dict)
+        and not str(e.get("artist_id") or "").strip()
+        and str(e.get("artist") or "").strip().lower() not in ("", "deemon")
+        for e in entries
+    )
+    if not needs_lookup:
+        return entries
+
+    from .library_scanner import normalize_name
+    lookup = _build_artist_name_to_id_map(existing_entries=entries)
+    if not lookup:
+        return entries
+
+    enriched = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            enriched.append(entry)
+            continue
+        item = dict(entry)
+        if not str(item.get("artist_id") or "").strip():
+            aname = str(item.get("artist") or "").strip()
+            if aname and aname.lower() != "deemon":
+                resolved = lookup.get(aname.lower()) or lookup.get(normalize_name(aname))
+                if resolved:
+                    item["artist_id"] = str(resolved)
+        enriched.append(item)
+    return enriched
+
+
 def load_downloads_history(limit=50):
     """Load persisted Deemon download activity entries from /data/downloads_history.json."""
     if not os.path.exists(DOWNLOADS_HISTORY_PATH):
@@ -478,7 +588,8 @@ def load_downloads_history(limit=50):
         with open(DOWNLOADS_HISTORY_PATH, "r", encoding="utf-8") as f:
             data = json.load(f)
         if isinstance(data, list):
-            return data[:max(1, int(limit))] if limit else data
+            sliced = data[:max(1, int(limit))] if limit else data
+            return _enrich_history_with_artist_ids(sliced)
     except Exception as e:
         print(f"[monitoring] Failed to read {DOWNLOADS_HISTORY_PATH}: {e}")
     return []

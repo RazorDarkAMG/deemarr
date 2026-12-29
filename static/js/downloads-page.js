@@ -217,12 +217,8 @@
         const artistName = String(entry.artist || '').trim();
         const artistId = String(entry.artist_id || '').trim();
         let artistHtml = escHtml(artistName || '—');
-        if (artistName && artistName.toLowerCase() !== 'deemon') {
-          if (artistId) {
-            artistHtml = `<a class="dl-artist-link" href="/artist/${encodeURIComponent(artistId)}">${escHtml(artistName)}</a>`;
-          } else {
-            artistHtml = `<a class="dl-artist-link" href="/search?q=${encodeURIComponent(artistName)}">${escHtml(artistName)}</a>`;
-          }
+        if (artistName && artistName.toLowerCase() !== 'deemon' && artistId) {
+          artistHtml = `<a class="dl-artist-link" href="/artist/${encodeURIComponent(artistId)}">${escHtml(artistName)}</a>`;
         }
         return `
           <tr>
