@@ -94,6 +94,16 @@ from .notifications import (
     notify_event,
     send_test_notification,
 )
+from .metadata_rules import (
+    get_global_force_album_artist,
+    set_global_force_album_artist,
+    get_artist_metadata_rule,
+    save_artist_metadata_rule,
+    apply_tags_to_file,
+    apply_rules_to_artist_files,
+    apply_rules_after_download,
+    collect_library_genres,
+)
 from .upload import (
     is_allowed_file,
     is_lrc_file,
@@ -213,6 +223,16 @@ __all__ = [
     'save_notifications_config',
     'notify_event',
     'send_test_notification',
+
+    # Metadata Rules
+    'get_global_force_album_artist',
+    'set_global_force_album_artist',
+    'get_artist_metadata_rule',
+    'save_artist_metadata_rule',
+    'apply_tags_to_file',
+    'apply_rules_to_artist_files',
+    'apply_rules_after_download',
+    'collect_library_genres',
     
     # Upload
     'is_allowed_file',

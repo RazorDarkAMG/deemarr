@@ -309,6 +309,26 @@
           {{ t('settings.scan_library') }}
         </button>
       </div>
+
+      <div class="settings-section">
+        <h2>{{ t('settings.library_metadata_title') }}</h2>
+        <form method="post" class="settings-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="__action" value="save-library">
+
+          <div class="form-group">
+            <label class="checkbox-label">
+              <input type="checkbox" name="force_album_artist_on_download" value="true"
+                     {% if force_album_artist_on_download is not defined or force_album_artist_on_download %}checked{% endif %}>
+              <span class="checkmark"></span>
+              {{ t('settings.force_album_artist_label') }}
+            </label>
+            <small class="form-help">{{ t('settings.force_album_artist_help') }}</small>
+          </div>
+
+          <button type="submit" class="btn btn-primary">{{ t('settings.save_library') }}</button>
+        </form>
+      </div>
     </div>
 
     <!-- ARL Settings -->

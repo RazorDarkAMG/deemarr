@@ -55,6 +55,11 @@ from app_data import (
     # Notifications
     load_notifications_config, save_notifications_config,
     notify_event, send_test_notification,
+    # Metadata Rules
+    get_global_force_album_artist, set_global_force_album_artist,
+    get_artist_metadata_rule, save_artist_metadata_rule,
+    apply_rules_to_artist_files, apply_rules_after_download,
+    collect_library_genres,
     # Upload
     is_allowed_file, process_lrc_file, save_lrc_to_final_location, get_lrc_file_for_music,
     read_mp3_tags, write_audio_tags, embed_album_cover, move_file_to_library,
@@ -799,6 +804,7 @@ def save_tags():
             except Exception as cleanup_error:
                 print(f"[upload] Warning: Failed to cleanup temp file {filepath}: {cleanup_error}")
             
+            apply_rules_after_download(artist_name=tags.get('artist'), target_paths=[destination], cfg=cfg)
             item_label = " - ".join(p for p in [tags.get('artist'), tags.get('title')] if p) or os.path.basename(destination)
             notify_event("import_complete", "Deemarr — Import completed", f"Local import saved: {item_label}")
             return jsonify({
@@ -883,6 +889,7 @@ def move_to_library():
             except Exception as cleanup_error:
                 print(f"[upload] Warning: Failed to cleanup temp file {filepath}: {cleanup_error}")
             
+            apply_rules_after_download(artist_name=tags.get('artist'), target_paths=[destination], cfg=cfg)
             item_label = " - ".join(p for p in [tags.get('artist'), tags.get('title')] if p) or os.path.basename(destination)
             notify_event("import_complete", "Deemarr — Import completed", f"Local file moved to library: {item_label}")
             return jsonify({
@@ -1544,6 +1551,11 @@ def settings():
                 except Exception as e:
                     print(f"[settings] Failed to update scheduler: {e}")
                     
+            elif action == "save-library":
+                force_aa = request.form.get("force_album_artist_on_download") == "true"
+                cfg.setdefault("library", {})["force_album_artist_on_download"] = force_aa
+                set_global_force_album_artist(force_aa)
+
             elif action == "save-security":
                 security = cfg.setdefault("security", {})
                 security["require_login"] = request.form.get("require_login") == "true"
@@ -1604,6 +1616,7 @@ def settings():
 
     _, arl_source = resolve_deezer_arl(cfg)
     notif_cfg = load_notifications_config()
+    force_album_artist_on_download = get_global_force_album_artist(cfg)
     return render_template(
         "settings.html",
         cfg=cfg,
@@ -1611,6 +1624,7 @@ def settings():
         error=err,
         arl_source=arl_source,
         notif_cfg=notif_cfg,
+        force_album_artist_on_download=force_album_artist_on_download,
         get_tag_library_requirements=get_tag_library_requirements,
     )
 
@@ -1642,6 +1656,51 @@ def api_notifications_test():
         return jsonify({"ok": all_ok, "results": results, "error": error_msg})
     except Exception as e:
         return jsonify({"ok": False, "error": str(e), "results": []}), 500
+
+
+@app.route("/api/artists/<path:artist_key>/metadata-rules", methods=["GET", "POST"])
+@login_required
+def api_artist_metadata_rules(artist_key):
+    """Read or save per-artist Genre & Album Artist metadata rules."""
+    cfg = load_cfg() if config_exists() else {}
+    if request.method == "GET":
+        artist_name = (request.args.get("artist_name") or "").strip()
+        rule = get_artist_metadata_rule(artist_key, artist_name=artist_name, cfg=cfg)
+        genres = collect_library_genres(cfg=cfg)
+        return jsonify({"ok": True, "rule": rule, "genres": genres})
+
+    try:
+        payload = request.get_json(silent=True) or {}
+        saved_rule = save_artist_metadata_rule(artist_key, payload)
+        return jsonify({"ok": True, "rule": saved_rule})
+    except ValueError as ve:
+        return jsonify({"ok": False, "error": str(ve)}), 400
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route("/api/artists/<path:artist_key>/apply-metadata-rules", methods=["POST"])
+@login_required
+def api_apply_artist_metadata_rules(artist_key):
+    """Batch-apply ALBUMARTIST and GENRE tags to local files of this artist in /music."""
+    try:
+        cfg = load_cfg() if config_exists() else {}
+        payload = request.get_json(silent=True) or {}
+        artist_name = (payload.get("artist_name") or "").strip()
+        rule_override = None
+        if any(k in payload for k in ("custom_genre", "force_album_artist", "custom_album_artist")):
+            # Persist the rule alongside applying so future downloads stay consistent
+            saved_rule = save_artist_metadata_rule(artist_key, payload)
+            rule_override = saved_rule
+        result = apply_rules_to_artist_files(
+            artist_key,
+            artist_name=artist_name,
+            rule_override=rule_override,
+            cfg=cfg,
+        )
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e), "modified": 0, "scanned": 0, "errors": [str(e)]}), 500
 
 @app.route("/secrets", methods=["GET", "POST"])
 @login_required
@@ -2157,13 +2216,18 @@ def api_download():
         return jsonify({"ok": False, "error": "Missing url"}), 400
 
     label = url
+    resolved_artist_name = ""
+    resolved_artist_id = None
     # Anti-duplicate check for Deezer albums against local library index
     if not force:
         m = re.search(r"deezer\.com/(?:[a-z]{2}/)?album/(\d+)", url)
         if m:
             try:
                 album_meta = deezer_get_album(m.group(1))
-                artist_name = ((album_meta or {}).get("artist") or {}).get("name", "")
+                artist_obj = (album_meta or {}).get("artist") or {}
+                artist_name = artist_obj.get("name", "")
+                resolved_artist_name = artist_name
+                resolved_artist_id = artist_obj.get("id")
                 album_title = (album_meta or {}).get("title", "")
                 if artist_name and album_title:
                     label = f"{artist_name} - {album_title}"
@@ -2178,9 +2242,20 @@ def api_download():
             except Exception as e:
                 print(f"[api_download] Library check warning: {e}")
 
+    m_art = re.search(r"deezer\.com/(?:[a-z]{2}/)?artist/(\d+)", url)
+    if m_art and not resolved_artist_id:
+        resolved_artist_id = m_art.group(1)
+
     cfg = load_cfg()
+    start_ts = time.time()
     code, out, err = deemix_download(url, get_effective_deezer_arl(cfg), cfg)
     if code == 0:
+        apply_rules_after_download(
+            artist_name=resolved_artist_name,
+            artist_id=resolved_artist_id,
+            since_ts=start_ts,
+            cfg=cfg,
+        )
         notify_event("import_complete", "Deemarr — Download completed", f"Downloaded: {label}")
     else:
         err_detail = (err or out or f"exit {code}").strip()[-200:]
@@ -2222,6 +2297,7 @@ def api_download_playlist_as_album():
         print(f"[api_download_playlist_as_album] Starting enhanced album download")
         print(f"[api_download_playlist_as_album] Album: '{album_name}' by '{artist_name}'")
         
+        start_ts = time.time()
         result = download_playlist_as_album_enhanced(
             playlist_url=playlist_url,
             album_name=album_name,
@@ -2240,6 +2316,7 @@ def api_download_playlist_as_album():
             )
             return jsonify(result), 400
 
+        apply_rules_after_download(artist_name=artist_name, since_ts=start_ts, cfg=load_cfg())
         notify_event(
             "import_complete",
             "Deemarr — Playlist imported",

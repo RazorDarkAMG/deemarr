@@ -105,9 +105,17 @@ def run_deemon_refresh_job(cfg=None):
         workdir = (cfg.get("paths", {}).get("deemon_workdir") or "").strip() or DATA_DIR
         os.makedirs(workdir, exist_ok=True)
 
+        start_ts = datetime.now(timezone.utc).timestamp()
         code, out, err = run_cmd("deemon refresh", live_echo=True, cwd=workdir)
         status = "ok" if code == 0 else "error"
         finished_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+        if code == 0:
+            try:
+                from .metadata_rules import apply_rules_after_download
+                apply_rules_after_download(since_ts=start_ts, cfg=cfg)
+            except Exception as e:
+                print(f"[cron] apply_rules_after_download warning: {e}")
 
         try:
             refresh_monitors_cache(cfg)
