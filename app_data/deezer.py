@@ -3,6 +3,7 @@ Deezer API integration for Deemon Remote application.
 """
 import re
 import random
+import unicodedata
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
@@ -153,6 +154,134 @@ def deezer_get_artist(artist_id):
         pass
     
     return meta, albums.get("data", []), top.get("data", []), similar
+
+
+_EDITION_WORD_PATTERN = (
+    r"(?:"
+    r"super\s+deluxe|deluxe|edition|version|explicit|clean|edited|uncensored|"
+    r"extended|expanded|bonus(?:\s+tracks?)?|with\s+bonus(?:\s+tracks?)?|"
+    r"avec\s+(?:titres?\s+)?bonus|re-?edition|re-?issue|repackaged?|collector'?s?|"
+    r"speciale?|limited|limitee|complete|standard|digital|original|album|single|"
+    r"nouvelle|new|tour|international|french|platinum|gold|ultimate|definitive|"
+    r"anniversary|remastered?|radio\s+edit|"
+    r"(?:19|20)\d{2}|\d{1,2}(?:st|nd|rd|th|e|eme)"
+    r")"
+)
+_EDITION_CONTENT_RE = re.compile(
+    rf"^\s*{_EDITION_WORD_PATTERN}(?:[\s\-/:,&+]+{_EDITION_WORD_PATTERN})*\s*$",
+    re.IGNORECASE,
+)
+_TRAILING_PAREN_RE = re.compile(r"\s*\(([^()]*)\)\s*$")
+_BRACKET_RE = re.compile(r"\[[^\]]*\]")
+_TRAILING_DASH_RE = re.compile(r"\s*[-–—:]\s*([^-–—:]+)\s*$")
+_RELEASE_PUNCT_RE = re.compile(r"[^\w\s]", re.UNICODE)
+_RELEASE_SPACE_RE = re.compile(r"\s+")
+
+
+def _strip_accents_lower(text):
+    decomposed = unicodedata.normalize("NFKD", str(text or ""))
+    no_accents = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return no_accents.lower()
+
+
+def normalize_release_title(title):
+    """
+    Normalize a release title for deduplication by stripping accents, casing,
+    punctuation, bracketed tags ([...]), and common edition/reissue suffixes.
+    """
+    raw_norm = _strip_accents_lower(title).strip()
+    if not raw_norm:
+        return ""
+
+    cleaned = _BRACKET_RE.sub(" ", raw_norm).strip()
+
+    # Iteratively strip trailing edition parentheticals and dash/colon suffixes
+    while True:
+        prev = cleaned
+
+        m_paren = _TRAILING_PAREN_RE.search(cleaned)
+        if m_paren and _EDITION_CONTENT_RE.match(m_paren.group(1)):
+            cleaned = cleaned[:m_paren.start()].strip()
+            continue
+
+        m_dash = _TRAILING_DASH_RE.search(cleaned)
+        if m_dash and _EDITION_CONTENT_RE.match(m_dash.group(1)):
+            cleaned = cleaned[:m_dash.start()].strip()
+            continue
+
+        if cleaned == prev:
+            break
+
+    cleaned = _RELEASE_PUNCT_RE.sub(" ", cleaned)
+    cleaned = _RELEASE_SPACE_RE.sub(" ", cleaned).strip()
+
+    if not cleaned:
+        fallback = _RELEASE_PUNCT_RE.sub(" ", raw_norm)
+        return _RELEASE_SPACE_RE.sub(" ", fallback).strip()
+    return cleaned
+
+
+def _safe_int(val, default=0):
+    try:
+        return int(val)
+    except (TypeError, ValueError):
+        return default
+
+
+def deduplicate_releases(releases):
+    """
+    Group duplicate releases sharing the same (record_type, normalized_title)
+    and keep a single best version per group.
+
+    Selection priority within each duplicate group:
+    1. Already present in the local library (`in_library == True`), unless a
+       fuller edition with strictly more tracks exists in the group.
+    2. Explicit edition (`explicit_lyrics == True`) over Clean.
+    3. Highest track count (`nb_tracks`) to prefer deluxe/reissue editions.
+    4. Most recent release date (`release_date`).
+    5. Largest Deezer ID as final tiebreaker.
+    """
+    if not releases:
+        return []
+
+    groups = {}
+    group_order = []
+
+    for rel in releases:
+        if not isinstance(rel, dict):
+            continue
+        rec_type = str(rel.get("record_type") or "album").strip().lower()
+        norm_title = normalize_release_title(rel.get("title") or "")
+        # If title is completely empty, key by ID so we never collapse untitled items
+        key = (rec_type, norm_title) if norm_title else (rec_type, f"__id_{rel.get('id')}")
+        if key not in groups:
+            groups[key] = []
+            group_order.append(key)
+        groups[key].append(rel)
+
+    deduped = []
+    for key in group_order:
+        candidates = groups[key]
+        if len(candidates) == 1:
+            deduped.append(candidates[0])
+            continue
+
+        max_tracks = max(_safe_int(r.get("nb_tracks"), 0) for r in candidates)
+
+        def _score(r):
+            nb_tracks = _safe_int(r.get("nb_tracks"), 0)
+            in_lib = bool(r.get("in_library"))
+            # Favor local library version unless a fuller reissue/deluxe exists
+            in_lib_preferred = 1 if (in_lib and nb_tracks >= max_tracks) else 0
+            explicit = 1 if bool(r.get("explicit_lyrics")) else 0
+            release_date = str(r.get("release_date") or "").strip()
+            rid = _safe_int(r.get("id"), 0)
+            return (in_lib_preferred, explicit, nb_tracks, release_date, rid)
+
+        best = max(candidates, key=_score)
+        deduped.append(best)
+
+    return deduped
 
 
 def get_similar_albums_for_album(meta, max_items=12):

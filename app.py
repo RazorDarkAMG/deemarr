@@ -33,7 +33,7 @@ from app_data import (
     # Deezer
     deezer_get_playlist, deezer_get_album, deezer_get_artist,
     deezer_genres, find_genre_by_name, get_similar_albums_for_album,
-    deezer_discover_recommended_artists,
+    deezer_discover_recommended_artists, deduplicate_releases,
     # YouTube
     get_youtube_metadata, download_youtube_with_tags, download_youtube_playlist,
     get_recent_youtube_downloads, clear_download_history,
@@ -1880,25 +1880,32 @@ def artist_page(aid):
     annotate_albums_with_library(artist_name, albums, index=lib_idx, artist_id=aid)
     annotate_tracks_with_library(artist_name, top, index=lib_idx, artist_id=aid)
 
-    # Sort discography strictly by release_date descending (newest on the far left)
-    # and split into 3 distinct sections matching follow options: Albums, EPs, Singles
-    sorted_releases = sorted(
-        albums or [],
-        key=lambda r: (str(r.get("release_date") or ""), int(r.get("id") or 0)),
-        reverse=True,
-    )
-    artist_albums = [
-        r for r in sorted_releases
+    # Split into 3 distinct sections matching follow options (Albums, EPs, Singles),
+    # deduplicate editions per section, then sort strictly by release_date descending
+    all_releases = albums or []
+    raw_albums = [
+        r for r in all_releases
         if str(r.get("record_type") or "album").strip().lower() not in ("ep", "single")
     ]
-    artist_eps = [
-        r for r in sorted_releases
+    raw_eps = [
+        r for r in all_releases
         if str(r.get("record_type") or "").strip().lower() == "ep"
     ]
-    artist_singles = [
-        r for r in sorted_releases
+    raw_singles = [
+        r for r in all_releases
         if str(r.get("record_type") or "").strip().lower() == "single"
     ]
+
+    def _sort_releases_desc(items):
+        return sorted(
+            items,
+            key=lambda r: (str(r.get("release_date") or ""), int(r.get("id") or 0)),
+            reverse=True,
+        )
+
+    artist_albums = _sort_releases_desc(deduplicate_releases(raw_albums))
+    artist_eps = _sort_releases_desc(deduplicate_releases(raw_eps))
+    artist_singles = _sort_releases_desc(deduplicate_releases(raw_singles))
     artist_lib_stats = get_artist_library_stats(artist_name, artist_id=aid, index=lib_idx)
     artist_lib_size = (
         format_bytes(artist_lib_stats["size_bytes"], lang=get_current_language(cfg))
@@ -2403,7 +2410,58 @@ def api_download():
 
     cfg = load_cfg()
     start_ts = time.time()
-    code, out, err = deemix_download(url, get_effective_deezer_arl(cfg), cfg)
+
+    # For full artist downloads, deduplicate editions (Clean/Explicit, Standard/Deluxe)
+    # before invoking deemix so duplicate releases aren't downloaded back-to-back.
+    if m_art:
+        artist_urls_to_download = []
+        try:
+            art_meta, art_releases, _, _ = deezer_get_artist(resolved_artist_id)
+            resolved_artist_name = (art_meta or {}).get("name", "") or resolved_artist_name
+            if resolved_artist_name:
+                label = resolved_artist_name
+            if art_releases:
+                lib_idx = load_library_index()
+                annotate_albums_with_library(
+                    resolved_artist_name, art_releases, index=lib_idx, artist_id=resolved_artist_id
+                )
+                deduped = deduplicate_releases(art_releases)
+                if not force:
+                    deduped = [r for r in deduped if not r.get("in_library")]
+                    if not deduped:
+                        return jsonify({
+                            "ok": True,
+                            "skipped": True,
+                            "in_library": True,
+                            "message": f"All releases by {label} are already in your local library.",
+                        })
+                artist_urls_to_download = [
+                    f"https://www.deezer.com/album/{r['id']}"
+                    for r in deduped
+                    if r.get("id")
+                ]
+        except Exception as e:
+            print(f"[api_download] Artist deduplication warning: {e}")
+
+        if artist_urls_to_download:
+            arl = get_effective_deezer_arl(cfg)
+            all_out = []
+            all_err = []
+            code = 0
+            for album_url in artist_urls_to_download:
+                c, o, e_out = deemix_download(album_url, arl, cfg)
+                if o:
+                    all_out.append(o)
+                if e_out:
+                    all_err.append(e_out)
+                if c != 0:
+                    code = c
+            out = "\n".join(all_out)
+            err = "\n".join(all_err)
+        else:
+            code, out, err = deemix_download(url, get_effective_deezer_arl(cfg), cfg)
+    else:
+        code, out, err = deemix_download(url, get_effective_deezer_arl(cfg), cfg)
     if code == 0:
         apply_rules_after_download(
             artist_name=resolved_artist_name,
