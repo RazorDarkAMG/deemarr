@@ -214,10 +214,20 @@
         const coverHtml = entry.cover_url
           ? `<img class="dl-release-cover" src="${escHtml(entry.cover_url)}" alt="" loading="lazy" />`
           : '';
+        const artistName = String(entry.artist || '').trim();
+        const artistId = String(entry.artist_id || '').trim();
+        let artistHtml = escHtml(artistName || '—');
+        if (artistName && artistName.toLowerCase() !== 'deemon') {
+          if (artistId) {
+            artistHtml = `<a class="dl-artist-link" href="/artist/${encodeURIComponent(artistId)}">${escHtml(artistName)}</a>`;
+          } else {
+            artistHtml = `<a class="dl-artist-link" href="/search?q=${encodeURIComponent(artistName)}">${escHtml(artistName)}</a>`;
+          }
+        }
         return `
           <tr>
             <td class="dl-date-cell">${escHtml(formatDateTime(entry.timestamp))}</td>
-            <td class="dl-artist-cell">${escHtml(entry.artist || '—')}</td>
+            <td class="dl-artist-cell">${artistHtml}</td>
             <td class="dl-release-cell">
               <div class="dl-release-row">
                 ${coverHtml}

@@ -276,6 +276,18 @@
   color: var(--text-primary, #f4f4f6);
 }
 
+.dl-artist-link {
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.15s ease, text-decoration-color 0.15s ease;
+}
+
+.dl-artist-link:hover {
+  color: var(--accent, #c084fc);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .dl-release-cell {
   color: var(--text-primary, #f4f4f6);
 }

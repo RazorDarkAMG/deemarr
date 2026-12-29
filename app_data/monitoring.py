@@ -1292,6 +1292,7 @@ def run_deemon_refresh_job(cfg=None):
                     append_downloads_history([{
                         "timestamp": now_iso,
                         "artist": rel["artist"],
+                        "artist_id": rel.get("artist_id") or "",
                         "title": rel["title"],
                         "cover_url": rel.get("cover_url") or "",
                         "status": "error",
@@ -1308,6 +1309,7 @@ def run_deemon_refresh_job(cfg=None):
                     append_downloads_history([{
                         "timestamp": now_iso,
                         "artist": rel["artist"],
+                        "artist_id": rel.get("artist_id") or "",
                         "title": rel["title"],
                         "cover_url": rel.get("cover_url") or "",
                         "status": "error",
@@ -1327,6 +1329,7 @@ def run_deemon_refresh_job(cfg=None):
                     append_downloads_history([{
                         "timestamp": now_iso,
                         "artist": rel["artist"],
+                        "artist_id": rel.get("artist_id") or "",
                         "title": title_display,
                         "cover_url": rel.get("cover_url") or "",
                         "status": "ok",
