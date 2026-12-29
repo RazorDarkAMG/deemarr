@@ -327,3 +327,32 @@ def send_test_notification(override_cfg=None, path=None):
         failed = [f"{r['service']} ({r['status_code'] or 'err'}: {r['error']})" for r in results if not r["ok"]]
         error_msg = "; ".join(failed)
     return all_ok, results, error_msg
+
+
+def notify_deemon_failure(status_dict, async_send=True, path=None):
+    """
+    Dispatch an 'import_failed' notification (Gotify / Discord / Webhook) with a
+    clear summary of a Deemon scan/download failure if failure notifications are enabled.
+    """
+    if not isinstance(status_dict, dict):
+        return []
+    error_type = status_dict.get("error_type")
+    raw_msg = (status_dict.get("message") or "").strip()
+    excerpt = (status_dict.get("log_excerpt") or "").strip()
+
+    if error_type == "arl":
+        title = "Deemarr — Échec du scan Deemon (ARL)"
+        summary = "Échec du scan Deemon : ARL expiré ou qualité limitée"
+        if raw_msg and raw_msg not in summary:
+            summary = f"{summary}\n{raw_msg[:260]}"
+    elif error_type == "cli":
+        title = "Deemarr — Échec du scan Deemon (CLI)"
+        summary = f"Échec du scan Deemon : {raw_msg[:260] or 'erreur de commande CLI'}"
+    else:
+        title = "Deemarr — Échec du scan Deemon"
+        summary = f"Échec du scan Deemon : {raw_msg[:260] or 'erreur inconnue'}"
+
+    if excerpt and excerpt not in summary:
+        summary = f"{summary}\n\nExtrait :\n{excerpt[:300]}"
+
+    return notify_event("import_failed", title, summary, async_send=async_send, path=path)

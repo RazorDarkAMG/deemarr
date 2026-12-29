@@ -4,6 +4,36 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/monitoring-page.css') }}">
 
 <div class="monitoring-container">
+  <!-- Top Deemon Error / Warning Alert Banner -->
+  {% set show_deemon_alert = deemon_status and deemon_status.status in ('error', 'warning') and not deemon_status.dismissed %}
+  <div class="deemon-alert-banner {{ 'deemon-alert-banner--warning' if deemon_status and deemon_status.status == 'warning' else 'deemon-alert-banner--error' }}"
+       id="deemonAlertBanner"
+       role="alert"
+       style="{{ '' if show_deemon_alert else 'display:none;' }}">
+    <div class="deemon-alert-main">
+      <div class="deemon-alert-header">
+        <span class="deemon-alert-icon" aria-hidden="true">⚠</span>
+        <strong class="deemon-alert-title" id="deemonAlertTitle">
+          {{ t('monitoring.alert_warning_title') if deemon_status and deemon_status.status == 'warning' else t('monitoring.alert_error_title') }}
+        </strong>
+        <span class="deemon-alert-time" id="deemonAlertTime">{{ deemon_status.timestamp or '' }}</span>
+      </div>
+      <div class="deemon-alert-message" id="deemonAlertMessage">{{ deemon_status.message if deemon_status else '' }}</div>
+      <pre class="deemon-alert-excerpt" id="deemonAlertExcerpt" style="{{ '' if deemon_status and deemon_status.log_excerpt and deemon_status.log_excerpt != deemon_status.message else 'display:none;' }}">{{ deemon_status.log_excerpt if deemon_status else '' }}</pre>
+    </div>
+    <div class="deemon-alert-actions">
+      <a class="btn btn-primary deemon-alert-arl-btn"
+         id="deemonAlertArlLink"
+         href="{{ url_for('settings') }}#arl"
+         style="{{ '' if deemon_status and deemon_status.error_type == 'arl' else 'display:none;' }}">
+        {{ t('monitoring.alert_arl_link') }}
+      </a>
+      <button type="button" class="btn deemon-alert-dismiss-btn" id="deemonAlertDismissBtn">
+        {{ t('monitoring.alert_dismiss') }}
+      </button>
+    </div>
+  </div>
+
   <!-- Stats Header + Compact Deemon Cron Scheduler -->
   <div class="stats-card">
     <div class="stats-content">
@@ -181,6 +211,7 @@
 {{ {
   "unifiedArtists": unified_artists,
   "cronStatus": cron_status,
+  "deemonStatus": deemon_status,
   "overrideModalTitle": t('monitoring.override_modal_title'),
   "monitorAllConfirm": t('monitoring.monitor_all_confirm', count='__COUNT__'),
   "monitorAllLabel": t('monitoring.monitor_all')

@@ -5,7 +5,7 @@ import os
 import json
 import threading
 from datetime import datetime, timezone
-from .constants import MONITORED_PATH, DATA_DIR
+from .constants import MONITORED_PATH, DATA_DIR, LAST_DEEMON_STATUS_PATH
 from .deemix import run_cmd
 
 # Module-level monitor cache
@@ -30,11 +30,14 @@ _REFRESH_STATE = {
     "last_error": None,
     "last_error_type": None,
 }
+_LAST_DEEMON_STATUS = None
 
 _ARL_ERROR_MARKERS = (
+    "[x] arl expired",
     "arl expired",
     "invalid arl",
     "arl is invalid",
+    "only allows low quality",
     "deezer account only allows low quality",
     "check_account_status",
     "arl not set",
@@ -44,6 +47,63 @@ _ARL_ERROR_MARKERS = (
     "failed to login",
     "unable to login",
 )
+
+_CLI_ERROR_MARKERS = (
+    "no such command",
+    "no such option",
+    "got unexpected extra argument",
+    "unrecognized arguments",
+    "usage: deemon",
+)
+
+_RUNTIME_ERROR_MARKERS = (
+    "traceback (most recent call last)",
+    "traceback:",
+    "exception:",
+    "error:",
+    "[x] ",
+    "critical:",
+    "fatal:",
+    "connectionerror",
+    "modulenotfounderror",
+    "importerror",
+    "permission denied",
+)
+
+_WARNING_MARKERS = (
+    "[!] ",
+    "warning:",
+)
+
+
+def _default_deemon_status():
+    return {
+        "status": "ok",
+        "error_type": None,
+        "message": "",
+        "log_excerpt": "",
+        "exit_code": 0,
+        "action": "",
+        "timestamp": None,
+        "dismissed": False,
+    }
+
+
+def _extract_log_excerpt(text, focus_line=None, max_chars=500):
+    """Return a concise excerpt of stdout/stderr centered around the error line."""
+    lines = [ln.rstrip() for ln in (text or "").splitlines() if ln.strip()]
+    if not lines:
+        return ""
+    if focus_line:
+        focus_clean = focus_line.strip()
+        for idx, ln in enumerate(lines):
+            if focus_clean in ln:
+                start = max(0, idx - 2)
+                end = min(len(lines), idx + 4)
+                excerpt = "\n".join(lines[start:end])
+                return excerpt[-max_chars:]
+    excerpt = "\n".join(lines[-6:])
+    return excerpt[-max_chars:]
 
 
 def detect_deemon_arl_error(output_text):
@@ -60,6 +120,157 @@ def detect_deemon_arl_error(output_text):
     if any(marker in lower_all for marker in _ARL_ERROR_MARKERS):
         return text[-300:]
     return None
+
+
+def analyze_deemon_output(exit_code, stdout="", stderr="", action="deemon refresh"):
+    """
+    Analyze deemon exit code + stdout/stderr to detect ARL, CLI, runtime errors or warnings
+    even when deemon exits with code 0.
+    """
+    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    combined = "\n".join(part for part in (stderr, stdout) if part and part.strip())
+    lines = [ln.strip() for ln in combined.splitlines() if ln.strip()]
+
+    # 1. ARL / Deezer account errors (highest priority)
+    arl_line = detect_deemon_arl_error(combined)
+    if arl_line:
+        return {
+            "status": "error",
+            "error_type": "arl",
+            "message": f"ARL expiré ou qualité limitée : {arl_line}",
+            "log_excerpt": _extract_log_excerpt(combined, focus_line=arl_line),
+            "exit_code": int(exit_code) if exit_code is not None else 1,
+            "action": action,
+            "timestamp": now_iso,
+            "dismissed": False,
+        }
+
+    # 2. CLI syntax / command errors (e.g. No such command)
+    for ln in lines:
+        low = ln.lower()
+        if any(marker in low for marker in _CLI_ERROR_MARKERS):
+            return {
+                "status": "error",
+                "error_type": "cli",
+                "message": f"Erreur de commande Deemon : {ln[:240]}",
+                "log_excerpt": _extract_log_excerpt(combined, focus_line=ln),
+                "exit_code": int(exit_code) if exit_code is not None else 2,
+                "action": action,
+                "timestamp": now_iso,
+                "dismissed": False,
+            }
+
+    # 3. Runtime / Python / Deemon [X] errors in stdout/stderr
+    for idx, ln in enumerate(lines):
+        low = ln.lower()
+        if any(marker in low for marker in _RUNTIME_ERROR_MARKERS):
+            # If it's a Python Traceback, prefer the final exception line for the summary
+            summary_line = lines[-1] if "traceback" in low and lines else ln
+            return {
+                "status": "error",
+                "error_type": "runtime",
+                "message": summary_line[:260],
+                "log_excerpt": _extract_log_excerpt(combined, focus_line=ln),
+                "exit_code": int(exit_code) if exit_code is not None else 1,
+                "action": action,
+                "timestamp": now_iso,
+                "dismissed": False,
+            }
+
+    # 4. Non-zero exit code without a recognized pattern
+    if exit_code not in (0, None):
+        fallback_line = lines[-1][:260] if lines else f"Deemon exited with code {exit_code}"
+        return {
+            "status": "error",
+            "error_type": "runtime",
+            "message": fallback_line,
+            "log_excerpt": _extract_log_excerpt(combined),
+            "exit_code": int(exit_code),
+            "action": action,
+            "timestamp": now_iso,
+            "dismissed": False,
+        }
+
+    # 5. Warnings with exit_code == 0
+    for ln in lines:
+        low = ln.lower()
+        if any(marker in low for marker in _WARNING_MARKERS):
+            return {
+                "status": "warning",
+                "error_type": "warning",
+                "message": ln[:260],
+                "log_excerpt": _extract_log_excerpt(combined, focus_line=ln),
+                "exit_code": 0,
+                "action": action,
+                "timestamp": now_iso,
+                "dismissed": False,
+            }
+
+    # 6. Clean success
+    return {
+        "status": "ok",
+        "error_type": None,
+        "message": "",
+        "log_excerpt": _extract_log_excerpt(combined, max_chars=300),
+        "exit_code": 0,
+        "action": action,
+        "timestamp": now_iso,
+        "dismissed": False,
+    }
+
+
+def load_last_deemon_status():
+    """Return last Deemon execution status from memory or /data/last_deemon_status.json."""
+    global _LAST_DEEMON_STATUS
+    with _REFRESH_LOCK:
+        if isinstance(_LAST_DEEMON_STATUS, dict):
+            return dict(_LAST_DEEMON_STATUS)
+
+    data = _default_deemon_status()
+    if os.path.exists(LAST_DEEMON_STATUS_PATH):
+        try:
+            with open(LAST_DEEMON_STATUS_PATH, "r", encoding="utf-8") as f:
+                loaded = json.load(f)
+            if isinstance(loaded, dict):
+                data.update(loaded)
+        except Exception as e:
+            print(f"[monitoring] Failed to read {LAST_DEEMON_STATUS_PATH}: {e}")
+
+    with _REFRESH_LOCK:
+        _LAST_DEEMON_STATUS = dict(data)
+    return data
+
+
+def save_last_deemon_status(status_dict):
+    """Store last Deemon execution status in memory and persist atomically to /data/last_deemon_status.json."""
+    global _LAST_DEEMON_STATUS
+    merged = _default_deemon_status()
+    if isinstance(status_dict, dict):
+        merged.update(status_dict)
+    if not merged.get("timestamp"):
+        merged["timestamp"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    with _REFRESH_LOCK:
+        _LAST_DEEMON_STATUS = dict(merged)
+
+    try:
+        parent = os.path.dirname(LAST_DEEMON_STATUS_PATH)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        tmp_path = f"{LAST_DEEMON_STATUS_PATH}.tmp"
+        with open(tmp_path, "w", encoding="utf-8") as f:
+            json.dump(merged, f, indent=2)
+        os.replace(tmp_path, LAST_DEEMON_STATUS_PATH)
+    except Exception as e:
+        print(f"[monitoring] Failed to persist {LAST_DEEMON_STATUS_PATH}: {e}")
+    return merged
+
+
+def dismiss_last_deemon_status():
+    """Mark the current Deemon alert status as dismissed by the user."""
+    current = load_last_deemon_status()
+    current["dismissed"] = True
+    return save_last_deemon_status(current)
 
 
 def get_default_cron_config():
@@ -145,7 +356,17 @@ def run_deemon_refresh_job(cfg=None):
         effective_arl, _ = sync_deemon_config(cfg)
         if not effective_arl:
             finished_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-            err_msg = "Deezer ARL missing. Configure your ARL in Settings > ARL or mount /deemix-config/login.json."
+            err_msg = "ARL expiré ou manquant : configurez votre token ARL dans Paramètres > ARL ou montez /deemix-config/login.json."
+            status_record = save_last_deemon_status({
+                "status": "error",
+                "error_type": "arl",
+                "message": err_msg,
+                "log_excerpt": err_msg,
+                "exit_code": 1,
+                "action": "deemon refresh",
+                "timestamp": finished_at,
+                "dismissed": False,
+            })
             with _REFRESH_LOCK:
                 _REFRESH_STATE["running"] = False
                 _REFRESH_STATE["finished_at"] = finished_at
@@ -164,30 +385,23 @@ def run_deemon_refresh_job(cfg=None):
                     save_cfg(latest_cfg)
                 except Exception as e:
                     print(f"[cron] Failed to persist ARL error status: {e}")
+            try:
+                from .notifications import notify_deemon_failure
+                notify_deemon_failure(status_record)
+            except Exception as e:
+                print(f"[cron] Notification dispatch warning: {e}")
             return False, "error"
 
         start_ts = datetime.now(timezone.utc).timestamp()
         code, out, err = run_cmd("deemon refresh", live_echo=True, cwd=workdir)
-        combined_output = "\n".join(part for part in (err, out) if part)
-        arl_error = detect_deemon_arl_error(combined_output)
+        analysis = analyze_deemon_output(code, stdout=out, stderr=err, action="deemon refresh")
+        status = analysis["status"]
+        error_type = analysis["error_type"]
+        error_msg = analysis["message"] if status in ("error", "warning") else None
+        effective_ok = status != "error"
+        finished_at = analysis["timestamp"]
 
-        if arl_error:
-            status = "error"
-            error_type = "arl"
-            error_msg = arl_error
-            effective_ok = False
-        elif code != 0:
-            status = "error"
-            error_type = "error"
-            error_msg = (err or out or f"exit {code}").strip()[-300:]
-            effective_ok = False
-        else:
-            status = "ok"
-            error_type = None
-            error_msg = None
-            effective_ok = True
-
-        finished_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        save_last_deemon_status(analysis)
 
         if effective_ok:
             try:
@@ -223,7 +437,7 @@ def run_deemon_refresh_job(cfg=None):
 
         # Notify on cron updates or failures (non-blocking, silent on errors)
         try:
-            from .notifications import notify_event
+            from .notifications import notify_event, notify_deemon_failure
             if effective_ok:
                 output_text = out or ""
                 dl_count = output_text.lower().count("track downloaded")
@@ -239,29 +453,34 @@ def run_deemon_refresh_job(cfg=None):
                     )
                     notify_event("cron_updates", "Deemarr — New Releases", summary)
             else:
-                err_snippet = (error_msg or err or out or f"exit {code}").strip()[-200:]
-                title = (
-                    "Deemarr — Deezer ARL Error"
-                    if error_type == "arl"
-                    else "Deemarr — Auto-monitoring failed"
-                )
-                notify_event(
-                    "import_failed",
-                    title,
-                    f"Deemon refresh failed: {err_snippet}",
-                )
+                notify_deemon_failure(analysis)
         except Exception as e:
             print(f"[cron] Notification dispatch warning: {e}")
 
         return effective_ok, status
     except Exception as e:
         finished_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        exc_status = save_last_deemon_status({
+            "status": "error",
+            "error_type": "runtime",
+            "message": str(e)[:260],
+            "log_excerpt": str(e)[:500],
+            "exit_code": 1,
+            "action": "deemon refresh",
+            "timestamp": finished_at,
+            "dismissed": False,
+        })
         with _REFRESH_LOCK:
             _REFRESH_STATE["running"] = False
             _REFRESH_STATE["finished_at"] = finished_at
             _REFRESH_STATE["last_code"] = 1
             _REFRESH_STATE["last_error"] = str(e)
-            _REFRESH_STATE["last_error_type"] = "error"
+            _REFRESH_STATE["last_error_type"] = "runtime"
+        try:
+            from .notifications import notify_deemon_failure
+            notify_deemon_failure(exc_status)
+        except Exception:
+            pass
         print(f"[cron] run_deemon_refresh_job exception: {e}")
         return False, str(e)
 

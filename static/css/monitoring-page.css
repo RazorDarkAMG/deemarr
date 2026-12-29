@@ -200,6 +200,96 @@
   white-space: nowrap;
 }
 
+/* Top Deemon Status Alert Banner */
+.deemon-alert-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+  margin-bottom: 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  background: linear-gradient(135deg, rgba(185, 28, 28, 0.28), rgba(127, 29, 29, 0.22));
+  color: #fee2e2;
+  box-shadow: 0 8px 24px rgba(185, 28, 28, 0.18);
+}
+
+.deemon-alert-banner--warning {
+  border-color: rgba(245, 158, 11, 0.55);
+  background: linear-gradient(135deg, rgba(180, 83, 9, 0.28), rgba(120, 53, 15, 0.22));
+  color: #fef3c7;
+  box-shadow: 0 8px 24px rgba(180, 83, 9, 0.18);
+}
+
+.deemon-alert-main {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+
+.deemon-alert-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.deemon-alert-icon {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.deemon-alert-title {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.deemon-alert-time {
+  font-size: 0.78rem;
+  opacity: 0.78;
+}
+
+.deemon-alert-message {
+  font-size: 0.88rem;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.deemon-alert-excerpt {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #fecaca;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 130px;
+  overflow-y: auto;
+}
+
+.deemon-alert-banner--warning .deemon-alert-excerpt {
+  color: #fde68a;
+}
+
+.deemon-alert-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.deemon-alert-actions .btn {
+  padding: 7px 13px;
+  font-size: 0.84rem;
+}
+
 /* Quick Incremental Library Refresh Bar */
 .library-refresh-bar {
   display: flex;

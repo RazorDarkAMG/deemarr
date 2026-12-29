@@ -50,12 +50,13 @@ from app_data import (
     load_monitored, save_monitored, get_monitored_sets,
     normalize_cron_config, validate_cron_expression,
     apply_deemon_cron_schedule, get_cron_status, start_deemon_refresh_async,
-    detect_deemon_arl_error,
+    detect_deemon_arl_error, analyze_deemon_output,
+    load_last_deemon_status, save_last_deemon_status, dismiss_last_deemon_status,
     # Auth
     User, verify_user_credentials, client_ip, check_ip_access,
     # Notifications
     load_notifications_config, save_notifications_config,
-    notify_event, send_test_notification,
+    notify_event, notify_deemon_failure, send_test_notification,
     # Metadata Rules
     get_global_force_album_artist, set_global_force_album_artist,
     get_artist_metadata_rule, save_artist_metadata_rule,
@@ -1133,6 +1134,7 @@ def library_dashboard():
 
     cfg = load_cfg()
     cron_status = get_cron_status(scheduler, cfg)
+    deemon_status = load_last_deemon_status()
 
     lib_counts = lib_idx.get("counts") or {}
     total_local_albums = int(lib_counts.get("albums") or sum(a["albums_count"] for a in library_artists))
@@ -1158,7 +1160,28 @@ def library_dashboard():
         library_scanned=bool(lib_idx.get("last_scan")),
         library_stats=library_stats,
         cron_status=cron_status,
+        deemon_status=deemon_status,
     )
+
+
+@app.route("/api/monitoring/status", methods=["GET"])
+@login_required
+def api_monitoring_status():
+    """Return last Deemon execution status (/data/last_deemon_status.json) and live cron state."""
+    cfg = load_cfg()
+    return jsonify({
+        "ok": True,
+        "status": load_last_deemon_status(),
+        "cron": get_cron_status(scheduler, cfg),
+    })
+
+
+@app.route("/api/monitoring/status/dismiss", methods=["POST"])
+@login_required
+def api_monitoring_status_dismiss():
+    """Dismiss the current Deemon alert banner until the next error/warning occurs."""
+    updated = dismiss_last_deemon_status()
+    return jsonify({"ok": True, "status": updated})
 
 
 @app.route("/api/monitoring/cron", methods=["GET", "POST"])
@@ -1212,10 +1235,22 @@ def api_monitoring_run_now():
     effective_arl, _ = sync_deemon_config(cfg)
     status = get_cron_status(scheduler, cfg)
     if not effective_arl:
+        err_msg = translate("monitoring.cron_arl_missing", lang=get_current_language(cfg))
+        deemon_status = save_last_deemon_status({
+            "status": "error",
+            "error_type": "arl",
+            "message": err_msg,
+            "log_excerpt": err_msg,
+            "exit_code": 1,
+            "action": "deemon refresh",
+            "dismissed": False,
+        })
+        notify_deemon_failure(deemon_status)
         return jsonify({
             "ok": False,
             "error_type": "arl",
-            "error": translate("monitoring.cron_arl_missing", lang=get_current_language(cfg)),
+            "error": err_msg,
+            "status": deemon_status,
             "cron": status,
         }), 400
     started = start_deemon_refresh_async()
@@ -2774,9 +2809,16 @@ def api_refresh_by_date():
             print("STDERR:")
             print(result.stderr)
         
-        combined = "\n".join(p for p in (result.stderr, result.stdout) if p)
-        arl_err = detect_deemon_arl_error(combined)
-        ok = (result.returncode == 0) and not arl_err
+        analysis = analyze_deemon_output(
+            result.returncode,
+            stdout=result.stdout or "",
+            stderr=result.stderr or "",
+            action=f"deemon refresh --time-machine {date_str}",
+        )
+        save_last_deemon_status(analysis)
+        ok = analysis["status"] != "error"
+        if not ok:
+            notify_deemon_failure(analysis)
 
         print("-" * 60)
         print(f"Return code: {result.returncode}")
@@ -2785,15 +2827,14 @@ def api_refresh_by_date():
         
         resp = {
             "ok": ok,
+            "status": analysis,
             "stdout": result.stdout[-2000:],
             "stderr": result.stderr[-2000:],
             "date": date_str
         }
-        if arl_err:
-            resp["error_type"] = "arl"
-            resp["error"] = arl_err
-        elif not ok:
-            resp["error"] = (result.stderr or result.stdout or f"exit {result.returncode}").strip()[-300:]
+        if not ok:
+            resp["error_type"] = analysis.get("error_type") or "runtime"
+            resp["error"] = analysis.get("message") or f"exit {result.returncode}"
         return jsonify(resp)
         
     except subprocess.TimeoutExpired:

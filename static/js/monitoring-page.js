@@ -3,6 +3,7 @@
   const _cfg = _cfgEl ? JSON.parse(_cfgEl.textContent || '{}') : {};
   const unifiedArtists = Array.isArray(_cfg.unifiedArtists) ? _cfg.unifiedArtists : [];
   let cronState = _cfg.cronStatus || {};
+  let deemonStatus = _cfg.deemonStatus || null;
   let statusFilter = 'all';
   let sortBy = 'name_asc';
   let searchTerm = '';
@@ -18,13 +19,15 @@
     return text;
   }
 
-  function showToast(msg, kind) {
+  function showToast(msg, kind, opts) {
+    const toastOpts = typeof opts === 'number' ? { duration: opts } : (opts || {});
     if (window.toast) {
-      if (kind === 'error' && typeof window.toast.error === 'function') return window.toast.error(msg);
-      if (kind === 'success' && typeof window.toast.success === 'function') return window.toast.success(msg);
-      if (typeof window.toast.info === 'function') return window.toast.info(msg);
+      if (kind === 'error' && typeof window.toast.error === 'function') return window.toast.error(msg, toastOpts);
+      if (kind === 'warning' && typeof window.toast.warning === 'function') return window.toast.warning(msg, toastOpts);
+      if (kind === 'success' && typeof window.toast.success === 'function') return window.toast.success(msg, toastOpts);
+      if (typeof window.toast.info === 'function') return window.toast.info(msg, toastOpts);
     }
-    if (typeof window.notify === 'function') window.notify(msg, 3000);
+    if (typeof window.notify === 'function') window.notify(msg, kind === 'error' ? 12000 : 3000);
   }
 
   function escHtml(s) {
@@ -434,6 +437,65 @@
     });
   }
 
+  // --- Top Deemon Alert Banner ---
+  const deemonAlertBanner = document.getElementById('deemonAlertBanner');
+  const deemonAlertTitle = document.getElementById('deemonAlertTitle');
+  const deemonAlertTime = document.getElementById('deemonAlertTime');
+  const deemonAlertMessage = document.getElementById('deemonAlertMessage');
+  const deemonAlertExcerpt = document.getElementById('deemonAlertExcerpt');
+  const deemonAlertArlLink = document.getElementById('deemonAlertArlLink');
+  const deemonAlertDismissBtn = document.getElementById('deemonAlertDismissBtn');
+
+  function renderDeemonAlertBanner(st) {
+    deemonStatus = st || deemonStatus;
+    if (!deemonAlertBanner) return;
+    const active = deemonStatus
+      && (deemonStatus.status === 'error' || deemonStatus.status === 'warning')
+      && !deemonStatus.dismissed;
+    if (!active) {
+      deemonAlertBanner.style.display = 'none';
+      return;
+    }
+    const isWarning = deemonStatus.status === 'warning';
+    deemonAlertBanner.classList.toggle('deemon-alert-banner--warning', isWarning);
+    deemonAlertBanner.classList.toggle('deemon-alert-banner--error', !isWarning);
+    if (deemonAlertTitle) {
+      deemonAlertTitle.textContent = isWarning
+        ? tr('monitoring.alert_warning_title', 'Deemon warning')
+        : tr('monitoring.alert_error_title', 'Deemon scan failed');
+    }
+    if (deemonAlertTime) {
+      deemonAlertTime.textContent = deemonStatus.timestamp ? formatDateTime(deemonStatus.timestamp) : '';
+    }
+    if (deemonAlertMessage) {
+      deemonAlertMessage.textContent = deemonStatus.message || '';
+    }
+    if (deemonAlertExcerpt) {
+      const ex = (deemonStatus.log_excerpt || '').trim();
+      const showEx = Boolean(ex) && ex !== (deemonStatus.message || '').trim();
+      deemonAlertExcerpt.style.display = showEx ? '' : 'none';
+      deemonAlertExcerpt.textContent = showEx ? ex : '';
+    }
+    if (deemonAlertArlLink) {
+      deemonAlertArlLink.style.display = deemonStatus.error_type === 'arl' ? '' : 'none';
+    }
+    deemonAlertBanner.style.display = 'flex';
+  }
+
+  if (deemonAlertDismissBtn) {
+    deemonAlertDismissBtn.addEventListener('click', async () => {
+      if (deemonAlertBanner) deemonAlertBanner.style.display = 'none';
+      if (deemonStatus) deemonStatus.dismissed = true;
+      try {
+        await fetch('/api/monitoring/status/dismiss', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'X-CSRFToken': csrftoken() }
+        });
+      } catch (e) {}
+    });
+  }
+
   // --- Cron Scheduler UI ---
   const cronPresetSelect = document.getElementById('cronPresetSelect');
   const cronCustomInput = document.getElementById('cronCustomInput');
@@ -446,8 +508,11 @@
   const cronErrorLink = document.getElementById('cronErrorLink');
   let cronWasRunning = Boolean(cronState && cronState.running);
 
-  function renderCronUI(state) {
+  function renderCronUI(state, latestDeemonStatus) {
     cronState = state || cronState;
+    if (latestDeemonStatus) {
+      renderDeemonAlertBanner(latestDeemonStatus);
+    }
     if (!cronState) return;
     const isRunning = Boolean(cronState.running);
     if (cronStatusBadge) {
@@ -488,12 +553,18 @@
         : tr('monitoring.cron_run_now', 'Run now');
     }
     if (cronWasRunning && !isRunning) {
-      if (cronState.last_status === 'error' || cronState.last_error) {
-        const msg = cronState.last_error_type === 'arl'
-          ? tr('monitoring.cron_arl_error', 'Deezer ARL error: {error}', { error: cronState.last_error || '' })
-          : tr('monitoring.cron_failed', 'Manual check failed: {error}', { error: cronState.last_error || '' });
-        showToast(msg, 'error', 9000);
-      } else if (cronState.last_status === 'ok') {
+      const st = latestDeemonStatus || deemonStatus;
+      const effectiveStatus = (st && st.status) || cronState.last_status;
+      const effectiveErr = (st && st.message) || cronState.last_error || '';
+      const effectiveType = (st && st.error_type) || cronState.last_error_type;
+      if (effectiveStatus === 'error' || cronState.last_status === 'error') {
+        const msg = effectiveType === 'arl'
+          ? tr('monitoring.cron_arl_error', 'Deezer ARL error: {error}', { error: effectiveErr })
+          : tr('monitoring.cron_failed', 'Deemon check failed: {error}', { error: effectiveErr });
+        showToast(msg, 'error', { sticky: true });
+      } else if (effectiveStatus === 'warning') {
+        showToast(effectiveErr || tr('monitoring.alert_warning_title', 'Deemon warning'), 'warning', { duration: 8000 });
+      } else if (effectiveStatus === 'ok') {
         showToast(tr('monitoring.cron_completed', 'Deemon check completed'), 'success');
       }
     }
@@ -511,10 +582,10 @@
     if (cronPollTimer) return;
     cronPollTimer = setInterval(async () => {
       try {
-        const res = await fetch('/api/monitoring/cron', { credentials: 'same-origin' });
+        const res = await fetch('/api/monitoring/status', { credentials: 'same-origin' });
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.ok && data.cron) {
-          renderCronUI(data.cron);
+          renderCronUI(data.cron, data.status || null);
         }
       } catch (e) {}
     }, 3000);
@@ -582,13 +653,19 @@
             last_status: 'error',
             last_error: errMsg,
             last_error_type: errType
+          }, (data && data.status) || {
+            status: 'error',
+            error_type: errType,
+            message: errMsg,
+            log_excerpt: errMsg,
+            dismissed: false
           });
-          showToast(errMsg, 'error', 9000);
+          showToast(errMsg, 'error', { sticky: true });
         }
       } catch (e) {
         cronWasRunning = false;
         renderCronUI({ ...cronState, running: false });
-        showToast(e.message || tr('monitoring.error_occurred', 'An error occurred'), 'error');
+        showToast(e.message || tr('monitoring.error_occurred', 'An error occurred'), 'error', { sticky: true });
       }
     });
   }
@@ -733,6 +810,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    renderDeemonAlertBanner(deemonStatus);
     renderCronUI(cronState);
     renderUnifiedArtists();
   });

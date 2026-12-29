@@ -88,12 +88,17 @@ from .monitoring import (
     get_cron_status,
     start_deemon_refresh_async,
     detect_deemon_arl_error,
+    analyze_deemon_output,
+    load_last_deemon_status,
+    save_last_deemon_status,
+    dismiss_last_deemon_status,
 )
 from .auth import User, verify_user_credentials, client_ip, check_ip_access
 from .notifications import (
     load_notifications_config,
     save_notifications_config,
     notify_event,
+    notify_deemon_failure,
     send_test_notification,
 )
 from .metadata_rules import (
@@ -215,6 +220,10 @@ __all__ = [
     'get_cron_status',
     'start_deemon_refresh_async',
     'detect_deemon_arl_error',
+    'analyze_deemon_output',
+    'load_last_deemon_status',
+    'save_last_deemon_status',
+    'dismiss_last_deemon_status',
     
     # Auth
     'User',
@@ -226,6 +235,7 @@ __all__ = [
     'load_notifications_config',
     'save_notifications_config',
     'notify_event',
+    'notify_deemon_failure',
     'send_test_notification',
 
     # Metadata Rules

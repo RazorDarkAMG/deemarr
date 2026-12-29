@@ -190,7 +190,7 @@
       }
     }
 
-    function _create({type, title, message, duration, actions, dismissible, id, onDismiss, undoable, onUndo}){
+    function _create({type, title, message, duration, sticky, actions, dismissible, id, onDismiss, undoable, onUndo}){
       id = id || _makeId();
       
       // Check for grouping
@@ -310,24 +310,30 @@
         el.addEventListener('mouseleave', ()=> hovered = false);
       }
 
-      // timer / progress
-      const total = Math.max(800, duration || options.duration);
+      // timer / progress (skip auto-dismiss when sticky or duration === 0)
+      const isSticky = Boolean(sticky) || duration === 0 || duration === Infinity;
       const prog = el.querySelector('.progress');
-      const start = now();
-      let last = start;
       let rafId = 0;
 
-      function step(ts){
-        if (hovered){ last = ts; rafId = requestAnimationFrame(step); return; }
-        const elapsed = ts - start - (hovered ? (ts-last) : 0);
-        const pct = Math.max(0, 1 - (elapsed/total));
-        prog.style.transform = `scaleX(${pct})`;
-        if (elapsed >= total){ _dismiss(id, 'timeout'); return; }
+      if (isSticky) {
+        if (prog) prog.style.display = 'none';
+      } else {
+        const total = Math.max(800, duration || options.duration);
+        const start = now();
+        let last = start;
+
+        function step(ts){
+          if (hovered){ last = ts; rafId = requestAnimationFrame(step); return; }
+          const elapsed = ts - start - (hovered ? (ts-last) : 0);
+          const pct = Math.max(0, 1 - (elapsed/total));
+          if (prog) prog.style.transform = `scaleX(${pct})`;
+          if (elapsed >= total){ _dismiss(id, 'timeout'); return; }
+          rafId = requestAnimationFrame(step);
+        }
         rafId = requestAnimationFrame(step);
       }
-      rafId = requestAnimationFrame(step);
 
-      el.addEventListener('remove', ()=> cancelAnimationFrame(rafId));
+      el.addEventListener('remove', ()=> { if (rafId) cancelAnimationFrame(rafId); });
 
       // insert + show
       container.appendChild(el);
