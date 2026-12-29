@@ -28,10 +28,9 @@
       <button class="tab-btn" data-tab="upload">{{ t('settings.tab_upload') }}</button>
       <button class="tab-btn" data-tab="paths">{{ t('settings.tab_paths') }}</button>
       <button class="tab-btn" data-tab="library">{{ t('settings.tab_library') }}</button>
-      <button class="tab-btn" data-tab="integrations">{{ t('settings.tab_integrations') }}</button>
+      <button class="tab-btn" data-tab="arl">{{ t('settings.tab_arl') }}</button>
       <button class="tab-btn" data-tab="cache">{{ t('settings.tab_cache') }}</button>
       <button class="tab-btn" data-tab="security">{{ t('settings.tab_security') }}</button>
-      <button class="tab-btn" data-tab="credentials">{{ t('settings.tab_credentials') }}</button>
     </div>
 
     <!-- General Settings -->
@@ -311,32 +310,32 @@
       </div>
     </div>
 
-    <!-- Integrations Settings -->
-    <div class="tab-content" id="integrations">
+    <!-- ARL Settings -->
+    <div class="tab-content" id="arl">
       <div class="settings-section">
-        <h2>API Integrations</h2>
+        <h2>{{ t('settings.arl_title') }}</h2>
         <form method="post" class="settings-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="__action" value="save-integrations">
 
           <div class="form-group">
-            <label for="deezer_arl">Deezer ARL Token</label>
+            <label for="deezer_arl">{{ t('settings.arl_token') }}</label>
             <input type="password" name="deezer_arl" id="deezer_arl" class="form-control" 
                    value="{{ cfg.get('deezer_arl', '') }}"
-                   placeholder="{{ 'Detected from Deemix login.json (leave blank to keep auto-detection)' if arl_source == 'deemix_login_json' and not cfg.get('deezer_arl') else 'Enter your Deezer ARL token' }}">
+                   placeholder="{{ t('settings.arl_placeholder_detected') if arl_source == 'deemix_login_json' and not cfg.get('deezer_arl') else t('settings.arl_placeholder') }}">
             {% if arl_source == 'deemix_login_json' and not cfg.get('deezer_arl') %}
             <div style="margin-top: 8px;">
-              <span class="in-library-badge">Detected from Deemix login.json (read-only)</span>
+              <span class="in-library-badge">{{ t('settings.arl_detected_deemix') }}</span>
             </div>
             {% elif arl_source == 'env' and not cfg.get('deezer_arl') %}
             <div style="margin-top: 8px;">
-              <span class="in-library-badge">Using DEEZER_ARL environment variable</span>
+              <span class="in-library-badge">{{ t('settings.arl_detected_env') }}</span>
             </div>
             {% endif %}
-            <small class="form-help">Required for downloading. Auto-detected from <code>/deemix-config/login.json</code> if mounted read-only, or override manually here.</small>
+            <small class="form-help">{{ t('settings.arl_help') }}</small>
           </div>
 
-          <button type="submit" class="btn btn-primary">Save Integration Settings</button>
+          <button type="submit" class="btn btn-primary">{{ t('settings.save_arl') }}</button>
         </form>
       </div>
     </div>
@@ -378,10 +377,10 @@
       </div>
     </div>
 
-    <!-- Security Settings -->
+    <!-- Security & Credentials Settings -->
     <div class="tab-content" id="security">
       <div class="settings-section">
-        <h2>Security Options</h2>
+        <h2>{{ t('settings.security_title') }}</h2>
         <form method="post" class="settings-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="__action" value="save-security">
@@ -391,51 +390,48 @@
               <input type="checkbox" name="require_login" value="true" 
                      {% if cfg.get('security', {}).get('require_login', True) %}checked{% endif %}>
               <span class="checkmark"></span>
-              Require Login
+              {{ t('settings.require_login') }}
             </label>
-            <small class="form-help">When enabled, users must log in to access the application</small>
+            <small class="form-help">{{ t('settings.require_login_help') }}</small>
           </div>
 
-          <button type="submit" class="btn btn-primary">Save Security Settings</button>
+          <button type="submit" class="btn btn-primary">{{ t('settings.save_security') }}</button>
         </form>
       </div>
-    </div>
 
-    <!-- Credentials Settings -->
-    <div class="tab-content" id="credentials">
       <div class="settings-section">
-        <h2>Login Credentials</h2>
+        <h2>{{ t('settings.credentials_title') }}</h2>
         <form method="post" class="settings-form">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
           <input type="hidden" name="__action" value="save-credentials">
           
           <div class="form-group">
-            <label for="new_username">New Username</label>
+            <label for="new_username">{{ t('settings.new_username') }}</label>
             <input type="text" name="new_username" id="new_username" class="form-control" 
-                   placeholder="Enter new username (leave blank to keep current)">
-            <small class="form-help">Must be at least 3 characters, letters/numbers/hyphens/underscores only</small>
+                   placeholder="{{ t('settings.new_username_placeholder') }}">
+            <small class="form-help">{{ t('settings.new_username_help') }}</small>
           </div>
 
           <div class="form-group">
-            <label for="new_password">New Password</label>
+            <label for="new_password">{{ t('settings.new_password') }}</label>
             <input type="password" name="new_password" id="new_password" class="form-control" 
-                   placeholder="Enter new password (leave blank to keep current)">
-            <small class="form-help">Must be at least 6 characters long</small>
+                   placeholder="{{ t('settings.new_password_placeholder') }}">
+            <small class="form-help">{{ t('settings.new_password_help') }}</small>
           </div>
 
           <div class="form-group">
-            <label for="confirm_password">Confirm New Password</label>
+            <label for="confirm_password">{{ t('settings.confirm_password') }}</label>
             <input type="password" name="confirm_password" id="confirm_password" class="form-control" 
-                   placeholder="Confirm new password">
-            <small class="form-help">Must match the new password above</small>
+                   placeholder="{{ t('settings.confirm_password_placeholder') }}">
+            <small class="form-help">{{ t('settings.confirm_password_help') }}</small>
           </div>
 
           <div class="alert alert-warning">
             <i class="icon-warning"></i>
-            <strong>Warning:</strong> Changing credentials will log you out. You'll need to log back in with the new credentials.
+            <strong>{{ t('settings.credentials_warning_label') }}</strong> {{ t('settings.credentials_warning') }}
           </div>
 
-          <button type="submit" class="btn btn-primary">Update Credentials</button>
+          <button type="submit" class="btn btn-primary">{{ t('settings.update_credentials') }}</button>
         </form>
       </div>
     </div>

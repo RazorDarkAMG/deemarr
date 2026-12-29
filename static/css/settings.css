@@ -116,46 +116,12 @@
   font-weight: 600;
   margin: 0 0 20px 0;
   color: #fff;
-  display: flex;
-  align-items: center;
-  gap: 10px;
 }
 
-/* Theme preview icons */
-.settings-section h2::before {
-  content: '';
-  width: 24px;
-  height: 24px;
-  border-radius: 4px;
-  background: linear-gradient(135deg, #dc2626, #ef4444);
-}
-
-#general .settings-section h2::before {
-  background: linear-gradient(135deg, #6366f1, #8b5cf6);
-}
-
-#youtube .settings-section h2::before {
-  background: linear-gradient(135deg, #fc3c44, #ff6b6b);
-}
-
-#paths .settings-section h2::before {
-  background: linear-gradient(135deg, #059669, #10b981);
-}
-
-#integrations .settings-section h2::before {
-  background: linear-gradient(135deg, #ea580c, #f97316);
-}
-
-#cache .settings-section h2::before {
-  background: linear-gradient(135deg, #0284c7, #0ea5e9);
-}
-
-#security .settings-section h2::before {
-  background: linear-gradient(135deg, #dc2626, #ef4444);
-}
-
-#credentials .settings-section h2::before {
-  background: linear-gradient(135deg, #7c3aed, #a855f7);
+.settings-section + .settings-section {
+  margin-top: 32px;
+  padding-top: 28px;
+  border-top: 1px solid #2a2a2a;
 }
 
 .settings-form {

@@ -13,7 +13,8 @@ document.addEventListener('DOMContentLoaded', function() {
       
       // Add active class to clicked tab and corresponding content
       button.classList.add('active');
-      document.getElementById(targetTab).classList.add('active');
+      const targetContent = document.getElementById(targetTab);
+      if (targetContent) targetContent.classList.add('active');
       
       // Add visual feedback for tab switch
       button.style.transform = 'scale(0.95)';
@@ -25,7 +26,12 @@ document.addEventListener('DOMContentLoaded', function() {
 
   // Support deep-linking to a specific tab (e.g. /settings#library)
   if (window.location.hash) {
-    const hashTab = window.location.hash.replace(/^#/, '').trim();
+    const hashAliases = {
+      integrations: 'arl',
+      credentials: 'security'
+    };
+    const rawHash = window.location.hash.replace(/^#/, '').trim();
+    const hashTab = hashAliases[rawHash] || rawHash;
     const targetBtn = document.querySelector(`.tab-btn[data-tab="${hashTab}"]`);
     if (targetBtn) targetBtn.click();
   }
@@ -211,13 +217,13 @@ document.addEventListener('DOMContentLoaded', function() {
     if (e.ctrlKey || e.metaKey) {
       const tabShortcuts = {
         '1': 'general',
-        '2': 'youtube', 
+        '2': 'youtube',
         '3': 'upload',
         '4': 'paths',
-        '5': 'integrations',
-        '6': 'cache',
-        '7': 'security',
-        '8': 'credentials'
+        '5': 'library',
+        '6': 'arl',
+        '7': 'cache',
+        '8': 'security'
       };
       
       if (tabShortcuts[e.key]) {
