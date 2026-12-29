@@ -28,7 +28,38 @@ _REFRESH_STATE = {
     "finished_at": None,
     "last_code": None,
     "last_error": None,
+    "last_error_type": None,
 }
+
+_ARL_ERROR_MARKERS = (
+    "arl expired",
+    "invalid arl",
+    "arl is invalid",
+    "deezer account only allows low quality",
+    "check_account_status",
+    "arl not set",
+    "no arl",
+    "missing arl",
+    "arl required",
+    "failed to login",
+    "unable to login",
+)
+
+
+def detect_deemon_arl_error(output_text):
+    """Return the matching ARL error line from deemon output, or None if no ARL error."""
+    text = (output_text or "").strip()
+    if not text:
+        return None
+    for line in text.splitlines():
+        cleaned = line.strip()
+        lower = cleaned.lower()
+        if any(marker in lower for marker in _ARL_ERROR_MARKERS):
+            return cleaned[:300]
+    lower_all = text.lower()
+    if any(marker in lower_all for marker in _ARL_ERROR_MARKERS):
+        return text[-300:]
+    return None
 
 
 def get_default_cron_config():
@@ -39,6 +70,8 @@ def get_default_cron_config():
         "expression": "0 */12 * * *",
         "last_run": None,
         "last_status": None,
+        "last_error": None,
+        "last_error_type": None,
     }
 
 
@@ -59,6 +92,8 @@ def normalize_cron_config(raw):
             "expression": expr or "0 */12 * * *",
             "last_run": raw.get("last_run"),
             "last_status": raw.get("last_status"),
+            "last_error": raw.get("last_error"),
+            "last_error_type": raw.get("last_error_type"),
         })
     return base
 
@@ -89,7 +124,7 @@ def validate_cron_expression(expression):
 
 def run_deemon_refresh_job(cfg=None):
     """Execute 'deemon refresh' to check & download new/missing releases (serialized)."""
-    from .config import load_cfg, save_cfg, config_exists
+    from .config import load_cfg, save_cfg, config_exists, sync_deemon_config
 
     with _REFRESH_LOCK:
         if _REFRESH_STATE["running"]:
@@ -97,6 +132,7 @@ def run_deemon_refresh_job(cfg=None):
         _REFRESH_STATE["running"] = True
         _REFRESH_STATE["started_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         _REFRESH_STATE["last_error"] = None
+        _REFRESH_STATE["last_error_type"] = None
 
     try:
         if cfg is None and config_exists():
@@ -105,12 +141,55 @@ def run_deemon_refresh_job(cfg=None):
         workdir = (cfg.get("paths", {}).get("deemon_workdir") or "").strip() or DATA_DIR
         os.makedirs(workdir, exist_ok=True)
 
+        # Ensure deemon's /data/config.json has the effective ARL and check_account_status synced
+        effective_arl, _ = sync_deemon_config(cfg)
+        if not effective_arl:
+            finished_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            err_msg = "Deezer ARL missing. Configure your ARL in Settings > ARL or mount /deemix-config/login.json."
+            with _REFRESH_LOCK:
+                _REFRESH_STATE["running"] = False
+                _REFRESH_STATE["finished_at"] = finished_at
+                _REFRESH_STATE["last_code"] = 1
+                _REFRESH_STATE["last_error"] = err_msg
+                _REFRESH_STATE["last_error_type"] = "arl"
+            if config_exists():
+                try:
+                    latest_cfg = load_cfg()
+                    cron_cfg = normalize_cron_config(latest_cfg.get("deemon_cron"))
+                    cron_cfg["last_run"] = finished_at
+                    cron_cfg["last_status"] = "error"
+                    cron_cfg["last_error"] = err_msg
+                    cron_cfg["last_error_type"] = "arl"
+                    latest_cfg["deemon_cron"] = cron_cfg
+                    save_cfg(latest_cfg)
+                except Exception as e:
+                    print(f"[cron] Failed to persist ARL error status: {e}")
+            return False, "error"
+
         start_ts = datetime.now(timezone.utc).timestamp()
         code, out, err = run_cmd("deemon refresh", live_echo=True, cwd=workdir)
-        status = "ok" if code == 0 else "error"
+        combined_output = "\n".join(part for part in (err, out) if part)
+        arl_error = detect_deemon_arl_error(combined_output)
+
+        if arl_error:
+            status = "error"
+            error_type = "arl"
+            error_msg = arl_error
+            effective_ok = False
+        elif code != 0:
+            status = "error"
+            error_type = "error"
+            error_msg = (err or out or f"exit {code}").strip()[-300:]
+            effective_ok = False
+        else:
+            status = "ok"
+            error_type = None
+            error_msg = None
+            effective_ok = True
+
         finished_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-        if code == 0:
+        if effective_ok:
             try:
                 from .metadata_rules import apply_rules_after_download
                 apply_rules_after_download(since_ts=start_ts, cfg=cfg)
@@ -125,8 +204,9 @@ def run_deemon_refresh_job(cfg=None):
         with _REFRESH_LOCK:
             _REFRESH_STATE["running"] = False
             _REFRESH_STATE["finished_at"] = finished_at
-            _REFRESH_STATE["last_code"] = code
-            _REFRESH_STATE["last_error"] = None if code == 0 else ((err or out or f"exit {code}")[-300:])
+            _REFRESH_STATE["last_code"] = code if effective_ok else (code or 1)
+            _REFRESH_STATE["last_error"] = error_msg
+            _REFRESH_STATE["last_error_type"] = error_type
 
         if config_exists():
             try:
@@ -134,6 +214,8 @@ def run_deemon_refresh_job(cfg=None):
                 cron_cfg = normalize_cron_config(latest_cfg.get("deemon_cron"))
                 cron_cfg["last_run"] = finished_at
                 cron_cfg["last_status"] = status
+                cron_cfg["last_error"] = error_msg
+                cron_cfg["last_error_type"] = error_type
                 latest_cfg["deemon_cron"] = cron_cfg
                 save_cfg(latest_cfg)
             except Exception as e:
@@ -142,7 +224,7 @@ def run_deemon_refresh_job(cfg=None):
         # Notify on cron updates or failures (non-blocking, silent on errors)
         try:
             from .notifications import notify_event
-            if code == 0:
+            if effective_ok:
                 output_text = out or ""
                 dl_count = output_text.lower().count("track downloaded")
                 has_new = dl_count > 0 or any(
@@ -157,16 +239,21 @@ def run_deemon_refresh_job(cfg=None):
                     )
                     notify_event("cron_updates", "Deemarr — New Releases", summary)
             else:
-                err_snippet = (err or out or f"exit {code}").strip()[-200:]
+                err_snippet = (error_msg or err or out or f"exit {code}").strip()[-200:]
+                title = (
+                    "Deemarr — Deezer ARL Error"
+                    if error_type == "arl"
+                    else "Deemarr — Auto-monitoring failed"
+                )
                 notify_event(
                     "import_failed",
-                    "Deemarr — Auto-monitoring failed",
-                    f"Deemon refresh exited with code {code}: {err_snippet}",
+                    title,
+                    f"Deemon refresh failed: {err_snippet}",
                 )
         except Exception as e:
             print(f"[cron] Notification dispatch warning: {e}")
 
-        return code == 0, status
+        return effective_ok, status
     except Exception as e:
         finished_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         with _REFRESH_LOCK:
@@ -174,6 +261,7 @@ def run_deemon_refresh_job(cfg=None):
             _REFRESH_STATE["finished_at"] = finished_at
             _REFRESH_STATE["last_code"] = 1
             _REFRESH_STATE["last_error"] = str(e)
+            _REFRESH_STATE["last_error_type"] = "error"
         print(f"[cron] run_deemon_refresh_job exception: {e}")
         return False, str(e)
 
@@ -237,7 +325,12 @@ def get_cron_status(scheduler, cfg):
 
     with _REFRESH_LOCK:
         running = bool(_REFRESH_STATE["running"])
-        last_error = _REFRESH_STATE["last_error"]
+        last_error = _REFRESH_STATE["last_error"] if _REFRESH_STATE["finished_at"] else cron_cfg.get("last_error")
+        last_error_type = (
+            _REFRESH_STATE["last_error_type"]
+            if _REFRESH_STATE["finished_at"]
+            else cron_cfg.get("last_error_type")
+        )
 
     return {
         "enabled": cron_cfg["enabled"],
@@ -248,6 +341,7 @@ def get_cron_status(scheduler, cfg):
         "last_status": cron_cfg.get("last_status"),
         "running": running,
         "last_error": last_error,
+        "last_error_type": last_error_type,
     }
 
 
@@ -289,7 +383,7 @@ def run_deemon_show(kind: str, cfg):
     workdir = (cfg.get("paths", {}).get("deemon_workdir") or "").strip()
     
     try:
-        cmd = "deemon show artists" if kind == "artists" else "deemon show playlist"
+        cmd = "deemon show artists" if kind == "artists" else "deemon show playlists"
         code, out, err = run_cmd(cmd, live_echo=False, cwd=workdir if workdir else None)
         if code != 0:
             print(f"[run_deemon_show] Command failed with code {code}")
@@ -354,7 +448,7 @@ def refresh_monitors_cache(cfg):
             print("[refresh_monitors_cache] Export was empty, trying fallback")
             artists_ids = run_deemon_show("artists", cfg) or set()
 
-        playlists_cli = run_deemon_show("playlist", cfg) or set()
+        playlists_cli = run_deemon_show("playlists", cfg) or set()
 
         print(f"[refresh_monitors_cache] Found {len(artists_ids)} artists, {len(playlists_cli)} playlists")
 

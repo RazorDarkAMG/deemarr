@@ -18,6 +18,7 @@ from .config import (
     read_deemix_login_arl,
     resolve_deezer_arl,
     get_effective_deezer_arl,
+    sync_deemon_config,
 )
 from .cache import (
     load_cache,
@@ -86,6 +87,7 @@ from .monitoring import (
     apply_deemon_cron_schedule,
     get_cron_status,
     start_deemon_refresh_async,
+    detect_deemon_arl_error,
 )
 from .auth import User, verify_user_credentials, client_ip, check_ip_access
 from .notifications import (
@@ -131,6 +133,7 @@ __all__ = [
     'read_deemix_login_arl',
     'resolve_deezer_arl',
     'get_effective_deezer_arl',
+    'sync_deemon_config',
     
     # Cache
     'load_cache',
@@ -211,6 +214,7 @@ __all__ = [
     'apply_deemon_cron_schedule',
     'get_cron_status',
     'start_deemon_refresh_async',
+    'detect_deemon_arl_error',
     
     # Auth
     'User',

@@ -356,6 +356,16 @@
             <small class="form-help">{{ t('settings.arl_help') }}</small>
           </div>
 
+          <div class="form-group">
+            <label class="checkbox-label">
+              <input type="checkbox" name="deemon_check_account_status" value="true"
+                     {% if cfg.get('deemon_check_account_status', false) %}checked{% endif %}>
+              <span class="checkmark"></span>
+              {{ t('settings.check_account_status_label') }}
+            </label>
+            <small class="form-help">{{ t('settings.check_account_status_help') }}</small>
+          </div>
+
           <button type="submit" class="btn btn-primary">{{ t('settings.save_arl') }}</button>
         </form>
       </div>

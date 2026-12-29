@@ -441,10 +441,15 @@
   const cronRunNowBtn = document.getElementById('cronRunNowBtn');
   const cronStatusBadge = document.getElementById('cronStatusBadge');
   const cronNextRun = document.getElementById('cronNextRun');
+  const cronErrorBanner = document.getElementById('cronErrorBanner');
+  const cronErrorText = document.getElementById('cronErrorText');
+  const cronErrorLink = document.getElementById('cronErrorLink');
+  let cronWasRunning = Boolean(cronState && cronState.running);
 
   function renderCronUI(state) {
     cronState = state || cronState;
     if (!cronState) return;
+    const isRunning = Boolean(cronState.running);
     if (cronStatusBadge) {
       cronStatusBadge.classList.toggle('active', Boolean(cronState.enabled));
       cronStatusBadge.classList.toggle('inactive', !cronState.enabled);
@@ -463,13 +468,38 @@
         cronNextRun.textContent = '';
       }
     }
+    if (cronErrorBanner && cronErrorText) {
+      const hasError = !isRunning && cronState.last_status === 'error' && Boolean(cronState.last_error);
+      if (hasError) {
+        cronErrorBanner.style.display = 'flex';
+        cronErrorText.textContent = cronState.last_error;
+        if (cronErrorLink) {
+          cronErrorLink.style.display = cronState.last_error_type === 'arl' ? '' : 'none';
+        }
+      } else {
+        cronErrorBanner.style.display = 'none';
+        cronErrorText.textContent = '';
+      }
+    }
     if (cronRunNowBtn) {
-      cronRunNowBtn.disabled = Boolean(cronState.running);
-      cronRunNowBtn.textContent = cronState.running
+      cronRunNowBtn.disabled = isRunning;
+      cronRunNowBtn.textContent = isRunning
         ? tr('monitoring.cron_running', 'Running…')
         : tr('monitoring.cron_run_now', 'Run now');
     }
-    if (cronState.running) {
+    if (cronWasRunning && !isRunning) {
+      if (cronState.last_status === 'error' || cronState.last_error) {
+        const msg = cronState.last_error_type === 'arl'
+          ? tr('monitoring.cron_arl_error', 'Deezer ARL error: {error}', { error: cronState.last_error || '' })
+          : tr('monitoring.cron_failed', 'Manual check failed: {error}', { error: cronState.last_error || '' });
+        showToast(msg, 'error', 9000);
+      } else if (cronState.last_status === 'ok') {
+        showToast(tr('monitoring.cron_completed', 'Deemon check completed'), 'success');
+      }
+    }
+    cronWasRunning = isRunning;
+
+    if (isRunning) {
       startCronPolling();
     } else if (cronPollTimer) {
       clearInterval(cronPollTimer);
@@ -535,16 +565,28 @@
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.ok) {
+          cronWasRunning = true;
           renderCronUI(data.cron || { ...cronState, running: true });
-          showToast(tr('monitoring.cron_started', 'Manual check started'), 'success');
+          showToast(tr('monitoring.cron_started', 'Manual check started'), 'info');
         } else if (res.status === 409) {
+          cronWasRunning = true;
           renderCronUI(data.cron || { ...cronState, running: true });
           showToast(tr('monitoring.cron_already_running', 'A check is already running'), 'info');
         } else {
-          renderCronUI({ ...cronState, running: false });
-          showToast((data && data.error) || tr('monitoring.error_occurred', 'An error occurred'), 'error');
+          const errMsg = (data && data.error) || tr('monitoring.error_occurred', 'An error occurred');
+          const errType = (data && data.error_type) || 'error';
+          cronWasRunning = false;
+          renderCronUI({
+            ...(data.cron || cronState),
+            running: false,
+            last_status: 'error',
+            last_error: errMsg,
+            last_error_type: errType
+          });
+          showToast(errMsg, 'error', 9000);
         }
       } catch (e) {
+        cronWasRunning = false;
         renderCronUI({ ...cronState, running: false });
         showToast(e.message || tr('monitoring.error_occurred', 'An error occurred'), 'error');
       }

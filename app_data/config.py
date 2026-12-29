@@ -165,7 +165,7 @@ def resolve_deezer_arl(cfg=None):
             cfg = load_cfg()
         except Exception:
             cfg = {}
-    ui_arl = ((cfg or {}).get("deezer_arl") or "").strip()
+    ui_arl = decrypt_arl((cfg or {}).get("deezer_arl") or "")
     if ui_arl:
         return ui_arl, "ui"
 
@@ -180,6 +180,80 @@ def get_effective_deezer_arl(cfg=None):
     """Return resolved Deezer ARL string using standard priority order."""
     arl, _ = resolve_deezer_arl(cfg)
     return arl
+
+
+def _build_deemon_deemix_block(cfg, effective_arl=None):
+    """Build the 'deemix' config block expected by deemon CLI in /data/config.json."""
+    existing = dict((cfg or {}).get("deemix") or {})
+    if effective_arl is None:
+        effective_arl = get_effective_deezer_arl(cfg)
+    # Default check_account_status to False unless explicitly enabled in Deemarr settings
+    check_status = bool((cfg or {}).get("deemon_check_account_status", False))
+    existing.setdefault("path", "")
+    existing["arl"] = effective_arl or ""
+    existing["check_account_status"] = check_status
+    existing.setdefault("halt_download_on_error", False)
+    return existing
+
+
+def sync_deemon_config(cfg=None):
+    """
+    Ensure deemon's config.json (/data/config.json, plus workdir/config.json if distinct)
+    contains the effective Deezer ARL (env > UI > Deemix login.json) and
+    deemix.check_account_status setting.
+    Returns (effective_arl, source).
+    """
+    ensure_deemon_paths()
+    if cfg is None and config_exists():
+        try:
+            cfg = load_cfg()
+        except Exception:
+            cfg = {}
+    cfg = cfg or {}
+    arl, source = resolve_deezer_arl(cfg)
+    desired_deemix = _build_deemon_deemix_block(cfg, effective_arl=arl)
+
+    # 1. Sync main /data/config.json (symlinked to /app/.xdg/deemon/config.json)
+    if config_exists():
+        try:
+            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+                raw_disk = json.load(f)
+            disk_deemix = raw_disk.get("deemix") if isinstance(raw_disk, dict) else None
+            if (
+                not isinstance(disk_deemix, dict)
+                or disk_deemix.get("arl") != desired_deemix["arl"]
+                or disk_deemix.get("check_account_status") != desired_deemix["check_account_status"]
+            ):
+                cfg["deemix"] = desired_deemix
+                save_cfg(cfg)
+        except Exception as e:
+            print(f"[config] sync_deemon_config warning (CONFIG_PATH): {e}")
+
+    # 2. If deemon_workdir points to a distinct directory from DATA_DIR, sync its config.json too
+    workdir = (cfg.get("paths", {}).get("deemon_workdir") or "").strip()
+    if workdir and os.path.isdir(workdir):
+        alt_cfg_path = os.path.join(workdir, "config.json")
+        try:
+            if os.path.realpath(alt_cfg_path) != os.path.realpath(CONFIG_PATH):
+                alt_data = {}
+                if os.path.exists(alt_cfg_path):
+                    with open(alt_cfg_path, "r", encoding="utf-8") as f:
+                        loaded = json.load(f)
+                        if isinstance(loaded, dict):
+                            alt_data = loaded
+                alt_deemix = dict(alt_data.get("deemix") or {})
+                alt_deemix.setdefault("path", "")
+                alt_deemix["arl"] = desired_deemix["arl"]
+                alt_deemix["check_account_status"] = desired_deemix["check_account_status"]
+                alt_deemix.setdefault("halt_download_on_error", False)
+                if alt_data.get("deemix") != alt_deemix:
+                    alt_data["deemix"] = alt_deemix
+                    with open(alt_cfg_path, "w", encoding="utf-8") as f:
+                        json.dump(alt_data, f, indent=2)
+        except Exception as e:
+            print(f"[config] sync_deemon_config warning ({alt_cfg_path}): {e}")
+
+    return arl, source
 
 
 def config_exists():
@@ -197,8 +271,10 @@ def load_cfg():
 
 
 def save_cfg(cfg):
-    """Save configuration to JSON file"""
+    """Save configuration to JSON file, keeping deemon's deemix block in sync."""
     to_save = dict(cfg)
+    effective_arl = get_effective_deezer_arl(cfg)
+    to_save["deemix"] = _build_deemon_deemix_block(cfg, effective_arl=effective_arl)
     if "deezer_arl" in to_save:
         to_save["deezer_arl"] = encrypt_arl(to_save.get("deezer_arl", ""))
     with open(CONFIG_PATH, "w", encoding="utf-8") as f:
@@ -213,6 +289,13 @@ def create_initial_config(form_data):
         "host": "0.0.0.0",
         "language": "en",
         "deezer_arl": (form_data.get("deezer_arl") or "").strip(),
+        "deemon_check_account_status": False,
+        "deemix": {
+            "path": "",
+            "arl": (form_data.get("deezer_arl") or "").strip(),
+            "check_account_status": False,
+            "halt_download_on_error": False,
+        },
         "integrations": {},
         "featured_playlists": [],
         "featured_spotify_playlists": [],
@@ -284,6 +367,7 @@ def ensure_security_defaults(cfg):
     
     cfg.setdefault("language", "en")
     cfg.setdefault("featured_playlists", [])
+    cfg.setdefault("deemon_check_account_status", False)
     
     youtube = cfg.setdefault("youtube", {})
     youtube.setdefault("base_music_dir", DEFAULT_MUSIC_DIR)

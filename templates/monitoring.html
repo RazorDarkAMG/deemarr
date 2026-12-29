@@ -75,6 +75,14 @@
         </div>
 
         <div class="cron-next-run" id="cronNextRun" style="{{ '' if cron_status.enabled and cron_status.next_run else 'display:none;' }}"></div>
+
+        <div class="cron-error-banner" id="cronErrorBanner" style="{{ '' if cron_status.last_status == 'error' and cron_status.last_error else 'display:none;' }}">
+          <span class="cron-error-text" id="cronErrorText">{{ cron_status.last_error or '' }}</span>
+          <a class="cron-error-link" id="cronErrorLink" href="{{ url_for('settings') }}#arl"
+             style="{{ '' if cron_status.last_error_type == 'arl' else 'display:none;' }}">
+            {{ t('monitoring.cron_fix_arl') }}
+          </a>
+        </div>
       </div>
     </div>
 

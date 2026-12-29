@@ -24,7 +24,7 @@ from app_data import (
     # Config
     load_cfg, save_cfg, config_exists, create_initial_config, ensure_security_defaults,
     ensure_deemon_paths, get_or_create_secret_key,
-    resolve_deezer_arl, get_effective_deezer_arl,
+    resolve_deezer_arl, get_effective_deezer_arl, sync_deemon_config,
     # Cache
     load_cache, prewarm_cache, cached_home_context, refresh_home_cache_background,
     home_cache_key, invalidate_home_cache,
@@ -50,6 +50,7 @@ from app_data import (
     load_monitored, save_monitored, get_monitored_sets,
     normalize_cron_config, validate_cron_expression,
     apply_deemon_cron_schedule, get_cron_status, start_deemon_refresh_async,
+    detect_deemon_arl_error,
     # Auth
     User, verify_user_credentials, client_ip, check_ip_access,
     # Notifications
@@ -226,6 +227,7 @@ def start_scheduler():
     if not config_exists():
         return
     cfg = load_cfg()
+    sync_deemon_config(cfg)
     mins = int(cfg.get("cache", {}).get("prewarm_minutes", 5))
     homepage_refresh_mins = int(cfg.get("cache", {}).get("homepage_refresh_minutes", 180))
     
@@ -1194,6 +1196,8 @@ def api_monitoring_cron():
         "expression": expression,
         "last_run": existing.get("last_run"),
         "last_status": existing.get("last_status"),
+        "last_error": existing.get("last_error"),
+        "last_error_type": existing.get("last_error_type"),
     }
     save_cfg(cfg)
     apply_deemon_cron_schedule(scheduler, cfg)
@@ -1204,8 +1208,17 @@ def api_monitoring_cron():
 @login_required
 def api_monitoring_run_now():
     """Trigger an immediate manual Deemon refresh/download check in the background."""
-    started = start_deemon_refresh_async()
     cfg = load_cfg()
+    effective_arl, _ = sync_deemon_config(cfg)
+    status = get_cron_status(scheduler, cfg)
+    if not effective_arl:
+        return jsonify({
+            "ok": False,
+            "error_type": "arl",
+            "error": translate("monitoring.cron_arl_missing", lang=get_current_language(cfg)),
+            "cron": status,
+        }), 400
+    started = start_deemon_refresh_async()
     status = get_cron_status(scheduler, cfg)
     if not started:
         return jsonify({"ok": False, "already_running": True, "cron": status}), 409
@@ -1527,6 +1540,9 @@ def settings():
                 
             elif action == "save-integrations":
                 cfg["deezer_arl"] = (request.form.get("deezer_arl") or "").strip()
+                cfg["deemon_check_account_status"] = (
+                    request.form.get("deemon_check_account_status") == "true"
+                )
                 invalidate_home_cache()
                     
             elif action == "save-cache":
@@ -1620,6 +1636,7 @@ def settings():
                     cfg.setdefault("paths", {})["deemon_workdir"] = deemon_workdir
             
             save_cfg(cfg)
+            sync_deemon_config(cfg)
             prewarm_cache(cfg)
             saved = True
             
@@ -2724,7 +2741,10 @@ def api_refresh_by_date():
             return jsonify({"ok": False, "error": "Invalid date format. Use YYYY-MM-DD"}), 400
         
         cfg = load_cfg()
+        sync_deemon_config(cfg)
         workdir = (cfg.get("paths", {}).get("deemon_workdir") or "").strip()
+        from app_data.deemix import _deemon_env
+        run_env = _deemon_env(cfg=cfg)
         
         import subprocess
         cmd = ["deemon", "refresh", "--time-machine", date_str]
@@ -2737,21 +2757,14 @@ def api_refresh_by_date():
         print("Running command...")
         print("-" * 60)
         
-        if workdir:
-            result = subprocess.run(
-                cmd,
-                cwd=workdir,
-                capture_output=True,
-                text=True,
-                timeout=300
-            )
-        else:
-            result = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=300
-            )
+        result = subprocess.run(
+            cmd,
+            cwd=workdir if workdir else None,
+            env=run_env,
+            capture_output=True,
+            text=True,
+            timeout=300
+        )
         
         # Print output to console
         if result.stdout:
@@ -2761,17 +2774,27 @@ def api_refresh_by_date():
             print("STDERR:")
             print(result.stderr)
         
+        combined = "\n".join(p for p in (result.stderr, result.stdout) if p)
+        arl_err = detect_deemon_arl_error(combined)
+        ok = (result.returncode == 0) and not arl_err
+
         print("-" * 60)
         print(f"Return code: {result.returncode}")
-        print(f"Status: {'Success' if result.returncode == 0 else 'Failed'}")
+        print(f"Status: {'Success' if ok else 'Failed'}")
         print("=" * 60)
         
-        return jsonify({
-            "ok": result.returncode == 0,
+        resp = {
+            "ok": ok,
             "stdout": result.stdout[-2000:],
             "stderr": result.stderr[-2000:],
             "date": date_str
-        })
+        }
+        if arl_err:
+            resp["error_type"] = "arl"
+            resp["error"] = arl_err
+        elif not ok:
+            resp["error"] = (result.stderr or result.stdout or f"exit {result.returncode}").strip()[-300:]
+        return jsonify(resp)
         
     except subprocess.TimeoutExpired:
         print("Command timed out after 5 minutes")
