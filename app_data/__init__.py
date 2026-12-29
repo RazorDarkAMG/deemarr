@@ -19,6 +19,8 @@ from .config import (
     resolve_deezer_arl,
     get_effective_deezer_arl,
     sync_deemon_config,
+    normalize_monitoring_releases,
+    compute_deemon_record_types,
 )
 from .cache import (
     load_cache,
@@ -139,6 +141,8 @@ __all__ = [
     'resolve_deezer_arl',
     'get_effective_deezer_arl',
     'sync_deemon_config',
+    'normalize_monitoring_releases',
+    'compute_deemon_record_types',
     
     # Cache
     'load_cache',

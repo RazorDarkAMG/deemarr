@@ -335,7 +335,13 @@ def validate_cron_expression(expression):
 
 def run_deemon_refresh_job(cfg=None):
     """Execute 'deemon refresh' to check & download new/missing releases (serialized)."""
-    from .config import load_cfg, save_cfg, config_exists, sync_deemon_config
+    from .config import (
+        load_cfg,
+        save_cfg,
+        config_exists,
+        sync_deemon_config,
+        compute_deemon_record_types,
+    )
 
     with _REFRESH_LOCK:
         if _REFRESH_STATE["running"]:
@@ -352,8 +358,10 @@ def run_deemon_refresh_job(cfg=None):
         workdir = (cfg.get("paths", {}).get("deemon_workdir") or "").strip() or DATA_DIR
         os.makedirs(workdir, exist_ok=True)
 
-        # Ensure deemon's /data/config.json has the effective ARL and check_account_status synced
-        effective_arl, _ = sync_deemon_config(cfg)
+        record_types = compute_deemon_record_types(cfg.get("monitoring_releases"))
+
+        # Ensure deemon's /data/config.json has the effective ARL, check_account_status & record_type synced
+        effective_arl, _ = sync_deemon_config(cfg, record_type_override=record_types[0])
         if not effective_arl:
             finished_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             err_msg = "ARL expiré ou manquant : configurez votre token ARL dans Paramètres > ARL ou montez /deemix-config/login.json."
@@ -393,8 +401,35 @@ def run_deemon_refresh_job(cfg=None):
             return False, "error"
 
         start_ts = datetime.now(timezone.utc).timestamp()
-        code, out, err = run_cmd("deemon refresh", live_echo=True, cwd=workdir)
-        analysis = analyze_deemon_output(code, stdout=out, stderr=err, action="deemon refresh")
+        all_out = []
+        all_err = []
+        code = 0
+        analysis = None
+        for idx, rt in enumerate(record_types):
+            if idx > 0:
+                sync_deemon_config(cfg, record_type_override=rt)
+            c, o, e_out = run_cmd("deemon refresh", live_echo=True, cwd=workdir)
+            if o:
+                all_out.append(o)
+            if e_out:
+                all_err.append(e_out)
+            step_analysis = analyze_deemon_output(c, stdout=o, stderr=e_out, action="deemon refresh")
+            if c != 0 and code == 0:
+                code = c
+            if step_analysis["status"] == "error":
+                analysis = step_analysis
+                if step_analysis.get("error_type") == "arl":
+                    break
+            elif analysis is None or (analysis["status"] == "ok" and step_analysis["status"] == "warning"):
+                analysis = step_analysis
+
+        if len(record_types) > 1:
+            sync_deemon_config(cfg, record_type_override=record_types[0])
+
+        out = "\n".join(all_out)
+        err = "\n".join(all_err)
+        if analysis is None:
+            analysis = analyze_deemon_output(code, stdout=out, stderr=err, action="deemon refresh")
         status = analysis["status"]
         error_type = analysis["error_type"]
         error_msg = analysis["message"] if status in ("error", "warning") else None

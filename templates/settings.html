@@ -326,6 +326,37 @@
             <small class="form-help">{{ t('settings.force_album_artist_help') }}</small>
           </div>
 
+          <div class="form-group" style="margin-top: 18px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.08);">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;">
+              <label style="margin:0;">{{ t('settings.monitoring_releases_title') }}</label>
+              <button type="button" class="btn" id="selectAllReleaseTypesBtn" style="padding:4px 10px;font-size:0.78rem;">
+                {{ t('settings.monitoring_releases_all') }}
+              </button>
+            </div>
+            {% set rel_prefs = monitoring_releases if monitoring_releases is defined else {'album': true, 'ep': true, 'single': true} %}
+            <div class="checkbox-group" style="display:flex;flex-wrap:wrap;gap:14px;">
+              <label class="checkbox-label">
+                <input type="checkbox" name="monitoring_release_album" value="true" class="monitoring-release-cb"
+                       {% if rel_prefs.get('album', true) %}checked{% endif %}>
+                <span class="checkmark"></span>
+                {{ t('settings.monitoring_release_albums') }}
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" name="monitoring_release_ep" value="true" class="monitoring-release-cb"
+                       {% if rel_prefs.get('ep', true) %}checked{% endif %}>
+                <span class="checkmark"></span>
+                {{ t('settings.monitoring_release_eps') }}
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" name="monitoring_release_single" value="true" class="monitoring-release-cb"
+                       {% if rel_prefs.get('single', true) %}checked{% endif %}>
+                <span class="checkmark"></span>
+                {{ t('settings.monitoring_release_singles') }}
+              </label>
+            </div>
+            <small class="form-help">{{ t('settings.monitoring_releases_help') }}</small>
+          </div>
+
           <button type="submit" class="btn btn-primary">{{ t('settings.save_library') }}</button>
         </form>
       </div>

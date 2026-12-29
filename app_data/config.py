@@ -182,6 +182,38 @@ def get_effective_deezer_arl(cfg=None):
     return arl
 
 
+def normalize_monitoring_releases(raw):
+    """Normalize auto-download release type preferences (album, ep, single)."""
+    defaults = {"album": True, "ep": True, "single": True}
+    if not isinstance(raw, dict):
+        return defaults
+    result = {
+        "album": bool(raw.get("album", True)),
+        "ep": bool(raw.get("ep", True)),
+        "single": bool(raw.get("single", True)),
+    }
+    if not any(result.values()):
+        result["album"] = True
+    return result
+
+
+def compute_deemon_record_types(raw):
+    """Return list of deemon record_type values ('all' or subset of ['album', 'ep', 'single'])."""
+    prefs = normalize_monitoring_releases(raw)
+    selected = [k for k in ("album", "ep", "single") if prefs.get(k)]
+    if len(selected) == 3:
+        return ["all"]
+    return selected or ["album"]
+
+
+def _build_deemon_global_block(cfg, record_type_override=None):
+    """Build/update the 'global' block expected by deemon CLI in /data/config.json."""
+    existing = dict((cfg or {}).get("global") or {})
+    record_types = compute_deemon_record_types((cfg or {}).get("monitoring_releases"))
+    existing["record_type"] = record_type_override or record_types[0]
+    return existing
+
+
 def _build_deemon_deemix_block(cfg, effective_arl=None):
     """Build the 'deemix' config block expected by deemon CLI in /data/config.json."""
     existing = dict((cfg or {}).get("deemix") or {})
@@ -196,11 +228,11 @@ def _build_deemon_deemix_block(cfg, effective_arl=None):
     return existing
 
 
-def sync_deemon_config(cfg=None):
+def sync_deemon_config(cfg=None, record_type_override=None):
     """
     Ensure deemon's config.json (/data/config.json, plus workdir/config.json if distinct)
-    contains the effective Deezer ARL (env > UI > Deemix login.json) and
-    deemix.check_account_status setting.
+    contains the effective Deezer ARL (env > UI > Deemix login.json),
+    deemix.check_account_status, and global.record_type setting.
     Returns (effective_arl, source).
     """
     ensure_deemon_paths()
@@ -212,6 +244,7 @@ def sync_deemon_config(cfg=None):
     cfg = cfg or {}
     arl, source = resolve_deezer_arl(cfg)
     desired_deemix = _build_deemon_deemix_block(cfg, effective_arl=arl)
+    desired_global = _build_deemon_global_block(cfg, record_type_override=record_type_override)
 
     # 1. Sync main /data/config.json (symlinked to /app/.xdg/deemon/config.json)
     if config_exists():
@@ -219,13 +252,17 @@ def sync_deemon_config(cfg=None):
             with open(CONFIG_PATH, "r", encoding="utf-8") as f:
                 raw_disk = json.load(f)
             disk_deemix = raw_disk.get("deemix") if isinstance(raw_disk, dict) else None
+            disk_global = raw_disk.get("global") if isinstance(raw_disk, dict) else None
             if (
                 not isinstance(disk_deemix, dict)
                 or disk_deemix.get("arl") != desired_deemix["arl"]
                 or disk_deemix.get("check_account_status") != desired_deemix["check_account_status"]
+                or not isinstance(disk_global, dict)
+                or disk_global.get("record_type") != desired_global["record_type"]
             ):
                 cfg["deemix"] = desired_deemix
-                save_cfg(cfg)
+                cfg["global"] = desired_global
+                save_cfg(cfg, record_type_override=record_type_override)
         except Exception as e:
             print(f"[config] sync_deemon_config warning (CONFIG_PATH): {e}")
 
@@ -246,8 +283,11 @@ def sync_deemon_config(cfg=None):
                 alt_deemix["arl"] = desired_deemix["arl"]
                 alt_deemix["check_account_status"] = desired_deemix["check_account_status"]
                 alt_deemix.setdefault("halt_download_on_error", False)
-                if alt_data.get("deemix") != alt_deemix:
+                alt_global = dict(alt_data.get("global") or {})
+                alt_global["record_type"] = desired_global["record_type"]
+                if alt_data.get("deemix") != alt_deemix or alt_data.get("global") != alt_global:
                     alt_data["deemix"] = alt_deemix
+                    alt_data["global"] = alt_global
                     with open(alt_cfg_path, "w", encoding="utf-8") as f:
                         json.dump(alt_data, f, indent=2)
         except Exception as e:
@@ -270,11 +310,13 @@ def load_cfg():
     return cfg
 
 
-def save_cfg(cfg):
-    """Save configuration to JSON file, keeping deemon's deemix block in sync."""
+def save_cfg(cfg, record_type_override=None):
+    """Save configuration to JSON file, keeping deemon's deemix & global blocks in sync."""
     to_save = dict(cfg)
     effective_arl = get_effective_deezer_arl(cfg)
+    to_save["monitoring_releases"] = normalize_monitoring_releases(to_save.get("monitoring_releases"))
     to_save["deemix"] = _build_deemon_deemix_block(cfg, effective_arl=effective_arl)
+    to_save["global"] = _build_deemon_global_block(to_save, record_type_override=record_type_override)
     if "deezer_arl" in to_save:
         to_save["deezer_arl"] = encrypt_arl(to_save.get("deezer_arl", ""))
     with open(CONFIG_PATH, "w", encoding="utf-8") as f:
@@ -290,6 +332,10 @@ def create_initial_config(form_data):
         "language": "en",
         "deezer_arl": (form_data.get("deezer_arl") or "").strip(),
         "deemon_check_account_status": False,
+        "monitoring_releases": {"album": True, "ep": True, "single": True},
+        "global": {
+            "record_type": "all",
+        },
         "deemix": {
             "path": "",
             "arl": (form_data.get("deezer_arl") or "").strip(),
@@ -368,6 +414,7 @@ def ensure_security_defaults(cfg):
     cfg.setdefault("language", "en")
     cfg.setdefault("featured_playlists", [])
     cfg.setdefault("deemon_check_account_status", False)
+    cfg["monitoring_releases"] = normalize_monitoring_releases(cfg.get("monitoring_releases"))
     
     youtube = cfg.setdefault("youtube", {})
     youtube.setdefault("base_music_dir", DEFAULT_MUSIC_DIR)

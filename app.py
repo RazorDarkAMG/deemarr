@@ -25,6 +25,7 @@ from app_data import (
     load_cfg, save_cfg, config_exists, create_initial_config, ensure_security_defaults,
     ensure_deemon_paths, get_or_create_secret_key,
     resolve_deezer_arl, get_effective_deezer_arl, sync_deemon_config,
+    normalize_monitoring_releases,
     # Cache
     load_cache, prewarm_cache, cached_home_context, refresh_home_cache_background,
     home_cache_key, invalidate_home_cache,
@@ -1648,6 +1649,11 @@ def settings():
                 force_aa = request.form.get("force_album_artist_on_download") == "true"
                 cfg.setdefault("library", {})["force_album_artist_on_download"] = force_aa
                 set_global_force_album_artist(force_aa)
+                cfg["monitoring_releases"] = normalize_monitoring_releases({
+                    "album": request.form.get("monitoring_release_album") == "true",
+                    "ep": request.form.get("monitoring_release_ep") == "true",
+                    "single": request.form.get("monitoring_release_single") == "true",
+                })
 
             elif action == "save-security":
                 security = cfg.setdefault("security", {})
@@ -1711,6 +1717,7 @@ def settings():
     _, arl_source = resolve_deezer_arl(cfg)
     notif_cfg = load_notifications_config()
     force_album_artist_on_download = get_global_force_album_artist(cfg)
+    monitoring_releases = normalize_monitoring_releases(cfg.get("monitoring_releases"))
     return render_template(
         "settings.html",
         cfg=cfg,
@@ -1719,6 +1726,7 @@ def settings():
         arl_source=arl_source,
         notif_cfg=notif_cfg,
         force_album_artist_on_download=force_album_artist_on_download,
+        monitoring_releases=monitoring_releases,
         get_tag_library_requirements=get_tag_library_requirements,
     )
 
@@ -1843,6 +1851,22 @@ def artist_page(aid):
     lib_idx = load_library_index()
     annotate_albums_with_library(artist_name, albums, index=lib_idx, artist_id=aid)
     annotate_tracks_with_library(artist_name, top, index=lib_idx, artist_id=aid)
+
+    # Sort discography strictly by release_date descending (newest on the far left)
+    # and split into Albums vs. Singles & EPs
+    sorted_releases = sorted(
+        albums or [],
+        key=lambda r: (str(r.get("release_date") or ""), int(r.get("id") or 0)),
+        reverse=True,
+    )
+    artist_albums = [
+        r for r in sorted_releases
+        if str(r.get("record_type") or "album").strip().lower() not in ("single", "ep")
+    ]
+    artist_singles_eps = [
+        r for r in sorted_releases
+        if str(r.get("record_type") or "").strip().lower() in ("single", "ep")
+    ]
     artist_lib_stats = get_artist_library_stats(artist_name, artist_id=aid, index=lib_idx)
     artist_lib_size = (
         format_bytes(artist_lib_stats["size_bytes"], lang=get_current_language(cfg))
@@ -1865,7 +1889,8 @@ def artist_page(aid):
     return render_template(
         "artist.html",
         meta=meta,
-        albums=albums,
+        albums=artist_albums,
+        singles_eps=artist_singles_eps,
         top=top,
         similar=similar,
         bio=bio_text,

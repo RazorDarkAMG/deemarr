@@ -131,16 +131,17 @@
   </div>
 </section>
 
-<!-- All Albums FIRST (right below artist header) -->
+<!-- Albums FIRST (right below artist header, hidden if empty) -->
+{% if albums %}
 <section style="margin-top:18px">
   <div class="section-head" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
-    <h2 class="album-title" style="font-size:18px;margin:0;">{{ t('artist.all_albums') }}</h2>
+    <h2 class="album-title" style="font-size:18px;margin:0;">{{ t('artist.albums') }}</h2>
     <button class="btn" data-refresh-monitor aria-label="{{ t('artist.refresh_monitor') }}" title="{{ t('artist.refresh_monitor') }}" style="padding:6px 12px;font-size:12px;">
       ⟳ {{ t('artist.refresh_monitor') }}
     </button>
   </div>
   <div class="row row-scroll">
-    {% for r in albums or [] %}
+    {% for r in albums %}
     <a class="card" href="{{ url_for('album_page', aid=r.id) }}">
       <div class="square">
         <img class="thumb" loading="lazy" src="{{ r.cover_xl or r.cover_big or r.cover }}" alt="{{ r.title }}"/>
@@ -149,11 +150,36 @@
       {% if r.in_library %}<span class="in-library-badge">{{ t('artist.in_library') }}</span>{% endif %}
       <div class="sub muted">{{ r.release_date }}</div>
     </a>
-    {% else %}
-      <div class="muted">No albums found.</div>
     {% endfor %}
   </div>
 </section>
+{% endif %}
+
+<!-- Singles & EPs right below Albums (hidden if empty) -->
+{% if singles_eps %}
+<section style="margin-top:18px">
+  <div class="section-head" style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+    <h2 class="album-title" style="font-size:18px;margin:0;">{{ t('artist.singles_eps') }}</h2>
+    {% if not albums %}
+    <button class="btn" data-refresh-monitor aria-label="{{ t('artist.refresh_monitor') }}" title="{{ t('artist.refresh_monitor') }}" style="padding:6px 12px;font-size:12px;">
+      ⟳ {{ t('artist.refresh_monitor') }}
+    </button>
+    {% endif %}
+  </div>
+  <div class="row row-scroll">
+    {% for r in singles_eps %}
+    <a class="card" href="{{ url_for('album_page', aid=r.id) }}">
+      <div class="square">
+        <img class="thumb" loading="lazy" src="{{ r.cover_xl or r.cover_big or r.cover }}" alt="{{ r.title }}"/>
+      </div>
+      <div class="title ellipsis">{{ r.title }}</div>
+      {% if r.in_library %}<span class="in-library-badge">{{ t('artist.in_library') }}</span>{% endif %}
+      <div class="sub muted">{{ r.release_date }}{% if r.record_type %} · {{ r.record_type|upper }}{% endif %}</div>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
 
 <!-- Top Tracks (limit 4) -->
 {% if top %}
