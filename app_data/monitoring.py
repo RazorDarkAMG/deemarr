@@ -2,6 +2,7 @@
 Artist and playlist monitoring management for Deemon Remote application.
 """
 import os
+import re
 import json
 import threading
 from datetime import datetime, timezone
@@ -377,6 +378,158 @@ def validate_cron_expression(expression):
         return False, str(e)
 
 
+_ANSI_ESCAPE_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+_TRACK_DOWNLOADED_LOG_RE = re.compile(
+    r"\[(?:DEEMIX|DL)\]\s*\[track_\d+_\d+\]\s*(.+?)\s*::\s*Track downloaded\.",
+    re.IGNORECASE,
+)
+_TRACK_DOWNLOADED_GENERIC_RE = re.compile(
+    r"(?:^|\s)([^\r\n:\[\]]+?\s+-\s+[^\r\n:\[\]]+?)\s*::\s*Track downloaded\.",
+    re.IGNORECASE,
+)
+_RELEASE_DOWNLOAD_PATTERNS = (
+    re.compile(
+        r"(?:^|\]\s*|::\s*)(?:downloading|downloaded|finished downloading)"
+        r"(?:\s+(?:album|release|single|ep|playlist))?\s*:\s*(.+)$",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?:^|\]\s*|::\s*)downloading\s+([^\r\n]+?\s+-\s+[^\r\n]+)$",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(?:^|\]\s*|::\s*)new releases?\s+found\s*:\s*(.+)$",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\[(?:DEEMIX|DL)\]\s*\[album_\d+[^\]]*\]\s*(.+?)\s*::\s*(?:album|download)\s+(?:completed|downloaded|finished)",
+        re.IGNORECASE,
+    ),
+)
+_NOISE_LINE_MARKERS = (
+    "checking for new releases",
+    "no new releases",
+    "0 new release",
+    "already exists",
+    "already in library",
+    "skipping ",
+    "skipped",
+    "failed to",
+    "traceback",
+)
+
+
+def _read_log_slice(log_path, start_offset=0):
+    """Read only the bytes appended to deemon.log since start_offset."""
+    if not log_path or not os.path.isfile(log_path):
+        return ""
+    try:
+        size = os.path.getsize(log_path)
+        offset = start_offset if 0 <= start_offset <= size else 0
+        with open(log_path, "r", encoding="utf-8", errors="ignore") as f:
+            f.seek(offset)
+            return f.read()
+    except OSError:
+        return ""
+
+
+def _clean_release_label(raw):
+    """Normalize a parsed release/track label and drop empty or non-title artifacts."""
+    label = _ANSI_ESCAPE_RE.sub("", str(raw or "")).strip()
+    label = re.sub(r"\s*\[\d+%\]\s*$", "", label).strip()
+    label = re.sub(r"\s*\(\d+/\d+\)\s*$", "", label).strip()
+    label = label.strip(" .:-\t")
+    low = label.lower()
+    if not label or len(label) < 2:
+        return ""
+    if low in ("new releases", "releases", "tracks", "track", "album", "albums", "none", "0"):
+        return ""
+    if label.isdigit():
+        return ""
+    return label
+
+
+def parse_deemon_refresh_downloads(stdout_text="", log_slice=""):
+    """
+    Parse deemon refresh stdout and the newly appended deemon.log slice to extract
+    the real downloaded releases and tracks (avoiding false positives like
+    'Checking for new releases...' or 'No new releases found').
+    """
+    releases = []
+    seen_releases = set()
+    tracks = []
+    seen_tracks = set()
+
+    combined_sources = (
+        _ANSI_ESCAPE_RE.sub("", stdout_text or ""),
+        _ANSI_ESCAPE_RE.sub("", log_slice or ""),
+    )
+
+    for source in combined_sources:
+        for raw_line in source.splitlines():
+            line = raw_line.strip()
+            if not line:
+                continue
+            low = line.lower()
+
+            # 1. Track-level confirmations (most reliable signal from deemon/deemix)
+            m_track = _TRACK_DOWNLOADED_LOG_RE.search(line) or _TRACK_DOWNLOADED_GENERIC_RE.search(line)
+            if m_track:
+                track_label = _clean_release_label(m_track.group(1))
+                if track_label and track_label.lower() not in seen_tracks:
+                    seen_tracks.add(track_label.lower())
+                    tracks.append(track_label)
+                continue
+
+            if any(marker in low for marker in _NOISE_LINE_MARKERS):
+                continue
+
+            # 2. Release-level download lines
+            for pat in _RELEASE_DOWNLOAD_PATTERNS:
+                m_rel = pat.search(line)
+                if m_rel:
+                    rel_label = _clean_release_label(m_rel.group(1))
+                    if rel_label and rel_label.lower() not in seen_releases:
+                        seen_releases.add(rel_label.lower())
+                        releases.append(rel_label)
+                    break
+
+    return {
+        "releases": releases,
+        "tracks": tracks,
+        "release_count": len(releases),
+        "track_count": len(tracks),
+        "has_downloads": bool(releases or tracks),
+    }
+
+
+def format_deemon_download_summary(dl_info, max_items=8):
+    """Format a concise, informative notification message listing downloaded releases/tracks."""
+    if not isinstance(dl_info, dict) or not dl_info.get("has_downloads"):
+        return ""
+
+    releases = dl_info.get("releases") or []
+    tracks = dl_info.get("tracks") or []
+    r_count = len(releases)
+    t_count = len(tracks)
+
+    if r_count > 0:
+        header = f"{r_count} nouvelle(s) sortie(s) téléchargée(s)"
+        if t_count > 0:
+            header += f" ({t_count} piste(s))"
+        header += " :"
+        lines = [header] + [f"• {name}" for name in releases[:max_items]]
+        if r_count > max_items:
+            lines.append(f"… et {r_count - max_items} autre(s)")
+        return "\n".join(lines)
+
+    header = f"{t_count} nouvelle(s) piste(s) téléchargée(s) :"
+    lines = [header] + [f"• {name}" for name in tracks[:max_items]]
+    if t_count > max_items:
+        lines.append(f"… et {t_count - max_items} autre(s)")
+    return "\n".join(lines)
+
+
 def run_deemon_refresh_job(cfg=None):
     """Execute 'deemon refresh' to check & download new/missing releases (serialized)."""
     from .config import (
@@ -452,7 +605,12 @@ def run_deemon_refresh_job(cfg=None):
         analysis = None
 
         # Run main deemon refresh (honors per-artist record_type stored in deemon DB)
-        ensure_writable_deemon_log_dir()
+        _, active_log_path = ensure_writable_deemon_log_dir()
+        log_start_offset = (
+            os.path.getsize(active_log_path)
+            if active_log_path and os.path.isfile(active_log_path)
+            else 0
+        )
         run_env = _deemon_env(cfg=cfg)
         log_deemon_config_debug(run_env, action="deemon refresh")
         c, o, e_out = run_cmd("deemon refresh", env=run_env, live_echo=True, cwd=workdir)
@@ -545,19 +703,14 @@ def run_deemon_refresh_job(cfg=None):
         try:
             from .notifications import notify_event, notify_deemon_failure
             if effective_ok:
-                output_text = out or ""
-                dl_count = output_text.lower().count("track downloaded")
-                has_new = dl_count > 0 or any(
-                    kw in output_text.lower()
-                    for kw in ("new release", "downloading ", "downloaded:")
-                )
-                if has_new:
-                    summary = (
-                        f"Deemon auto-monitoring downloaded {dl_count} track(s)."
-                        if dl_count > 0
-                        else "Deemon auto-monitoring detected and downloaded new releases."
-                    )
-                    notify_event("cron_updates", "Deemarr — New Releases", summary)
+                log_slice = _read_log_slice(active_log_path, log_start_offset)
+                dl_info = parse_deemon_refresh_downloads(stdout_text=out or "", log_slice=log_slice)
+                if dl_info["has_downloads"]:
+                    summary = format_deemon_download_summary(dl_info)
+                    if summary:
+                        notify_event("cron_updates", "Deemarr — Nouvelles sorties", summary)
+                else:
+                    print("[cron] No new releases downloaded; skipping notification dispatch.")
             else:
                 notify_deemon_failure(analysis)
         except Exception as e:
