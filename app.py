@@ -2497,7 +2497,16 @@ def api_library_refresh():
 @app.route("/api/download", methods=["POST"])
 def api_download():
     from datetime import timezone
-    from app_data.monitoring import _is_deemix_download_successful, _ANSI_ESCAPE_RE, _relocate_release_to_monitored_artist
+    from app_data.monitoring import (
+        _is_deemix_download_successful,
+        _ANSI_ESCAPE_RE,
+        _relocate_release_to_monitored_artist,
+        is_deemon_activity_active,
+        begin_deemon_activity,
+        update_deemon_activity_from_line,
+        update_deemon_activity_progress,
+        finish_deemon_activity,
+    )
 
     data = request.json or {}
     url = (data.get("url") or "").strip()
@@ -2584,77 +2593,121 @@ def api_download():
     lang = get_current_language(cfg)
     start_ts = time.time()
     streamed_tracks = {"count": 0}
+    should_track_activity = not is_deemon_activity_active()
 
     def _on_manual_line(line):
+        if should_track_activity:
+            update_deemon_activity_from_line(line)
         low_ln = _ANSI_ESCAPE_RE.sub("", str(line or "")).lower()
         if "track downloaded." in low_ln:
             streamed_tracks["count"] += 1
-
-    # For full artist downloads, deduplicate editions (Clean/Explicit, Standard/Deluxe)
-    # before invoking deemix so duplicate releases aren't downloaded back-to-back.
-    if m_art:
-        artist_urls_to_download = []
-        try:
-            art_meta, art_releases, _, _ = deezer_get_artist(resolved_artist_id)
-            resolved_artist_name = (art_meta or {}).get("name", "") or resolved_artist_name
-            if resolved_artist_name:
-                label = resolved_artist_name
-            if art_releases:
-                lib_idx = load_library_index()
-                annotate_albums_with_library(
-                    resolved_artist_name, art_releases, index=lib_idx, artist_id=resolved_artist_id
+            if should_track_activity:
+                pct = (
+                    min(99, int((streamed_tracks["count"] / resolved_nb_tracks) * 100))
+                    if resolved_nb_tracks > 0
+                    else None
                 )
-                deduped = deduplicate_releases(art_releases)
-                if not force:
-                    deduped = [r for r in deduped if not r.get("in_library")]
-                    if not deduped:
-                        return jsonify({
-                            "ok": True,
-                            "skipped": True,
-                            "in_library": True,
-                            "label": label,
-                            "message": f"All releases by {label} are already in your local library.",
-                        })
-                artist_urls_to_download = [
-                    f"https://www.deezer.com/album/{r['id']}"
-                    for r in deduped
-                    if r.get("id")
-                ]
-        except Exception as e:
-            print(f"[api_download] Artist deduplication warning: {e}")
+                update_deemon_activity_progress(
+                    status="downloading",
+                    artist=resolved_artist_name,
+                    title=resolved_title or label,
+                    item=label,
+                    progress=pct,
+                    downloaded_count=streamed_tracks["count"],
+                    action="manual download",
+                )
 
-        if artist_urls_to_download:
-            arl = get_effective_deezer_arl(cfg)
-            all_out = []
-            all_err = []
-            code = 0
-            for album_url in artist_urls_to_download:
-                c, o, e_out = deemix_download(album_url, arl, cfg, on_line=_on_manual_line)
-                if o:
-                    all_out.append(o)
-                if e_out:
-                    all_err.append(e_out)
-                if c != 0:
-                    code = c
-            out = "\n".join(all_out)
-            err = "\n".join(all_err)
+    if should_track_activity:
+        begin_deemon_activity("manual download", initial_status="downloading")
+        update_deemon_activity_progress(
+            status="downloading",
+            artist=resolved_artist_name,
+            title=resolved_title or label,
+            item=label,
+            progress=0 if resolved_nb_tracks > 0 else None,
+            downloaded_count=0,
+            action="manual download",
+        )
+
+    code = 1
+    out = ""
+    err = ""
+    dl_ok = False
+    err_detail = ""
+    activity_finished = False
+    try:
+        # For full artist downloads, deduplicate editions (Clean/Explicit, Standard/Deluxe)
+        # before invoking deemix so duplicate releases aren't downloaded back-to-back.
+        if m_art:
+            artist_urls_to_download = []
+            try:
+                art_meta, art_releases, _, _ = deezer_get_artist(resolved_artist_id)
+                resolved_artist_name = (art_meta or {}).get("name", "") or resolved_artist_name
+                if resolved_artist_name:
+                    label = resolved_artist_name
+                if art_releases:
+                    lib_idx = load_library_index()
+                    annotate_albums_with_library(
+                        resolved_artist_name, art_releases, index=lib_idx, artist_id=resolved_artist_id
+                    )
+                    deduped = deduplicate_releases(art_releases)
+                    if not force:
+                        deduped = [r for r in deduped if not r.get("in_library")]
+                        if not deduped:
+                            if should_track_activity:
+                                finish_deemon_activity(
+                                    status="idle",
+                                    action="manual download",
+                                    already_recorded_count=0,
+                                    record_empty_scan=False,
+                                )
+                                activity_finished = True
+                            return jsonify({
+                                "ok": True,
+                                "skipped": True,
+                                "in_library": True,
+                                "label": label,
+                                "message": f"All releases by {label} are already in your local library.",
+                            })
+                    artist_urls_to_download = [
+                        f"https://www.deezer.com/album/{r['id']}"
+                        for r in deduped
+                        if r.get("id")
+                    ]
+            except Exception as e:
+                print(f"[api_download] Artist deduplication warning: {e}")
+
+            if artist_urls_to_download:
+                arl = get_effective_deezer_arl(cfg)
+                all_out = []
+                all_err = []
+                code = 0
+                for album_url in artist_urls_to_download:
+                    c, o, e_out = deemix_download(album_url, arl, cfg, on_line=_on_manual_line)
+                    if o:
+                        all_out.append(o)
+                    if e_out:
+                        all_err.append(e_out)
+                    if c != 0:
+                        code = c
+                out = "\n".join(all_out)
+                err = "\n".join(all_err)
+            else:
+                code, out, err = deemix_download(url, get_effective_deezer_arl(cfg), cfg, on_line=_on_manual_line)
         else:
             code, out, err = deemix_download(url, get_effective_deezer_arl(cfg), cfg, on_line=_on_manual_line)
-    else:
-        code, out, err = deemix_download(url, get_effective_deezer_arl(cfg), cfg, on_line=_on_manual_line)
 
-    combined_out = _ANSI_ESCAPE_RE.sub(
-        "",
-        "\n".join(part.strip() for part in (out, err) if part and part.strip()),
-    ).strip()
-    dl_analysis = analyze_deemon_output(code, stdout=out, stderr=err, action=f"manual download {label}")
-    dl_ok = _is_deemix_download_successful(code, combined_out, dl_analysis)
-    now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    tracks_count = streamed_tracks["count"] or resolved_nb_tracks
-    err_detail = "" if dl_ok else (combined_out[-600:] if combined_out else f"exit {code}")
+        combined_out = _ANSI_ESCAPE_RE.sub(
+            "",
+            "\n".join(part.strip() for part in (out, err) if part and part.strip()),
+        ).strip()
+        dl_analysis = analyze_deemon_output(code, stdout=out, stderr=err, action=f"manual download {label}")
+        dl_ok = _is_deemix_download_successful(code, combined_out, dl_analysis)
+        now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        tracks_count = streamed_tracks["count"] or resolved_nb_tracks
+        err_detail = "" if dl_ok else (combined_out[-600:] if combined_out else f"exit {code}")
 
-    # Persist manual download entry in /data/downloads_history.json
-    try:
+        # Persist manual download entry in /data/downloads_history.json
         base_title = resolved_title or label
         title_display = f"{base_title} ({tracks_count} pistes)" if (dl_ok and tracks_count > 0) else base_title
         append_downloads_history([{
@@ -2671,53 +2724,101 @@ def api_download():
             "source": "manual",
             "action": "manual download",
         }])
-    except Exception as e:
-        print(f"[api_download] Failed to append manual download history: {e}")
 
-    if dl_ok:
-        apply_rules_after_download(
-            artist_name=resolved_artist_name,
-            artist_id=resolved_artist_id,
-            since_ts=start_ts,
-            cfg=cfg,
-        )
-        if resolved_artist_name:
-            try:
-                _relocate_release_to_monitored_artist(
-                    artist_name=resolved_artist_name,
-                    artist_id=resolved_artist_id,
-                    since_ts=start_ts,
-                    cfg=cfg,
-                )
-            except Exception as e:
-                print(f"[api_download] relocate warning: {e}")
-            try:
-                rescan_artist_folder(
-                    resolved_artist_name,
-                    artist_id=resolved_artist_id,
-                    cfg=cfg,
-                )
-            except Exception as e:
-                print(f"[api_download] rescan_artist_folder warning: {e}")
-        notify_event(
-            "import_complete",
-            translate("downloads.notif_complete_title", lang=lang),
-            translate("downloads.toast_downloaded", lang=lang, item=label),
-        )
-    else:
-        notify_event(
-            "import_failed",
-            translate("downloads.notif_failed_title", lang=lang),
-            f"{translate('downloads.toast_failed', lang=lang, item=label)}: {err_detail[:200]}",
-        )
-    return jsonify({
-        "ok": dl_ok,
-        "label": label,
-        "artist": resolved_artist_name,
-        "title": resolved_title,
-        "stdout": out[-2000:],
-        "stderr": err[-2000:],
-    })
+        if should_track_activity:
+            finish_deemon_activity(
+                status="idle" if dl_ok else "error",
+                error=None if dl_ok else err_detail,
+                dl_info=None,
+                action="manual download",
+                already_recorded_count=1 if dl_ok else 0,
+                record_empty_scan=False,
+            )
+            activity_finished = True
+
+        if dl_ok:
+            apply_rules_after_download(
+                artist_name=resolved_artist_name,
+                artist_id=resolved_artist_id,
+                since_ts=start_ts,
+                cfg=cfg,
+            )
+            if resolved_artist_name:
+                try:
+                    _relocate_release_to_monitored_artist(
+                        artist_name=resolved_artist_name,
+                        artist_id=resolved_artist_id,
+                        since_ts=start_ts,
+                        cfg=cfg,
+                    )
+                except Exception as e:
+                    print(f"[api_download] relocate warning: {e}")
+                try:
+                    rescan_artist_folder(
+                        resolved_artist_name,
+                        artist_id=resolved_artist_id,
+                        cfg=cfg,
+                    )
+                except Exception as e:
+                    print(f"[api_download] rescan_artist_folder warning: {e}")
+            notify_event(
+                "import_complete",
+                translate("downloads.notif_complete_title", lang=lang),
+                translate("downloads.toast_downloaded", lang=lang, item=label),
+            )
+        else:
+            notify_event(
+                "import_failed",
+                translate("downloads.notif_failed_title", lang=lang),
+                f"{translate('downloads.toast_failed', lang=lang, item=label)}: {err_detail[:200]}",
+            )
+        return jsonify({
+            "ok": dl_ok,
+            "label": label,
+            "artist": resolved_artist_name,
+            "title": resolved_title,
+            "stdout": out[-2000:],
+            "stderr": err[-2000:],
+        })
+    except Exception as exc:
+        now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        exc_msg = str(exc)[:260]
+        try:
+            append_downloads_history([{
+                "timestamp": now_iso,
+                "date": now_iso,
+                "artist": resolved_artist_name or "Deemon",
+                "artist_id": str(resolved_artist_id) if resolved_artist_id else "",
+                "title": resolved_title or label,
+                "cover_url": resolved_cover_url,
+                "tracks_count": 0,
+                "track_count": 0,
+                "status": "error",
+                "error": exc_msg,
+                "source": "manual",
+                "action": "manual download",
+            }])
+        except Exception:
+            pass
+        if should_track_activity and not activity_finished:
+            finish_deemon_activity(
+                status="error",
+                error=exc_msg,
+                dl_info=None,
+                action="manual download",
+                already_recorded_count=0,
+                record_empty_scan=False,
+            )
+            activity_finished = True
+        return jsonify({"ok": False, "error": exc_msg}), 500
+    finally:
+        if should_track_activity and not activity_finished:
+            finish_deemon_activity(
+                status="idle",
+                action="manual download",
+                already_recorded_count=1 if dl_ok else 0,
+                record_empty_scan=False,
+            )
 
 @app.route("/api/download-playlist-as-album", methods=["POST"])
 def api_download_playlist_as_album():

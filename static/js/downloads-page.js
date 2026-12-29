@@ -222,7 +222,7 @@
         }
         return `
           <tr>
-            <td class="dl-date-cell">${escHtml(formatDateTime(entry.timestamp))}</td>
+            <td class="dl-date-cell">${escHtml(formatDateTime(entry.timestamp || entry.date))}</td>
             <td class="dl-artist-cell">${artistHtml}</td>
             <td class="dl-release-cell">
               <div class="dl-release-row">
