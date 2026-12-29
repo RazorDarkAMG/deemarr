@@ -99,14 +99,14 @@ def deemix_download_album(playlist_url, output_path, arl, cfg):
     return run_cmd(cmd, env=_deemon_env(extra, cfg=cfg), cwd=workdir if workdir else None)
 
 
-def monitor_artist(name_or_id, action="add", cfg=None):
-    """Add or remove artist monitoring via deemon"""
+def monitor_artist(name_or_id, action="add", cfg=None, release_types=None):
+    """Add, update, or remove artist monitoring via deemon with optional per-artist record_type."""
     if cfg is None:
         from .config import load_cfg
         cfg = load_cfg()
-    
+
     workdir = (cfg.get("paths", {}).get("deemon_workdir") or "").strip()
-    
+
     target = str(name_or_id).strip()
     m = re.search(r"/artist/(\d+)", target)
     if m:
@@ -117,7 +117,13 @@ def monitor_artist(name_or_id, action="add", cfg=None):
     if (action or "").lower() == "remove":
         cmd = f"deemon monitor --remove --artist-id {aid}"
     else:
-        cmd = f"deemon monitor --artist-id {aid}"
+        record_type_flag = ""
+        if release_types is not None:
+            from .monitoring import release_types_to_deemon_record_types
+            deemon_rts = release_types_to_deemon_record_types(release_types)
+            if deemon_rts:
+                record_type_flag = f" --record-type {deemon_rts[0]}"
+        cmd = f"deemon monitor --artist-id {aid}{record_type_flag}"
     return run_cmd(cmd, cwd=workdir if workdir else None)
 
 

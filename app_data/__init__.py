@@ -76,14 +76,20 @@ from .i18n import (
 from .deemix import deemix_download, monitor_artist, monitor_playlist, parse_recent_tracks
 from .log_parser import get_recent_downloads, parse_deemon_log  # NEW: Log parser for recent downloads
 from .monitoring import (
-    MONITOR_CACHE, 
+    MONITOR_CACHE,
     CRON_PRESETS,
-    initialize_monitor_cache, 
-    refresh_monitors_cache, 
+    DEFAULT_RELEASE_TYPES,
+    initialize_monitor_cache,
+    refresh_monitors_cache,
     refresh_monitors_job,
     load_monitored,
     save_monitored,
     get_monitored_sets,
+    normalize_release_types,
+    load_monitored_release_types,
+    get_artist_release_types,
+    set_artist_release_types,
+    remove_artist_release_types,
     normalize_cron_config,
     validate_cron_expression,
     apply_deemon_cron_schedule,
@@ -112,6 +118,9 @@ from .metadata_rules import (
     apply_rules_to_artist_files,
     apply_rules_after_download,
     collect_library_genres,
+    load_cached_library_genres,
+    save_cached_library_genres,
+    start_library_genres_scan_async,
 )
 from .upload import (
     is_allowed_file,

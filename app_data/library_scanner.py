@@ -77,6 +77,7 @@ def _read_audio_tags(filepath, music_dir):
     album = ""
     year = ""
     title = ""
+    genre = ""
 
     try:
         audio = MutagenFile(filepath, easy=True)
@@ -85,6 +86,7 @@ def _read_audio_tags(filepath, music_dir):
             artist = _first_tag(tags, "albumartist", "artist")
             album = _first_tag(tags, "album")
             title = _first_tag(tags, "title")
+            genre = _first_tag(tags, "genre")
             raw_date = _first_tag(tags, "date", "year", "originaldate")
             if raw_date:
                 m = _YEAR_RE.search(raw_date)
@@ -112,7 +114,7 @@ def _read_audio_tags(filepath, music_dir):
         stem = os.path.splitext(os.path.basename(filepath))[0]
         title = _LEADING_TRACK_NUM_RE.sub("", stem).strip()
 
-    return artist.strip(), album.strip(), year, title.strip()
+    return artist.strip(), album.strip(), year, title.strip(), genre.strip()
 
 
 def _empty_index(music_dir=DEFAULT_MUSIC_DIR):
@@ -220,9 +222,10 @@ def scan_library(music_dir=None, index_path=LIBRARY_INDEX_PATH, update_live_stat
             album_raw = str(cached.get("album_raw") or "")
             year = str(cached.get("year") or "")
             title_raw = str(cached.get("title_raw") or "")
+            genre_raw = str(cached.get("genre_raw") or "")
             files_unchanged += 1
         else:
-            artist_raw, album_raw, year, title_raw = _read_audio_tags(filepath, target_dir)
+            artist_raw, album_raw, year, title_raw, genre_raw = _read_audio_tags(filepath, target_dir)
             if cached is None:
                 files_added += 1
             else:
@@ -239,6 +242,7 @@ def scan_library(music_dir=None, index_path=LIBRARY_INDEX_PATH, update_live_stat
             "album_raw": album_raw,
             "year": year,
             "title_raw": title_raw,
+            "genre_raw": genre_raw,
         }
 
         if update_live_state and (idx % 25 == 0 or idx == total_files):
@@ -260,6 +264,7 @@ def scan_library(music_dir=None, index_path=LIBRARY_INDEX_PATH, update_live_stat
 
     # Rebuild artists_map cleanly in memory from new_files
     artists_map = {}
+    genres_by_lower = {}
     album_count = 0
     track_count = 0
     total_size_bytes = 0
@@ -271,6 +276,12 @@ def scan_library(music_dir=None, index_path=LIBRARY_INDEX_PATH, update_live_stat
         album_raw = meta.get("album_raw") or ""
         year = meta.get("year") or ""
         title_raw = meta.get("title_raw") or ""
+        genre_raw = meta.get("genre_raw") or ""
+        if genre_raw:
+            for part in str(genre_raw).split(";"):
+                gs = part.strip()
+                if gs and gs.lower() not in genres_by_lower:
+                    genres_by_lower[gs.lower()] = gs
 
         norm_artist = normalize_name(artist_raw)
         norm_album = normalize_name(album_raw)
@@ -338,6 +349,7 @@ def scan_library(music_dir=None, index_path=LIBRARY_INDEX_PATH, update_live_stat
         "files_unchanged": files_unchanged,
     }
 
+    sorted_genres = sorted(genres_by_lower.values(), key=lambda s: s.lower())
     index_data = {
         "last_scan": finished_at,
         "music_dir": target_dir,
@@ -348,6 +360,7 @@ def scan_library(music_dir=None, index_path=LIBRARY_INDEX_PATH, update_live_stat
             "tracks": track_count,
             "size_bytes": total_size_bytes,
         },
+        "genres": sorted_genres,
         "artists": artists_map,
         "files": new_files,
         "last_diff": diff_summary,
@@ -358,6 +371,13 @@ def scan_library(music_dir=None, index_path=LIBRARY_INDEX_PATH, update_live_stat
     with open(tmp_path, "w", encoding="utf-8") as f:
         json.dump(index_data, f, indent=2, ensure_ascii=False)
     os.replace(tmp_path, index_path)
+
+    # Keep lightweight /data/library_genres.json cache in sync after every scan
+    try:
+        from .metadata_rules import save_cached_library_genres
+        save_cached_library_genres(sorted_genres)
+    except Exception as e:
+        print(f"[library_scanner] Failed to update library_genres.json: {e}")
 
     if update_live_state:
         with _SCAN_LOCK:

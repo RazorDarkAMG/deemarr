@@ -261,5 +261,15 @@
   "metadata.save_error": "Impossibile salvare la regola metadati",
   "metadata.applied_count": "{modified} / {scanned} brani aggiornati",
   "metadata.applied_none": "Nessun brano da aggiornare ({scanned} analizzati)",
-  "metadata.apply_error": "Errore nell'applicazione dei metadati"
+  "metadata.apply_error": "Errore nell'applicazione dei metadati",
+  "follow_modal.title": "Segui {name}",
+  "follow_modal.hint": "Scegli quali tipi di uscite Deemon scaricherà automaticamente per questo artista:",
+  "follow_modal.albums": "Album",
+  "follow_modal.eps": "EP",
+  "follow_modal.singles": "Singoli",
+  "follow_modal.save_btn": "Salva monitoraggio",
+  "follow_modal.select_at_least_one": "Seleziona almeno un tipo di uscita.",
+  "follow_modal.edit_types": "Modifica tipi di uscite",
+  "follow_modal.edit_types_tooltip": "Tipi monitorati: {types}",
+  "follow_modal.updated": "Tipi di uscite aggiornati per {name}"
 }

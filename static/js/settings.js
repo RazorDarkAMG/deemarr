@@ -597,16 +597,6 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
 
-  // Select all auto-download release types shortcut (Albums, EPs, Singles)
-  const selectAllReleaseTypesBtn = document.getElementById('selectAllReleaseTypesBtn');
-  if (selectAllReleaseTypesBtn) {
-    selectAllReleaseTypesBtn.addEventListener('click', function() {
-      document.querySelectorAll('.monitoring-release-cb').forEach(cb => {
-        cb.checked = true;
-      });
-    });
-  }
-
   // FFmpeg guide function
   window.showFFmpegGuide = function() {
     const guideText = `

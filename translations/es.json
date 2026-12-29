@@ -261,5 +261,15 @@
   "metadata.save_error": "Error al guardar la regla de metadatos",
   "metadata.applied_count": "{modified} / {scanned} pistas actualizadas",
   "metadata.applied_none": "No fue necesario modificar ninguna pista ({scanned} analizadas)",
-  "metadata.apply_error": "Error al aplicar los metadatos"
+  "metadata.apply_error": "Error al aplicar los metadatos",
+  "follow_modal.title": "Seguir a {name}",
+  "follow_modal.hint": "Elige qué tipos de lanzamientos descargará Deemon automáticamente para este artista:",
+  "follow_modal.albums": "Álbumes",
+  "follow_modal.eps": "EPs",
+  "follow_modal.singles": "Sencillos",
+  "follow_modal.save_btn": "Guardar seguimiento",
+  "follow_modal.select_at_least_one": "Selecciona al menos un tipo de lanzamiento.",
+  "follow_modal.edit_types": "Editar tipos de lanzamientos",
+  "follow_modal.edit_types_tooltip": "Tipos seguidos: {types}",
+  "follow_modal.updated": "Tipos de lanzamientos actualizados para {name}"
 }

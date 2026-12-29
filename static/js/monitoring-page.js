@@ -149,6 +149,17 @@
         ? `<a class="library-artist-id-link" href="${artistUrl}">ID : ${escHtml(a.deezer_id)}</a>${a.manual_override ? `<span class="library-id-verified" title="${escHtml(tr('monitoring.manual_verified', 'Verified'))}">✓</span>` : ''}`
         : `<span>${escHtml(tr('monitoring.id_unresolved', 'ID unresolved'))}</span>`;
 
+      const typesLabel = typeof window.formatReleaseTypesLabel === 'function'
+        ? window.formatReleaseTypesLabel(a.release_types)
+        : 'Albums · EPs · Singles';
+      const editTypesBtnHtml = a.is_monitored
+        ? `<button type="button"
+                   class="lib-types-btn lib-meta-btn"
+                   data-types-norm="${escHtml(a.norm_name)}"
+                   title="${escHtml(tr('follow_modal.edit_types_tooltip', 'Release types: {types}', { types: typesLabel }))}"
+                   aria-label="${escHtml(tr('follow_modal.edit_types', 'Edit release types'))}">⚙</button>`
+        : '';
+
       return `
         <div class="library-artist-row">
           <div class="library-artist-top">
@@ -174,6 +185,7 @@
                       data-fix-norm="${escHtml(a.norm_name)}"
                       title="${escHtml(tr('monitoring.fix_id', 'Fix ID'))}"
                       aria-label="${escHtml(tr('monitoring.fix_id', 'Fix ID'))}">✎</button>
+              ${editTypesBtnHtml}
             </div>
             <button type="button"
                     class="lib-toggle-btn ${a.is_monitored ? 'monitoring' : ''}"
@@ -216,6 +228,14 @@
       }
     });
 
+    list.querySelectorAll('.lib-types-btn').forEach(btn => {
+      const norm = btn.getAttribute('data-types-norm');
+      const item = unifiedArtists.find(x => x.norm_name === norm);
+      if (item) {
+        btn.addEventListener('click', () => openFollowModalForItem(item, 'update'));
+      }
+    });
+
     list.querySelectorAll('.lib-toggle-btn').forEach(btn => {
       const norm = btn.getAttribute('data-norm');
       const item = unifiedArtists.find(x => x.norm_name === norm);
@@ -227,7 +247,57 @@
       btn.addEventListener('mouseleave', () => {
         if (!btn.disabled && item.is_monitored) btn.textContent = tr('artist.monitored', 'Monitored');
       });
-      btn.addEventListener('click', () => toggleArtist(item, btn));
+      btn.addEventListener('click', () => {
+        if (!item.is_monitored && typeof window.openFollowArtistModal === 'function') {
+          openFollowModalForItem(item, 'add');
+        } else {
+          toggleArtist(item, btn);
+        }
+      });
+    });
+  }
+
+  function openFollowModalForItem(item, action) {
+    if (typeof window.openFollowArtistModal !== 'function') return;
+    const isUpdate = action === 'update';
+    window.openFollowArtistModal({
+      artistName: item.name,
+      deezerId: item.deezer_id || '',
+      isMonitored: Boolean(item.is_monitored),
+      releaseTypes: isUpdate && Array.isArray(item.release_types) && item.release_types.length
+        ? item.release_types
+        : ['album', 'ep', 'single'],
+      onConfirm: async (selectedTypes) => {
+        const res = await fetch('/api/monitor/by-name', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken() },
+          body: JSON.stringify({
+            name: item.name,
+            deezer_id: item.deezer_id || '',
+            action: isUpdate ? 'update' : 'add',
+            release_types: selectedTypes
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) {
+          if (data.deezer_id) item.deezer_id = String(data.deezer_id);
+          item.is_monitored = true;
+          item.monitored = true;
+          item.release_types = Array.isArray(data.release_types) && data.release_types.length
+            ? data.release_types
+            : selectedTypes;
+          showToast(
+            isUpdate
+              ? tr('follow_modal.updated', 'Release types updated for {name}', { name: item.name })
+              : tr('artist.now_monitoring', 'Now monitoring {name} for new releases', { name: item.name }),
+            'success'
+          );
+          renderUnifiedArtists();
+          return true;
+        }
+        throw new Error((data && data.error) || tr('monitoring.error_occurred', 'An error occurred'));
+      }
     });
   }
 

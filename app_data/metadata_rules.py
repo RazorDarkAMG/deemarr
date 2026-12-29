@@ -14,13 +14,15 @@ import time
 import unicodedata
 from datetime import datetime, timezone
 
-from .constants import DEFAULT_MUSIC_DIR, METADATA_RULES_PATH
+from .constants import DEFAULT_MUSIC_DIR, METADATA_RULES_PATH, LIBRARY_GENRES_PATH
 
 TAGGABLE_EXTENSIONS = {".mp3", ".flac", ".m4a", ".mp4", ".ogg", ".opus"}
 DEFAULT_UID = 1000
 DEFAULT_GID = 100
 
 _RULES_LOCK = threading.Lock()
+_GENRE_SCAN_LOCK = threading.Lock()
+_GENRE_SCAN_RUNNING = False
 _GENRE_CACHE = {"ts": 0.0, "genres": []}
 _GENRE_CACHE_TTL = 300  # 5 minutes
 
@@ -502,14 +504,147 @@ def apply_rules_after_download(
         return 0
 
 
-def collect_library_genres(music_dir=None, cfg=None, path=None, max_files=1500):
+def load_cached_library_genres(genres_path=None):
+    """Read cached genres list from /data/library_genres.json (never scans /music)."""
+    target = genres_path or LIBRARY_GENRES_PATH
+    if not os.path.exists(target):
+        return None
+    try:
+        with open(target, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict) and isinstance(data.get("genres"), list):
+            return [str(g).strip() for g in data["genres"] if str(g).strip()]
+        if isinstance(data, list):
+            return [str(g).strip() for g in data if str(g).strip()]
+    except Exception as e:
+        print(f"[metadata_rules] Failed to load {target}: {e}")
+    return None
+
+
+def save_cached_library_genres(genres, genres_path=None):
+    """Persist sorted distinct library genres atomically to /data/library_genres.json."""
+    target = genres_path or LIBRARY_GENRES_PATH
+    parent = os.path.dirname(target)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+
+    dedup = {}
+    for raw in (genres or []):
+        for part in str(raw or "").split(";"):
+            s = part.strip()
+            if s and s.lower() not in dedup:
+                dedup[s.lower()] = s
+    sorted_genres = sorted(dedup.values(), key=lambda s: s.lower())
+
+    payload = {
+        "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "genres": sorted_genres,
+    }
+    tmp_path = f"{target}.tmp"
+    with open(tmp_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2, ensure_ascii=False)
+    try:
+        os.chmod(tmp_path, 0o644)
+    except OSError:
+        pass
+    os.replace(tmp_path, target)
+
+    _GENRE_CACHE["ts"] = time.time()
+    _GENRE_CACHE["genres"] = sorted_genres
+    return sorted_genres
+
+
+def scan_library_genres_from_disk(music_dir=None, cfg=None, genres_path=None, max_files=1500):
     """
-    Collect distinct genres already used in metadata_rules.json, library_index.json,
-    and local audio files (sampling per album directory so all artists are covered,
-    cached in memory for 5 minutes) to power the genre combobox.
+    Scan audio files in /music (sampling up to 2 tracks per album folder) to collect
+    all distinct GENRE tags and persist them to /data/library_genres.json.
+    Intended ONLY for background threads or library scans — NEVER called synchronously in GET /library.
     """
-    now = time.time()
-    # Map lowercase -> preferred display string (custom_genre values take priority)
+    scanned_by_lower = {}
+    base_dir = _resolve_music_dir(music_dir=music_dir, cfg=cfg)
+    if os.path.isdir(base_dir):
+        try:
+            from mutagen import File as MutagenFile
+            count = 0
+            for root, dirs, files in os.walk(base_dir):
+                dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+                audio_files = [
+                    fname for fname in files
+                    if not fname.startswith(".")
+                    and os.path.splitext(fname)[1].lower() in TAGGABLE_EXTENSIONS
+                ]
+                if not audio_files:
+                    continue
+                for fname in audio_files[:2]:
+                    fpath = os.path.join(root, fname)
+                    try:
+                        audio = MutagenFile(fpath, easy=True)
+                        if audio is not None and getattr(audio, "tags", None):
+                            raw_g = audio.tags.get("genre")
+                            items = raw_g if isinstance(raw_g, (list, tuple)) else [raw_g]
+                            for item in items:
+                                if not item:
+                                    continue
+                                for part in str(item).split(";"):
+                                    s = part.strip()
+                                    if s and s.lower() not in scanned_by_lower:
+                                        scanned_by_lower[s.lower()] = s
+                    except Exception:
+                        pass
+                    count += 1
+                    if count >= max_files:
+                        break
+                if count >= max_files:
+                    break
+        except Exception as e:
+            print(f"[metadata_rules] Background genre scan error: {e}")
+
+    try:
+        return save_cached_library_genres(scanned_by_lower.values(), genres_path=genres_path)
+    except Exception as e:
+        print(f"[metadata_rules] Failed to save library_genres.json: {e}")
+        return sorted(scanned_by_lower.values(), key=lambda s: s.lower())
+
+
+def start_library_genres_scan_async(music_dir=None, cfg=None, genres_path=None, max_files=1500):
+    """Trigger a non-blocking background genre cache rebuild if one is not already running."""
+    global _GENRE_SCAN_RUNNING
+    with _GENRE_SCAN_LOCK:
+        if _GENRE_SCAN_RUNNING:
+            return False
+        _GENRE_SCAN_RUNNING = True
+
+    def _worker():
+        global _GENRE_SCAN_RUNNING
+        try:
+            t0 = time.monotonic()
+            genres = scan_library_genres_from_disk(
+                music_dir=music_dir,
+                cfg=cfg,
+                genres_path=genres_path,
+                max_files=max_files,
+            )
+            dt_ms = (time.monotonic() - t0) * 1000.0
+            print(f"[metadata_rules] Background genre cache updated: {len(genres)} genre(s) in {dt_ms:.1f} ms")
+        finally:
+            with _GENRE_SCAN_LOCK:
+                _GENRE_SCAN_RUNNING = False
+
+    t = threading.Thread(target=_worker, name="library-genres-scan", daemon=True)
+    t.start()
+    return True
+
+
+def collect_library_genres(music_dir=None, cfg=None, path=None, genres_path=None, trigger_bg_if_missing=True):
+    """
+    Collect distinct genres from lightweight JSON caches ONLY:
+      1. /data/metadata_rules.json (custom_genre values, preferred casing)
+      2. /data/library_index.json (genres recorded during library scan)
+      3. /data/library_genres.json (cached genres from audio tags)
+
+    NEVER scans /music synchronously. If /data/library_genres.json does not exist yet
+    and trigger_bg_if_missing is True, kicks off a background scan thread to populate it.
+    """
     genres_by_lower = {}
 
     def _add_genre(raw_val, prefer=False):
@@ -553,54 +688,15 @@ def collect_library_genres(music_dir=None, cfg=None, path=None, max_files=1500):
     except Exception:
         pass
 
-    if _GENRE_CACHE["ts"] > 0 and (now - _GENRE_CACHE["ts"]) < _GENRE_CACHE_TTL:
-        for g in _GENRE_CACHE["genres"]:
+    # 3. Read cached genres from /data/library_genres.json (never walk /music synchronously)
+    cached_genres = load_cached_library_genres(genres_path=genres_path)
+    if cached_genres is not None:
+        for g in cached_genres:
             _add_genre(g)
-        return sorted(genres_by_lower.values(), key=lambda s: s.lower())
+    elif trigger_bg_if_missing:
+        # Populate /data/library_genres.json asynchronously without blocking this HTTP request
+        base_dir = _resolve_music_dir(music_dir=music_dir, cfg=cfg)
+        if os.path.isdir(base_dir):
+            start_library_genres_scan_async(music_dir=base_dir, cfg=cfg, genres_path=genres_path)
 
-    # 3. Sample audio files across every album folder in /music (up to 2 tracks per folder)
-    scanned_by_lower = {}
-    base_dir = _resolve_music_dir(music_dir=music_dir, cfg=cfg)
-    if os.path.isdir(base_dir):
-        try:
-            from mutagen import File as MutagenFile
-            count = 0
-            for root, dirs, files in os.walk(base_dir):
-                dirs[:] = sorted(d for d in dirs if not d.startswith("."))
-                audio_files = [
-                    fname for fname in files
-                    if not fname.startswith(".")
-                    and os.path.splitext(fname)[1].lower() in TAGGABLE_EXTENSIONS
-                ]
-                if not audio_files:
-                    continue
-                # Sample up to 2 files per folder so large libraries cover all artists/albums
-                for fname in audio_files[:2]:
-                    fpath = os.path.join(root, fname)
-                    try:
-                        audio = MutagenFile(fpath, easy=True)
-                        if audio is not None and getattr(audio, "tags", None):
-                            raw_g = audio.tags.get("genre")
-                            items = raw_g if isinstance(raw_g, (list, tuple)) else [raw_g]
-                            for item in items:
-                                if not item:
-                                    continue
-                                for part in str(item).split(";"):
-                                    s = part.strip()
-                                    if s and s.lower() not in scanned_by_lower:
-                                        scanned_by_lower[s.lower()] = s
-                    except Exception:
-                        pass
-                    count += 1
-                    if count >= max_files:
-                        break
-                if count >= max_files:
-                    break
-        except Exception:
-            pass
-
-    _GENRE_CACHE["ts"] = now
-    _GENRE_CACHE["genres"] = sorted(scanned_by_lower.values(), key=lambda s: s.lower())
-    for g in _GENRE_CACHE["genres"]:
-        _add_genre(g)
     return sorted(genres_by_lower.values(), key=lambda s: s.lower())

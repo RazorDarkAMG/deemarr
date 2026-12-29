@@ -70,8 +70,21 @@
           data-type="artist"
           data-entity-id="{{ meta.id }}"
           data-entity-name="{{ meta.name }}"
+          data-release-types="{{ (artist_release_types or ['album', 'ep', 'single']) | join(',') }}"
           aria-pressed="{{ 'true' if is_monitored else 'false' }}">
           {{ t('artist.monitored') if is_monitored else t('artist.monitor') }}
+        </button>
+
+        <button class="btn pill-btn"
+          type="button"
+          id="editFollowTypesBtn"
+          data-edit-follow-types
+          data-entity-id="{{ meta.id }}"
+          data-entity-name="{{ meta.name }}"
+          title="{{ t('follow_modal.edit_types') }}"
+          aria-label="{{ t('follow_modal.edit_types') }}"
+          style="{{ '' if is_monitored else 'display:none;' }}">
+          ⚙
         </button>
 
         <button class="btn pill-btn metadata-trigger-btn"
@@ -243,6 +256,7 @@
 </div>
 
 {% include "partials/metadata_rules_modal.html" %}
+{% include "partials/follow_artist_modal.html" %}
 
 <script>
 // Bio expand/collapse
@@ -291,6 +305,11 @@
 // Monitor state management
 (function(){
   const AID = String('{{ meta.id }}');
+  const ANAME = {{ meta.name | tojson }};
+
+  function tr(key, fallback) {
+    return (window.I18N && window.I18N[key]) || fallback || key;
+  }
 
   function buttons(){
     return Array.from(document.querySelectorAll(
@@ -298,33 +317,45 @@
     ));
   }
 
-  function setState(monitored){
+  function setState(monitored, releaseTypes){
     buttons().forEach(btn => {
       btn.classList.add('pill-btn');
+      if (Array.isArray(releaseTypes) && releaseTypes.length) {
+        btn.dataset.releaseTypes = releaseTypes.join(',');
+      }
       if(monitored){
         btn.classList.add('monitoring');
-        btn.textContent = 'Monitoring';
+        btn.textContent = tr('artist.monitored', 'Monitored');
         btn.setAttribute('aria-pressed', 'true');
       }else{
         btn.classList.remove('monitoring');
-        btn.textContent = 'Monitor';
+        btn.textContent = tr('artist.monitor', 'Monitor');
         btn.setAttribute('aria-pressed', 'false');
       }
     });
+    const editBtn = document.getElementById('editFollowTypesBtn');
+    if (editBtn) {
+      editBtn.style.display = monitored ? '' : 'none';
+      if (Array.isArray(releaseTypes) && releaseTypes.length && typeof window.formatReleaseTypesLabel === 'function') {
+        const lbl = window.formatReleaseTypesLabel(releaseTypes);
+        editBtn.title = tr('follow_modal.edit_types_tooltip', 'Release types: {types}').replace('{types}', lbl);
+      }
+    }
   }
 
   fetch('/api/monitors', { credentials: 'same-origin' })
     .then(r => r.ok ? r.json() : Promise.reject(r.status))
     .then(j => {
       const artists = new Set((j?.data?.artists ?? j?.artists) || []);
-      setState(artists.has(AID));
+      const rtMap = (j?.data?.artist_release_types ?? j?.artist_release_types) || {};
+      setState(artists.has(AID), rtMap[AID]);
     })
     .catch(() => {});
 
   window.addEventListener('monitor:changed', (ev) => {
     const d = ev.detail || {};
     if (d.kind === 'artist' && String(d.target) === AID) {
-      setState(d.action === 'add');
+      setState(d.action === 'add' || d.action === 'update', d.release_types);
     }
   });
 })();

@@ -102,6 +102,16 @@ JS_KEYS = (
     "library.full_scan_btn",
     "library.refresh_summary",
     "library.refresh_no_changes",
+    "follow_modal.title",
+    "follow_modal.hint",
+    "follow_modal.albums",
+    "follow_modal.eps",
+    "follow_modal.singles",
+    "follow_modal.save_btn",
+    "follow_modal.select_at_least_one",
+    "follow_modal.edit_types",
+    "follow_modal.edit_types_tooltip",
+    "follow_modal.updated",
 )
 
 

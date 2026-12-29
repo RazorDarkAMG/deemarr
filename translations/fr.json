@@ -272,5 +272,15 @@
   "metadata.save_error": "Impossible d'enregistrer la règle",
   "metadata.applied_count": "{modified} / {scanned} pistes mises à jour",
   "metadata.applied_none": "Aucune piste à modifier ({scanned} analysées)",
-  "metadata.apply_error": "Échec de l'application des métadonnées"
+  "metadata.apply_error": "Échec de l'application des métadonnées",
+  "follow_modal.title": "Suivre {name}",
+  "follow_modal.hint": "Choisissez les types de sorties que Deemon téléchargera automatiquement pour cet artiste :",
+  "follow_modal.albums": "Albums",
+  "follow_modal.eps": "EPs",
+  "follow_modal.singles": "Singles",
+  "follow_modal.save_btn": "Enregistrer le suivi",
+  "follow_modal.select_at_least_one": "Sélectionnez au moins un type de sortie.",
+  "follow_modal.edit_types": "Modifier les types de sorties",
+  "follow_modal.edit_types_tooltip": "Types de sorties suivis : {types}",
+  "follow_modal.updated": "Types de sorties mis à jour pour {name}"
 }

@@ -11,6 +11,50 @@ from .deemix import run_cmd
 # Module-level monitor cache
 MONITOR_CACHE = {"artists": set(), "playlists": set()}
 
+VALID_RELEASE_TYPES = ("album", "ep", "single")
+DEFAULT_RELEASE_TYPES = ["album", "ep", "single"]
+_MONITORED_LOCK = threading.Lock()
+
+
+def normalize_release_types(raw):
+    """
+    Normalize per-artist release types into an ordered list subset of ['album', 'ep', 'single'].
+    Accepts list/tuple/set, dict ({'album': True, ...}), or string ('all' / 'album').
+    Defaults to ['album', 'ep', 'single'] when raw is None.
+    """
+    if raw is None:
+        return list(DEFAULT_RELEASE_TYPES)
+    selected = set()
+    if isinstance(raw, str):
+        val = raw.strip().lower()
+        if val == "all" or not val:
+            return list(DEFAULT_RELEASE_TYPES)
+        for part in val.split(","):
+            p = part.strip().lower()
+            if p in VALID_RELEASE_TYPES:
+                selected.add(p)
+    elif isinstance(raw, dict):
+        for k in VALID_RELEASE_TYPES:
+            if raw.get(k):
+                selected.add(k)
+    elif isinstance(raw, (list, tuple, set)):
+        for item in raw:
+            p = str(item or "").strip().lower()
+            if p == "all":
+                return list(DEFAULT_RELEASE_TYPES)
+            if p in VALID_RELEASE_TYPES:
+                selected.add(p)
+    ordered = [k for k in VALID_RELEASE_TYPES if k in selected]
+    return ordered or ["album"]
+
+
+def release_types_to_deemon_record_types(release_types):
+    """Convert normalized release types list to deemon --record-type value(s)."""
+    norm = normalize_release_types(release_types)
+    if len(norm) == len(VALID_RELEASE_TYPES):
+        return ["all"]
+    return norm
+
 # Cron presets for automatic Deemon refresh/download checks
 CRON_PRESETS = {
     "disabled": "",
@@ -358,10 +402,9 @@ def run_deemon_refresh_job(cfg=None):
         workdir = (cfg.get("paths", {}).get("deemon_workdir") or "").strip() or DATA_DIR
         os.makedirs(workdir, exist_ok=True)
 
-        record_types = compute_deemon_record_types(cfg.get("monitoring_releases"))
-
-        # Ensure deemon's /data/config.json has the effective ARL, check_account_status & record_type synced
-        effective_arl, _ = sync_deemon_config(cfg, record_type_override=record_types[0])
+        # Sync deemon's /data/config.json with effective ARL, check_account_status & global record_type='all'
+        # so per-artist record_type settings in deemon are respected.
+        effective_arl, _ = sync_deemon_config(cfg, record_type_override="all")
         if not effective_arl:
             finished_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             err_msg = "ARL expiré ou manquant : configurez votre token ARL dans Paramètres > ARL ou montez /deemix-config/login.json."
@@ -405,26 +448,49 @@ def run_deemon_refresh_job(cfg=None):
         all_err = []
         code = 0
         analysis = None
-        for idx, rt in enumerate(record_types):
-            if idx > 0:
-                sync_deemon_config(cfg, record_type_override=rt)
-            c, o, e_out = run_cmd("deemon refresh", live_echo=True, cwd=workdir)
-            if o:
-                all_out.append(o)
-            if e_out:
-                all_err.append(e_out)
-            step_analysis = analyze_deemon_output(c, stdout=o, stderr=e_out, action="deemon refresh")
-            if c != 0 and code == 0:
-                code = c
-            if step_analysis["status"] == "error":
-                analysis = step_analysis
-                if step_analysis.get("error_type") == "arl":
-                    break
-            elif analysis is None or (analysis["status"] == "ok" and step_analysis["status"] == "warning"):
-                analysis = step_analysis
 
-        if len(record_types) > 1:
-            sync_deemon_config(cfg, record_type_override=record_types[0])
+        # Run main deemon refresh (honors per-artist record_type stored in deemon DB)
+        c, o, e_out = run_cmd("deemon refresh", live_echo=True, cwd=workdir)
+        if o:
+            all_out.append(o)
+        if e_out:
+            all_err.append(e_out)
+        analysis = analyze_deemon_output(c, stdout=o, stderr=e_out, action="deemon refresh")
+        code = c
+
+        # If any monitored artist selected exactly 2 release types (e.g. album + ep),
+        # run a secondary pass for their second type so both selected types are checked.
+        if analysis.get("error_type") != "arl":
+            artist_rt_map = load_monitored_release_types()
+            two_type_artists = [
+                (aid, rts) for aid, rts in artist_rt_map.items()
+                if len(rts) == 2
+            ]
+            if two_type_artists:
+                from .deemix import monitor_artist
+                for aid, rts in two_type_artists:
+                    try:
+                        monitor_artist(aid, action="add", cfg=cfg, release_types=[rts[1]])
+                    except Exception:
+                        pass
+                c2, o2, e2 = run_cmd("deemon refresh", live_echo=True, cwd=workdir)
+                if o2:
+                    all_out.append(o2)
+                if e2:
+                    all_err.append(e2)
+                step2 = analyze_deemon_output(c2, stdout=o2, stderr=e2, action="deemon refresh")
+                if c2 != 0 and code == 0:
+                    code = c2
+                if step2["status"] == "error":
+                    analysis = step2
+                elif analysis["status"] == "ok" and step2["status"] == "warning":
+                    analysis = step2
+                # Restore first type for those artists
+                for aid, rts in two_type_artists:
+                    try:
+                        monitor_artist(aid, action="add", cfg=cfg, release_types=[rts[0]])
+                    except Exception:
+                        pass
 
         out = "\n".join(all_out)
         err = "\n".join(all_err)
@@ -599,31 +665,125 @@ def get_cron_status(scheduler, cfg):
     }
 
 
-def load_monitored():
-    """Load monitored items from JSON file."""
+def _read_monitored_raw():
+    """Read raw monitored.json dict safely."""
     if os.path.exists(MONITORED_PATH):
         try:
             with open(MONITORED_PATH, "r", encoding="utf-8") as f:
                 data = json.load(f)
-                return data.get("artists", []), data.get("playlists", [])
+            if isinstance(data, dict):
+                return data
         except Exception:
             pass
-    return [], []
+    return {}
 
 
-def save_monitored(artists, playlists):
-    """Save monitored items to JSON file."""
-    try:
-        os.makedirs(os.path.dirname(MONITORED_PATH), exist_ok=True)
-        data = {
-            "artists": list(artists),
-            "playlists": list(playlists),
-            "last_updated": datetime.now().isoformat()
-        }
-        with open(MONITORED_PATH, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=2)
-    except Exception:
-        pass
+def load_monitored():
+    """Load monitored items from JSON file."""
+    data = _read_monitored_raw()
+    return data.get("artists", []), data.get("playlists", [])
+
+
+def load_monitored_release_types():
+    """Load per-artist release types map {artist_id: ['album', 'ep', 'single']} from monitored.json."""
+    data = _read_monitored_raw()
+    raw_map = data.get("artist_release_types")
+    if not isinstance(raw_map, dict):
+        return {}
+    cleaned = {}
+    for k, v in raw_map.items():
+        sid = str(k or "").strip()
+        if sid:
+            cleaned[sid] = normalize_release_types(v)
+    return cleaned
+
+
+def get_artist_release_types(artist_id):
+    """Return normalized release types list for a specific artist (defaults to all 3)."""
+    sid = str(artist_id or "").strip()
+    if not sid:
+        return list(DEFAULT_RELEASE_TYPES)
+    rt_map = load_monitored_release_types()
+    return list(rt_map.get(sid, DEFAULT_RELEASE_TYPES))
+
+
+def save_monitored(artists, playlists, artist_release_types=None):
+    """Save monitored items to JSON file atomically, preserving per-artist release_types."""
+    with _MONITORED_LOCK:
+        try:
+            os.makedirs(os.path.dirname(MONITORED_PATH), exist_ok=True)
+            if artist_release_types is None:
+                existing = _read_monitored_raw()
+                rt_map = existing.get("artist_release_types") if isinstance(existing.get("artist_release_types"), dict) else {}
+            else:
+                rt_map = {
+                    str(k): normalize_release_types(v)
+                    for k, v in artist_release_types.items()
+                    if str(k or "").strip()
+                }
+            data = {
+                "artists": list(artists),
+                "playlists": list(playlists),
+                "artist_release_types": rt_map,
+                "last_updated": datetime.now().isoformat(),
+            }
+            tmp_path = f"{MONITORED_PATH}.tmp"
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2)
+            os.replace(tmp_path, MONITORED_PATH)
+        except Exception as e:
+            print(f"[monitoring] Failed to save {MONITORED_PATH}: {e}")
+
+
+def set_artist_release_types(artist_id, release_types):
+    """Persist release_types for a single monitored artist in monitored.json."""
+    sid = str(artist_id or "").strip()
+    if not sid:
+        return list(DEFAULT_RELEASE_TYPES)
+    norm = normalize_release_types(release_types)
+    with _MONITORED_LOCK:
+        try:
+            os.makedirs(os.path.dirname(MONITORED_PATH), exist_ok=True)
+            data = _read_monitored_raw()
+            artists = list(data.get("artists") or [])
+            playlists = list(data.get("playlists") or [])
+            rt_map = data.get("artist_release_types") if isinstance(data.get("artist_release_types"), dict) else {}
+            rt_map[sid] = norm
+            payload = {
+                "artists": artists,
+                "playlists": playlists,
+                "artist_release_types": rt_map,
+                "last_updated": datetime.now().isoformat(),
+            }
+            tmp_path = f"{MONITORED_PATH}.tmp"
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                json.dump(payload, f, indent=2)
+            os.replace(tmp_path, MONITORED_PATH)
+        except Exception as e:
+            print(f"[monitoring] Failed to save release types for artist {sid}: {e}")
+    return norm
+
+
+def remove_artist_release_types(artist_id):
+    """Remove persisted release_types entry when an artist is unmonitored."""
+    sid = str(artist_id or "").strip()
+    if not sid:
+        return
+    with _MONITORED_LOCK:
+        try:
+            data = _read_monitored_raw()
+            rt_map = data.get("artist_release_types")
+            if not isinstance(rt_map, dict) or sid not in rt_map:
+                return
+            rt_map.pop(sid, None)
+            data["artist_release_types"] = rt_map
+            data["last_updated"] = datetime.now().isoformat()
+            tmp_path = f"{MONITORED_PATH}.tmp"
+            with open(tmp_path, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2)
+            os.replace(tmp_path, MONITORED_PATH)
+        except Exception as e:
+            print(f"[monitoring] Failed to remove release types for artist {sid}: {e}")
 
 
 def get_monitored_sets():

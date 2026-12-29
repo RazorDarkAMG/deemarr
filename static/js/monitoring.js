@@ -94,8 +94,12 @@
     }
   }
 
-  async function callMonitorAPI(kind, target, action) {
+  async function callMonitorAPI(kind, target, action, releaseTypes) {
     try {
+      const payload = { kind, target, action };
+      if (Array.isArray(releaseTypes)) {
+        payload.release_types = releaseTypes;
+      }
       const res = await fetch("/api/monitor", {
         method: "POST",
         headers: {
@@ -103,7 +107,7 @@
           "X-CSRFToken": _csrf()
         },
         credentials: "same-origin",
-        body: JSON.stringify({ kind, target, action })
+        body: JSON.stringify(payload)
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok && json.ok !== false) {
@@ -118,11 +122,14 @@
 
   // React to monitor API changes to keep all buttons (hero + sticky) in sync
   window.addEventListener('monitor:changed', (ev) => {
-    const { kind, target, action } = ev.detail || {};
+    const { kind, target, action, release_types } = ev.detail || {};
     if (!kind || !target || !action) return;
     document.querySelectorAll(`[data-monitor-button][data-type="${kind}"][data-entity-id="${target}"]`).forEach(btn => {
       btn.classList.add('pill-btn');
-      if (action === 'add') {
+      if (Array.isArray(release_types) && release_types.length) {
+        btn.dataset.releaseTypes = release_types.join(',');
+      }
+      if (action === 'add' || action === 'update') {
         btn.classList.add('monitoring');
         btn.textContent = tr('artist.monitored', 'Monitored');
         btn.setAttribute('aria-pressed', 'true');
@@ -171,6 +178,43 @@
       }
     }, true);
 
+    // Edit release types button on /artist/<id> for already-monitored artists
+    document.addEventListener("click", (ev) => {
+      const editBtn = ev.target.closest("[data-edit-follow-types]");
+      if (!editBtn) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+
+      const id = (editBtn.dataset.entityId || "").trim();
+      const name = editBtn.getAttribute("data-entity-name") || "Artist";
+      if (!id || typeof window.openFollowArtistModal !== "function") return;
+
+      const mainBtn = document.querySelector(`[data-monitor-button][data-type="artist"][data-entity-id="${id}"]`);
+      const rawTypes = (mainBtn && mainBtn.dataset.releaseTypes) ? mainBtn.dataset.releaseTypes.split(",").filter(Boolean) : ["album", "ep", "single"];
+
+      window.openFollowArtistModal({
+        artistName: name,
+        deezerId: id,
+        isMonitored: true,
+        releaseTypes: rawTypes.length ? rawTypes : ["album", "ep", "single"],
+        onConfirm: async (selectedTypes) => {
+          const result = await callMonitorAPI("artist", id, "update", selectedTypes);
+          if (result && result.ok) {
+            const finalTypes = Array.isArray(result.release_types) && result.release_types.length
+              ? result.release_types
+              : selectedTypes;
+            window.dispatchEvent(new CustomEvent("monitor:changed", {
+              detail: { kind: "artist", target: id, action: "update", release_types: finalTypes }
+            }));
+            showNotice(tr("follow_modal.updated", "Release types updated for {name}", { name }), "success", 2400);
+            return true;
+          }
+          const rawDetail = (result && (result.error || result.stderr || result.stdout)) || "";
+          throw new Error(String(rawDetail).trim() || "Failed to update release types");
+        }
+      });
+    }, true);
+
     document.addEventListener("click", async (ev) => {
       const btn = ev.target.closest("[data-monitor-button]");
       if (!btn) return;
@@ -191,6 +235,42 @@
 
       const wasMonitored = btn.classList.contains("monitoring");
       const action = wasMonitored ? "remove" : "add";
+
+      // When following an artist and the per-artist follow modal is present, open it first
+      if (type === "artist" && action === "add" && typeof window.openFollowArtistModal === "function") {
+        window.openFollowArtistModal({
+          artistName: name,
+          deezerId: id,
+          isMonitored: false,
+          releaseTypes: ["album", "ep", "single"],
+          onConfirm: async (selectedTypes) => {
+            const result = await callMonitorAPI("artist", id, "add", selectedTypes);
+            if (result && result.ok) {
+              const finalTypes = Array.isArray(result.release_types) && result.release_types.length
+                ? result.release_types
+                : selectedTypes;
+              btn.classList.add("monitoring");
+              btn.textContent = tr("artist.monitored", "Monitored");
+              btn.setAttribute("aria-pressed", "true");
+              btn.dataset.releaseTypes = finalTypes.join(",");
+              window.dispatchEvent(new CustomEvent("monitor:changed", {
+                detail: { kind: "artist", target: id, action: "add", release_types: finalTypes }
+              }));
+              showNotice(
+                result.already_monitored
+                  ? tr("artist.already_monitoring", "Already monitoring {name}", { name })
+                  : tr("artist.now_monitoring", "Now monitoring {name} for new releases", { name }),
+                result.already_monitored ? "info" : "success",
+                2400
+              );
+              return true;
+            }
+            const rawDetail = (result && (result.error || result.stderr || result.stdout)) || "";
+            throw new Error(String(rawDetail).trim() || "Failed to add monitor");
+          }
+        });
+        return;
+      }
 
       // Set button to updating state
       btn.textContent = tr('artist.updating', 'Updating...');

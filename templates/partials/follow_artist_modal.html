@@ -1,0 +1,35 @@
+<!-- Per-Artist Follow & Release Types Modal (shared by /library and /artist/<id>) -->
+<div class="meta-modal-backdrop" id="followArtistModal" hidden role="dialog" aria-modal="true" aria-labelledby="followModalTitle">
+  <div class="meta-modal-card" style="max-width: 420px;">
+    <div class="meta-modal-header">
+      <h3 id="followModalTitle">{{ t('follow_modal.title', name='') }}</h3>
+      <button type="button" class="meta-modal-close" id="closeFollowArtistModalBtn" aria-label="Close">×</button>
+    </div>
+
+    <p class="meta-modal-hint">{{ t('follow_modal.hint') }}</p>
+
+    <div class="meta-field" style="display:flex;flex-direction:column;gap:10px;">
+      <label class="meta-checkbox-row" style="margin-bottom:0 !important;">
+        <input type="checkbox" id="followTypeAlbum" class="follow-release-type-cb" value="album" checked>
+        <span>{{ t('follow_modal.albums') }}</span>
+      </label>
+      <label class="meta-checkbox-row" style="margin-bottom:0 !important;">
+        <input type="checkbox" id="followTypeEp" class="follow-release-type-cb" value="ep" checked>
+        <span>{{ t('follow_modal.eps') }}</span>
+      </label>
+      <label class="meta-checkbox-row" style="margin-bottom:0 !important;">
+        <input type="checkbox" id="followTypeSingle" class="follow-release-type-cb" value="single" checked>
+        <span>{{ t('follow_modal.singles') }}</span>
+      </label>
+    </div>
+
+    <div id="followModalStatus" class="meta-status" hidden></div>
+
+    <div class="meta-modal-actions">
+      <button type="button" id="saveFollowArtistBtn" class="btn btn-red">{{ t('follow_modal.save_btn') }}</button>
+      <button type="button" id="cancelFollowArtistBtn" class="btn meta-btn-secondary">{{ t('monitoring.cancel') }}</button>
+    </div>
+  </div>
+</div>
+
+<script defer src="{{ url_for('static', filename='js/follow-modal.js') }}"></script>

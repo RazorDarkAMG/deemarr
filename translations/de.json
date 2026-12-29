@@ -261,5 +261,15 @@
   "metadata.save_error": "Metadaten-Regel konnte nicht gespeichert werden",
   "metadata.applied_count": "{modified} / {scanned} Titel aktualisiert",
   "metadata.applied_none": "Keine Titel mussten aktualisiert werden ({scanned} geprüft)",
-  "metadata.apply_error": "Fehler beim Anwenden der Metadaten"
+  "metadata.apply_error": "Fehler beim Anwenden der Metadaten",
+  "follow_modal.title": "{name} folgen",
+  "follow_modal.hint": "Wähle aus, welche Veröffentlichungstypen Deemon automatisch für diesen Künstler herunterladen soll:",
+  "follow_modal.albums": "Alben",
+  "follow_modal.eps": "EPs",
+  "follow_modal.singles": "Singles",
+  "follow_modal.save_btn": "Folgen speichern",
+  "follow_modal.select_at_least_one": "Bitte mindestens einen Veröffentlichungstyp auswählen.",
+  "follow_modal.edit_types": "Veröffentlichungstypen bearbeiten",
+  "follow_modal.edit_types_tooltip": "Verfolgte Typen: {types}",
+  "follow_modal.updated": "Veröffentlichungstypen für {name} aktualisiert"
 }

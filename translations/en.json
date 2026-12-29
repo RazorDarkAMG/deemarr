@@ -272,5 +272,15 @@
   "metadata.save_error": "Failed to save metadata rule",
   "metadata.applied_count": "{modified} / {scanned} tracks updated",
   "metadata.applied_none": "No tracks needed updating ({scanned} scanned)",
-  "metadata.apply_error": "Failed to apply metadata rules"
+  "metadata.apply_error": "Failed to apply metadata rules",
+  "follow_modal.title": "Follow {name}",
+  "follow_modal.hint": "Choose which release types Deemon will automatically download for this artist:",
+  "follow_modal.albums": "Albums",
+  "follow_modal.eps": "EPs",
+  "follow_modal.singles": "Singles",
+  "follow_modal.save_btn": "Save follow",
+  "follow_modal.select_at_least_one": "Please select at least one release type.",
+  "follow_modal.edit_types": "Edit release types",
+  "follow_modal.edit_types_tooltip": "Monitored release types: {types}",
+  "follow_modal.updated": "Release types updated for {name}"
 }

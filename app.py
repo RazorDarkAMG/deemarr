@@ -47,8 +47,11 @@ from app_data import (
     # Deemix
     deemix_download, monitor_artist, monitor_playlist,
     # Monitoring
-    MONITOR_CACHE, CRON_PRESETS, initialize_monitor_cache, refresh_monitors_cache, refresh_monitors_job,
+    MONITOR_CACHE, CRON_PRESETS, DEFAULT_RELEASE_TYPES,
+    initialize_monitor_cache, refresh_monitors_cache, refresh_monitors_job,
     load_monitored, save_monitored, get_monitored_sets,
+    normalize_release_types, load_monitored_release_types,
+    get_artist_release_types, set_artist_release_types, remove_artist_release_types,
     normalize_cron_config, validate_cron_expression,
     apply_deemon_cron_schedule, get_cron_status, start_deemon_refresh_async,
     detect_deemon_arl_error, analyze_deemon_output,
@@ -1005,19 +1008,48 @@ def monitoring_redirect():
     return redirect(url_for("library_dashboard"), code=301)
 
 
+def _resolve_missing_artist_names_async(missing_ids):
+    """Resolve missing monitored artist names from Deezer API in a background thread."""
+    ids = [str(x).strip() for x in (missing_ids or []) if str(x).strip()]
+    if not ids:
+        return
+
+    def _worker():
+        from app_data.deezer import deezer_get
+        cache = _load_artist_name_cache()
+        dirty = False
+        for aid in ids:
+            if cache.get(aid):
+                continue
+            try:
+                dz = deezer_get(f"/artist/{aid}", timeout=5)
+                resolved = ((dz or {}).get("name") or "").strip()
+                if resolved:
+                    cache[aid] = resolved
+                    dirty = True
+            except Exception as e:
+                print(f"[library_dashboard] Background Deezer lookup failed for artist {aid}: {e}")
+        if dirty:
+            _save_artist_name_cache(cache)
+
+    t = threading.Thread(target=_worker, name="library-artist-names", daemon=True)
+    t.start()
+
+
 @app.route("/library")
 @login_required
 def library_dashboard():
     """Library Dashboard - manage local library artists, monitored artists, playlists, and metadata rules"""
+    t0 = time.monotonic()
     if not config_exists():
         return redirect(url_for("welcome"))
 
-    from app_data.deezer import deezer_get
     from app_data.library_scanner import normalize_name
     from app_data.metadata_rules import load_metadata_rules_store, _lookup_artist_entry
 
     csv_artists, playlists = load_artists_from_csv()
     monitored_artists_raw, monitored_playlists_raw = load_monitored()
+    release_types_map = load_monitored_release_types()
 
     lib_idx = load_library_index()
     lib_id_to_name = {}
@@ -1028,6 +1060,7 @@ def library_dashboard():
 
     name_cache = _load_artist_name_cache()
     cache_dirty = False
+    unresolved_ids = []
 
     # Build deduplicated map of monitored artists by ID
     artists_by_id = {}
@@ -1040,25 +1073,19 @@ def library_dashboard():
         if aid and aid not in artists_by_id:
             artists_by_id[aid] = {"id": aid, "name": f"Artist {aid}", "picture_hash": aid}
 
-    # Resolve real artist names (cache -> library index -> Deezer API -> fallback "Artist <id>")
+    # Resolve real artist names from local caches only (never block GET /library on external HTTP)
     artists = []
     for aid, artist_obj in artists_by_id.items():
         current_name = (artist_obj.get("name") or "").strip()
         needs_resolve = (not current_name) or (current_name == f"Artist {aid}")
         if needs_resolve:
             resolved = name_cache.get(aid) or lib_id_to_name.get(aid) or ""
-            if not resolved:
-                try:
-                    dz = deezer_get(f"/artist/{aid}", timeout=5)
-                    resolved = ((dz or {}).get("name") or "").strip()
-                    if resolved:
-                        name_cache[aid] = resolved
-                        cache_dirty = True
-                except Exception as e:
-                    print(f"[monitoring_dashboard] Deezer lookup failed for artist {aid}: {e}")
-            elif aid not in name_cache:
-                name_cache[aid] = resolved
-                cache_dirty = True
+            if resolved:
+                if aid not in name_cache:
+                    name_cache[aid] = resolved
+                    cache_dirty = True
+            else:
+                unresolved_ids.append(aid)
             artist_obj["name"] = resolved or f"Artist {aid}"
         elif aid not in name_cache:
             name_cache[aid] = current_name
@@ -1067,6 +1094,8 @@ def library_dashboard():
 
     if cache_dirty:
         _save_artist_name_cache(name_cache)
+    if unresolved_ids:
+        _resolve_missing_artist_names_async(unresolved_ids)
 
     overrides = load_artist_overrides()
     rules_store = load_metadata_rules_store()
@@ -1090,6 +1119,7 @@ def library_dashboard():
         is_mon = (bool(deezer_id) and deezer_id in monitored_ids) or (not deezer_id and norm_name in monitored_names_norm)
         _, rule_entry = _lookup_artist_entry(rules_store, artist_key=deezer_id or display_name, artist_name=display_name)
         custom_genre = str((rule_entry or {}).get("custom_genre") or "").strip()
+        artist_rts = list(release_types_map.get(deezer_id, DEFAULT_RELEASE_TYPES)) if deezer_id else list(DEFAULT_RELEASE_TYPES)
         item = {
             "norm_name": norm_name,
             "name": display_name,
@@ -1100,6 +1130,7 @@ def library_dashboard():
             "monitored": is_mon,
             "manual_override": manual_override,
             "custom_genre": custom_genre,
+            "release_types": artist_rts,
         }
         library_artists.append(item)
         unified_artists.append(item)
@@ -1118,6 +1149,7 @@ def library_dashboard():
         resolved_did = override_id or aid
         _, rule_entry = _lookup_artist_entry(rules_store, artist_key=resolved_did or aname, artist_name=aname)
         custom_genre = str((rule_entry or {}).get("custom_genre") or "").strip()
+        artist_rts = list(release_types_map.get(resolved_did, DEFAULT_RELEASE_TYPES)) if resolved_did else list(DEFAULT_RELEASE_TYPES)
         unified_artists.append({
             "norm_name": anorm,
             "name": aname,
@@ -1128,6 +1160,7 @@ def library_dashboard():
             "monitored": True,
             "manual_override": bool(override_id),
             "custom_genre": custom_genre,
+            "release_types": artist_rts,
         })
         if aid:
             seen_deezer_ids.add(aid)
@@ -1137,7 +1170,7 @@ def library_dashboard():
     cron_status = get_cron_status(scheduler, cfg)
     deemon_status = load_last_deemon_status()
 
-    # Build initial artist_key -> custom_genre map & preloaded library genres list
+    # Build initial artist_key -> custom_genre map & preloaded library genres list (cache-only)
     metadata_genres_map = {}
     for rk, rentry in (rules_store.get("artists") or {}).items():
         if not isinstance(rentry, dict):
@@ -1165,10 +1198,8 @@ def library_dashboard():
     lib_counts = lib_idx.get("counts") or {}
     total_local_albums = int(lib_counts.get("albums") or sum(a["albums_count"] for a in library_artists))
     total_local_tracks = int(lib_counts.get("tracks") or 0)
+    # Never synchronously walk /music during GET /library; rely on cached size_bytes from library_index.json
     total_disk_bytes = int(lib_counts.get("size_bytes") or 0)
-    if total_disk_bytes == 0 and lib_idx.get("last_scan"):
-        music_dir = lib_idx.get("music_dir") or cfg.get("upload", {}).get("music_library_path") or DEFAULT_MUSIC_DIR
-        total_disk_bytes = compute_directory_size_bytes(music_dir)
     lang = get_current_language(cfg)
     library_stats = {
         "albums": total_local_albums,
@@ -1177,7 +1208,7 @@ def library_dashboard():
         "disk_formatted": format_bytes(total_disk_bytes, lang=lang),
     }
 
-    return render_template(
+    html = render_template(
         "monitoring.html",
         artists=artists,
         playlists=playlists or [{"id": str(p)} for p in monitored_playlists_raw],
@@ -1190,6 +1221,9 @@ def library_dashboard():
         metadata_genres_map=metadata_genres_map,
         library_genres=library_genres,
     )
+    elapsed_ms = (time.monotonic() - t0) * 1000.0
+    print(f"[library_dashboard] GET /library rendered in {elapsed_ms:.1f} ms ({len(unified_artists)} artists, {len(library_genres)} genres)")
+    return html
 
 
 @app.route("/api/monitoring/status", methods=["GET"])
@@ -1649,11 +1683,6 @@ def settings():
                 force_aa = request.form.get("force_album_artist_on_download") == "true"
                 cfg.setdefault("library", {})["force_album_artist_on_download"] = force_aa
                 set_global_force_album_artist(force_aa)
-                cfg["monitoring_releases"] = normalize_monitoring_releases({
-                    "album": request.form.get("monitoring_release_album") == "true",
-                    "ep": request.form.get("monitoring_release_ep") == "true",
-                    "single": request.form.get("monitoring_release_single") == "true",
-                })
 
             elif action == "save-security":
                 security = cfg.setdefault("security", {})
@@ -1717,7 +1746,6 @@ def settings():
     _, arl_source = resolve_deezer_arl(cfg)
     notif_cfg = load_notifications_config()
     force_album_artist_on_download = get_global_force_album_artist(cfg)
-    monitoring_releases = normalize_monitoring_releases(cfg.get("monitoring_releases"))
     return render_template(
         "settings.html",
         cfg=cfg,
@@ -1726,7 +1754,6 @@ def settings():
         arl_source=arl_source,
         notif_cfg=notif_cfg,
         force_album_artist_on_download=force_album_artist_on_download,
-        monitoring_releases=monitoring_releases,
         get_tag_library_requirements=get_tag_library_requirements,
     )
 
@@ -1886,6 +1913,8 @@ def artist_page(aid):
         print(f"[artist_page] Error checking monitor state: {e}")
         is_monitored = False
         
+    artist_release_types = get_artist_release_types(aid)
+
     return render_template(
         "artist.html",
         meta=meta,
@@ -1895,6 +1924,7 @@ def artist_page(aid):
         similar=similar,
         bio=bio_text,
         is_monitored=is_monitored,
+        artist_release_types=artist_release_types,
         artist_lib_stats=artist_lib_stats,
         artist_lib_size=artist_lib_size,
     )
@@ -2550,10 +2580,11 @@ def api_monitor_by_name():
     artist_name = (data.get("name") or "").strip()
     deezer_id = str(data.get("deezer_id") or "").strip()
     action = (data.get("action") or "add").strip().lower()
+    release_types = data.get("release_types")
 
     if not artist_name and not deezer_id:
         return jsonify({"ok": False, "error": "Missing artist name or ID"}), 400
-    if action not in ("add", "remove"):
+    if action not in ("add", "remove", "update"):
         return jsonify({"ok": False, "error": f"Unsupported action: {action}"}), 400
 
     # Check persistent manual overrides first (never overridden by automatic matching)
@@ -2597,10 +2628,13 @@ def api_monitor_by_name():
             return jsonify({"ok": False, "error": f"Deezer lookup failed for {artist_name}: {str(e)}"}), 502
 
     # Reuse /api/monitor logic via internal call
+    monitor_payload = {"kind": "artist", "target": deezer_id, "action": action}
+    if release_types is not None:
+        monitor_payload["release_types"] = release_types
     with app.test_request_context(
         "/api/monitor",
         method="POST",
-        json={"kind": "artist", "target": deezer_id, "action": action},
+        json=monitor_payload,
     ):
         resp = api_monitor()
     if isinstance(resp, tuple):
@@ -2614,17 +2648,18 @@ def api_monitor_by_name():
 
 @app.route("/api/monitor", methods=["POST"])
 def api_monitor():
-    """Add/remove artist or playlist monitoring via 'deemon monitor' CLI or monitored.json."""
+    """Add/update/remove artist or playlist monitoring via 'deemon monitor' CLI or monitored.json."""
     data = request.json or {}
     kind = (data.get("kind") or "artist").strip().lower()
     target = (data.get("target") or "").strip()
     action = (data.get("action") or "add").strip().lower()
+    raw_release_types = data.get("release_types")
 
     if not target:
         return jsonify({"ok": False, "error": "Missing target"}), 400
     if kind not in ("artist", "playlist"):
         return jsonify({"ok": False, "error": f"Unsupported monitor kind: {kind}"}), 400
-    if action not in ("add", "remove"):
+    if action not in ("add", "remove", "update"):
         return jsonify({"ok": False, "error": f"Unsupported monitor action: {action}"}), 400
 
     # Normalize entity ID for cache/storage comparison
@@ -2635,7 +2670,8 @@ def api_monitor():
         m = re.search(r"/playlist/(\d+)", target) or re.search(r"^(\d+)$", target)
         entity_id = m.group(1) if m else target
 
-    print(f"[api_monitor] {action} {kind} target={target} entity_id={entity_id}")
+    norm_release_types = normalize_release_types(raw_release_types) if kind == "artist" else None
+    print(f"[api_monitor] {action} {kind} target={target} entity_id={entity_id} release_types={norm_release_types}")
 
     try:
         cfg = load_cfg()
@@ -2644,17 +2680,19 @@ def api_monitor():
         MONITOR_CACHE["playlists"].update(str(p) for p in monitored_playlists)
 
         cache_key = "artists" if kind == "artist" else "playlists"
+        was_monitored = entity_id in MONITOR_CACHE[cache_key]
 
-        # Idempotent handling: already monitored or already removed
-        if action == "add" and entity_id in MONITOR_CACHE[cache_key]:
+        # Idempotent handling: already monitored (without release_types update) or already removed
+        if action == "add" and was_monitored and raw_release_types is None:
             return jsonify({
                 "ok": True,
                 "already_monitored": True,
+                "release_types": get_artist_release_types(entity_id) if kind == "artist" else None,
                 "message": f"{kind.capitalize()} {entity_id} is already monitored",
                 "stdout": "",
                 "stderr": ""
             })
-        if action == "remove" and entity_id not in MONITOR_CACHE[cache_key]:
+        if action == "remove" and not was_monitored:
             return jsonify({
                 "ok": True,
                 "already_removed": True,
@@ -2667,12 +2705,18 @@ def api_monitor():
         out = ""
         err = ""
         already_monitored = False
+        effective_action = "add" if action == "update" else action
 
         if deemon_bin:
             if kind == "artist":
-                code, out, err = monitor_artist(target, action=action, cfg=cfg)
+                code, out, err = monitor_artist(
+                    target,
+                    action=effective_action,
+                    cfg=cfg,
+                    release_types=norm_release_types if effective_action != "remove" else None,
+                )
             else:
-                code, out, err = monitor_playlist(target, action=action, cfg=cfg)
+                code, out, err = monitor_playlist(target, action=effective_action, cfg=cfg)
 
             combined = f"{out or ''}\n{err or ''}".strip()
             combined_lower = combined.lower()
@@ -2685,7 +2729,7 @@ def api_monitor():
                     print(f"[api_monitor] stderr:\n{err}")
 
                 # Treat "already monitored" CLI responses as idempotent success
-                if action == "add" and (
+                if effective_action == "add" and (
                     "already monitored" in combined_lower
                     or "already exists" in combined_lower
                     or "already being monitored" in combined_lower
@@ -2705,16 +2749,22 @@ def api_monitor():
             print(f"[api_monitor] 'deemon' CLI not found in PATH; updating monitored.json directly for {action} {kind} {entity_id}")
 
         # Persist state in MONITOR_CACHE and /data/monitored.json
-        if action == "add":
+        if effective_action == "add":
             MONITOR_CACHE[cache_key].add(entity_id)
         else:
             MONITOR_CACHE[cache_key].discard(entity_id)
         save_monitored(sorted(MONITOR_CACHE["artists"]), sorted(MONITOR_CACHE["playlists"]))
 
+        if kind == "artist":
+            if effective_action == "add":
+                set_artist_release_types(entity_id, norm_release_types)
+            else:
+                remove_artist_release_types(entity_id)
+
         if deemon_bin:
             try:
                 refresh_monitors_cache(cfg)
-                if action == "add":
+                if effective_action == "add":
                     MONITOR_CACHE[cache_key].add(entity_id)
                 else:
                     MONITOR_CACHE[cache_key].discard(entity_id)
@@ -2725,6 +2775,8 @@ def api_monitor():
         return jsonify({
             "ok": True,
             "already_monitored": already_monitored,
+            "updated": action == "update" or (was_monitored and raw_release_types is not None),
+            "release_types": norm_release_types if (kind == "artist" and effective_action == "add") else None,
             "message": "Already monitored" if already_monitored else f"Monitor {action} succeeded",
             "stdout": (out or "")[-2000:],
             "stderr": (err or "")[-2000:]
@@ -2800,13 +2852,16 @@ def api_monitors():
         except Exception as e:
             refresh_monitors_cache(cfg)
             
+    release_types_map = load_monitored_release_types()
     return jsonify({
         "ok": True,
         "artists": sorted(list(MONITOR_CACHE["artists"])),
         "playlists": sorted(list(MONITOR_CACHE["playlists"])),
+        "artist_release_types": release_types_map,
         "data": {
             "artists": sorted(list(MONITOR_CACHE["artists"])),
-            "playlists": sorted(list(MONITOR_CACHE["playlists"]))
+            "playlists": sorted(list(MONITOR_CACHE["playlists"])),
+            "artist_release_types": release_types_map,
         }
     })
 
