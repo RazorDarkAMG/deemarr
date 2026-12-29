@@ -528,55 +528,28 @@
     });
   }
 
-  // --- Top Deemon Alert Banner ---
-  const deemonAlertBanner = document.getElementById('deemonAlertBanner');
-  const deemonAlertTitle = document.getElementById('deemonAlertTitle');
-  const deemonAlertTime = document.getElementById('deemonAlertTime');
-  const deemonAlertMessage = document.getElementById('deemonAlertMessage');
-  const deemonAlertExcerpt = document.getElementById('deemonAlertExcerpt');
-  const deemonAlertArlLink = document.getElementById('deemonAlertArlLink');
-  const deemonAlertDismissBtn = document.getElementById('deemonAlertDismissBtn');
+  // --- Cron Scheduler UI ---
+  const cronPresetSelect = document.getElementById('cronPresetSelect');
+  const cronCustomInput = document.getElementById('cronCustomInput');
+  const cronSaveBtn = document.getElementById('cronSaveBtn');
+  const cronRunNowBtn = document.getElementById('cronRunNowBtn');
+  const cronStatusBadge = document.getElementById('cronStatusBadge');
+  const cronNextRun = document.getElementById('cronNextRun');
+  const cronErrorBanner = document.getElementById('cronErrorBanner');
+  const cronErrorText = document.getElementById('cronErrorText');
+  const cronErrorTime = document.getElementById('cronErrorTime');
+  const cronErrorLink = document.getElementById('cronErrorLink');
+  const cronErrorDismissBtn = document.getElementById('cronErrorDismissBtn');
+  let cronWasRunning = Boolean(cronState && cronState.running);
 
-  function renderDeemonAlertBanner(st) {
-    deemonStatus = st || deemonStatus;
-    if (!deemonAlertBanner) return;
-    const active = deemonStatus
-      && (deemonStatus.status === 'error' || deemonStatus.status === 'warning')
-      && !deemonStatus.dismissed;
-    if (!active) {
-      deemonAlertBanner.style.display = 'none';
-      return;
-    }
-    const isWarning = deemonStatus.status === 'warning';
-    deemonAlertBanner.classList.toggle('deemon-alert-banner--warning', isWarning);
-    deemonAlertBanner.classList.toggle('deemon-alert-banner--error', !isWarning);
-    if (deemonAlertTitle) {
-      deemonAlertTitle.textContent = isWarning
-        ? tr('monitoring.alert_warning_title', 'Deemon warning')
-        : tr('monitoring.alert_error_title', 'Deemon scan failed');
-    }
-    if (deemonAlertTime) {
-      deemonAlertTime.textContent = deemonStatus.timestamp ? formatDateTime(deemonStatus.timestamp) : '';
-    }
-    if (deemonAlertMessage) {
-      deemonAlertMessage.textContent = deemonStatus.message || '';
-    }
-    if (deemonAlertExcerpt) {
-      const ex = (deemonStatus.log_excerpt || '').trim();
-      const showEx = Boolean(ex) && ex !== (deemonStatus.message || '').trim();
-      deemonAlertExcerpt.style.display = showEx ? '' : 'none';
-      deemonAlertExcerpt.textContent = showEx ? ex : '';
-    }
-    if (deemonAlertArlLink) {
-      deemonAlertArlLink.style.display = deemonStatus.error_type === 'arl' ? '' : 'none';
-    }
-    deemonAlertBanner.style.display = 'flex';
-  }
-
-  if (deemonAlertDismissBtn) {
-    deemonAlertDismissBtn.addEventListener('click', async () => {
-      if (deemonAlertBanner) deemonAlertBanner.style.display = 'none';
-      if (deemonStatus) deemonStatus.dismissed = true;
+  if (cronErrorDismissBtn) {
+    cronErrorDismissBtn.addEventListener('click', async () => {
+      if (cronErrorBanner) cronErrorBanner.style.display = 'none';
+      if (!deemonStatus) {
+        deemonStatus = { dismissed: true };
+      } else {
+        deemonStatus.dismissed = true;
+      }
       try {
         await fetch('/api/monitoring/status/dismiss', {
           method: 'POST',
@@ -587,22 +560,10 @@
     });
   }
 
-  // --- Cron Scheduler UI ---
-  const cronPresetSelect = document.getElementById('cronPresetSelect');
-  const cronCustomInput = document.getElementById('cronCustomInput');
-  const cronSaveBtn = document.getElementById('cronSaveBtn');
-  const cronRunNowBtn = document.getElementById('cronRunNowBtn');
-  const cronStatusBadge = document.getElementById('cronStatusBadge');
-  const cronNextRun = document.getElementById('cronNextRun');
-  const cronErrorBanner = document.getElementById('cronErrorBanner');
-  const cronErrorText = document.getElementById('cronErrorText');
-  const cronErrorLink = document.getElementById('cronErrorLink');
-  let cronWasRunning = Boolean(cronState && cronState.running);
-
   function renderCronUI(state, latestDeemonStatus) {
     cronState = state || cronState;
     if (latestDeemonStatus) {
-      renderDeemonAlertBanner(latestDeemonStatus);
+      deemonStatus = latestDeemonStatus;
     }
     if (!cronState) return;
     const isRunning = Boolean(cronState.running);
@@ -625,16 +586,42 @@
       }
     }
     if (cronErrorBanner && cronErrorText) {
-      const hasError = !isRunning && cronState.last_status === 'error' && Boolean(cronState.last_error);
-      if (hasError) {
+      const dismissed = Boolean(deemonStatus && deemonStatus.dismissed);
+      const statusActive = deemonStatus
+        && (deemonStatus.status === 'error' || deemonStatus.status === 'warning')
+        && !dismissed;
+      const cronFallback = !dismissed && cronState.last_status === 'error' && Boolean(cronState.last_error);
+      const showAlert = !isRunning && (statusActive || cronFallback);
+
+      if (showAlert) {
+        const isWarning = Boolean(statusActive && deemonStatus.status === 'warning');
+        const msg = (statusActive && deemonStatus.message) || cronState.last_error || '';
+        const errType = (statusActive && deemonStatus.error_type) || cronState.last_error_type || '';
+        const ts = (statusActive && deemonStatus.timestamp) || '';
+
+        cronErrorBanner.classList.toggle('cron-error-banner--warning', isWarning);
         cronErrorBanner.style.display = 'flex';
-        cronErrorText.textContent = cronState.last_error;
+        cronErrorText.textContent = msg;
+        if (cronErrorTime) {
+          if (ts) {
+            cronErrorTime.textContent = formatDateTime(ts);
+            cronErrorTime.style.display = '';
+          } else {
+            cronErrorTime.textContent = '';
+            cronErrorTime.style.display = 'none';
+          }
+        }
         if (cronErrorLink) {
-          cronErrorLink.style.display = cronState.last_error_type === 'arl' ? '' : 'none';
+          cronErrorLink.style.display = errType === 'arl' ? '' : 'none';
         }
       } else {
         cronErrorBanner.style.display = 'none';
+        cronErrorBanner.classList.remove('cron-error-banner--warning');
         cronErrorText.textContent = '';
+        if (cronErrorTime) {
+          cronErrorTime.textContent = '';
+          cronErrorTime.style.display = 'none';
+        }
       }
     }
     if (cronRunNowBtn) {
@@ -901,8 +888,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    renderDeemonAlertBanner(deemonStatus);
-    renderCronUI(cronState);
+    renderCronUI(cronState, deemonStatus);
     renderUnifiedArtists();
   });
 })();

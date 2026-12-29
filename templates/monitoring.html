@@ -4,36 +4,6 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/monitoring-page.css') }}">
 
 <div class="monitoring-container">
-  <!-- Top Deemon Error / Warning Alert Banner -->
-  {% set show_deemon_alert = deemon_status and deemon_status.status in ('error', 'warning') and not deemon_status.dismissed %}
-  <div class="deemon-alert-banner {{ 'deemon-alert-banner--warning' if deemon_status and deemon_status.status == 'warning' else 'deemon-alert-banner--error' }}"
-       id="deemonAlertBanner"
-       role="alert"
-       style="{{ '' if show_deemon_alert else 'display:none;' }}">
-    <div class="deemon-alert-main">
-      <div class="deemon-alert-header">
-        <span class="deemon-alert-icon" aria-hidden="true">⚠</span>
-        <strong class="deemon-alert-title" id="deemonAlertTitle">
-          {{ t('monitoring.alert_warning_title') if deemon_status and deemon_status.status == 'warning' else t('monitoring.alert_error_title') }}
-        </strong>
-        <span class="deemon-alert-time" id="deemonAlertTime">{{ deemon_status.timestamp or '' }}</span>
-      </div>
-      <div class="deemon-alert-message" id="deemonAlertMessage">{{ deemon_status.message if deemon_status else '' }}</div>
-      <pre class="deemon-alert-excerpt" id="deemonAlertExcerpt" style="{{ '' if deemon_status and deemon_status.log_excerpt and deemon_status.log_excerpt != deemon_status.message else 'display:none;' }}">{{ deemon_status.log_excerpt if deemon_status else '' }}</pre>
-    </div>
-    <div class="deemon-alert-actions">
-      <a class="btn btn-primary deemon-alert-arl-btn"
-         id="deemonAlertArlLink"
-         href="{{ url_for('settings') }}#arl"
-         style="{{ '' if deemon_status and deemon_status.error_type == 'arl' else 'display:none;' }}">
-        {{ t('monitoring.alert_arl_link') }}
-      </a>
-      <button type="button" class="btn deemon-alert-dismiss-btn" id="deemonAlertDismissBtn">
-        {{ t('monitoring.alert_dismiss') }}
-      </button>
-    </div>
-  </div>
-
   <!-- Stats Header + Compact Deemon Cron Scheduler -->
   <div class="stats-card">
     <div class="stats-content">
@@ -106,12 +76,31 @@
 
         <div class="cron-next-run" id="cronNextRun" style="{{ '' if cron_status.enabled and cron_status.next_run else 'display:none;' }}"></div>
 
-        <div class="cron-error-banner" id="cronErrorBanner" style="{{ '' if cron_status.last_status == 'error' and cron_status.last_error else 'display:none;' }}">
-          <span class="cron-error-text" id="cronErrorText">{{ cron_status.last_error or '' }}</span>
-          <a class="cron-error-link" id="cronErrorLink" href="{{ url_for('settings') }}#arl"
-             style="{{ '' if cron_status.last_error_type == 'arl' else 'display:none;' }}">
-            {{ t('monitoring.cron_fix_arl') }}
-          </a>
+        {% set has_deemon_alert = deemon_status and deemon_status.status in ('error', 'warning') and not deemon_status.dismissed and (deemon_status.message or cron_status.last_error) %}
+        {% set has_cron_fallback = (not deemon_status or not deemon_status.dismissed) and cron_status.last_status == 'error' and cron_status.last_error %}
+        {% set show_inline_alert = (not cron_status.running) and (has_deemon_alert or has_cron_fallback) %}
+        {% set inline_is_warning = deemon_status and deemon_status.status == 'warning' %}
+        {% set inline_msg = (deemon_status.message if has_deemon_alert and deemon_status.message else cron_status.last_error) or '' %}
+        {% set inline_is_arl = ((deemon_status.error_type if deemon_status else '') == 'arl') or (cron_status.last_error_type == 'arl') %}
+        <div class="cron-error-banner {{ 'cron-error-banner--warning' if inline_is_warning else '' }}"
+             id="cronErrorBanner"
+             role="alert"
+             style="{{ '' if show_inline_alert else 'display:none;' }}">
+          <div class="cron-error-content">
+            <span class="cron-error-text" id="cronErrorText">{{ inline_msg }}</span>
+            <span class="cron-error-time" id="cronErrorTime" style="{{ '' if deemon_status and deemon_status.timestamp else 'display:none;' }}">{{ deemon_status.timestamp if deemon_status else '' }}</span>
+          </div>
+          <div class="cron-error-actions">
+            <a class="cron-error-link" id="cronErrorLink" href="{{ url_for('settings') }}#arl"
+               style="{{ '' if inline_is_arl else 'display:none;' }}">
+              {{ t('monitoring.cron_fix_arl') }}
+            </a>
+            <button type="button"
+                    class="cron-error-dismiss"
+                    id="cronErrorDismissBtn"
+                    aria-label="{{ t('monitoring.alert_dismiss') }}"
+                    title="{{ t('monitoring.alert_dismiss') }}">×</button>
+          </div>
         </div>
       </div>
     </div>
