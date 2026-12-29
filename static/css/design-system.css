@@ -547,6 +547,46 @@ button.pill-btn:hover,
   border: 1px solid rgba(239, 68, 68, 0.42);
 }
 
+/* Quick-download hover button on Artist release covers */
+.card .square {
+  position: relative;
+}
+
+.card-quick-dl-btn {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(162, 56, 255, 0.92);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  z-index: 4;
+  opacity: 0;
+  transform: translateY(4px) scale(0.92);
+  transition: opacity 0.18s ease, transform 0.18s ease, background 0.15s ease;
+}
+
+.card:hover .card-quick-dl-btn,
+.card:focus-within .card-quick-dl-btn,
+.card-quick-dl-btn:focus-visible,
+.card-quick-dl-btn.downloading {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.card-quick-dl-btn:hover {
+  background: #b85cff;
+  transform: scale(1.08);
+}
+
 /* Library Scan Stats Grid in Settings */
 .library-scan-stats {
   display: grid;

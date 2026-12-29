@@ -58,13 +58,6 @@
       </div>
 
       <div class="album-actions">
-        <button class="btn btn-red" type="button"
-          data-deezer-url="https://www.deezer.com/artist/{{ meta.id }}"
-          data-title="{{ meta.name }}"
-          data-type="artist">
-          Download
-        </button>
-
         <button class="btn pill-btn {{ 'monitoring' if is_monitored else '' }}"
           data-monitor-button
           data-type="artist"
@@ -158,6 +151,20 @@
     <a class="card" href="{{ url_for('album_page', aid=r.id) }}" data-release-id="{{ r.id }}">
       <div class="square">
         <img class="thumb" loading="lazy" src="{{ r.cover_xl or r.cover_big or r.cover }}" alt="{{ r.title }}"/>
+        <button type="button"
+          class="card-quick-dl-btn"
+          data-quick-download
+          data-deezer-url="https://www.deezer.com/album/{{ r.id }}"
+          data-title="{{ r.title }}"
+          data-type="album"
+          title="{{ t('artist.download') }} — {{ r.title }}"
+          aria-label="{{ t('artist.download') }} {{ r.title }}">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+        </button>
       </div>
       <div class="title ellipsis">{{ r.title }}</div>
       {% if r.in_library %}<span class="in-library-badge">{{ t('artist.in_library') }}</span>{% else %}<span class="in-library-badge missing-badge">{{ t('artist.missing') }}</span>{% endif %}
@@ -184,6 +191,20 @@
     <a class="card" href="{{ url_for('album_page', aid=r.id) }}" data-release-id="{{ r.id }}">
       <div class="square">
         <img class="thumb" loading="lazy" src="{{ r.cover_xl or r.cover_big or r.cover }}" alt="{{ r.title }}"/>
+        <button type="button"
+          class="card-quick-dl-btn"
+          data-quick-download
+          data-deezer-url="https://www.deezer.com/album/{{ r.id }}"
+          data-title="{{ r.title }}"
+          data-type="album"
+          title="{{ t('artist.download') }} — {{ r.title }}"
+          aria-label="{{ t('artist.download') }} {{ r.title }}">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+        </button>
       </div>
       <div class="title ellipsis">{{ r.title }}</div>
       {% if r.in_library %}<span class="in-library-badge">{{ t('artist.in_library') }}</span>{% else %}<span class="in-library-badge missing-badge">{{ t('artist.missing') }}</span>{% endif %}
@@ -210,6 +231,20 @@
     <a class="card" href="{{ url_for('album_page', aid=r.id) }}" data-release-id="{{ r.id }}">
       <div class="square">
         <img class="thumb" loading="lazy" src="{{ r.cover_xl or r.cover_big or r.cover }}" alt="{{ r.title }}"/>
+        <button type="button"
+          class="card-quick-dl-btn"
+          data-quick-download
+          data-deezer-url="https://www.deezer.com/album/{{ r.id }}"
+          data-title="{{ r.title }}"
+          data-type="album"
+          title="{{ t('artist.download') }} — {{ r.title }}"
+          aria-label="{{ t('artist.download') }} {{ r.title }}">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+        </button>
       </div>
       <div class="title ellipsis">{{ r.title }}</div>
       {% if r.in_library %}<span class="in-library-badge">{{ t('artist.in_library') }}</span>{% else %}<span class="in-library-badge missing-badge">{{ t('artist.missing') }}</span>{% endif %}

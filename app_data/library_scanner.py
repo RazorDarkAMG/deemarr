@@ -796,15 +796,35 @@ _ALBUM_QUALITY_SUFFIX_RE = re.compile(
     r"\b(flac|mp3|320|320kbps|24bit|16bit|web|cd|explicit|clean)\b",
     re.IGNORECASE,
 )
+_ALBUM_DISC_SUFFIX_RE = re.compile(r"\b(disc|disk|cd)\s*\d+\b", re.IGNORECASE)
 _LEADING_YEAR_RE = re.compile(r"^\s*(?:19|20)\d{2}\s+")
 _TRAILING_YEAR_RE = re.compile(r"\s+(?:19|20)\d{2}\s*$")
+_ROMAN_NUMERAL_MAP = {
+    "ii": "2",
+    "iii": "3",
+    "iv": "4",
+    "vi": "6",
+    "vii": "7",
+    "viii": "8",
+    "ix": "9",
+    "x": "10",
+}
+_ROMAN_WORD_RE = re.compile(r"\b(ii|iii|iv|vi|vii|viii|ix|x)\b", re.IGNORECASE)
+_VOL_ONE_RE = re.compile(r"\b(vol|volume|tome|part|pt)\s+i\b", re.IGNORECASE)
+
+
+def _normalize_roman_to_arabic(text):
+    """Convert common album volume Roman numerals (II, III, IV, Vol I...) to Arabic digits."""
+    s = _VOL_ONE_RE.sub(r"\1 1", text)
+    return _ROMAN_WORD_RE.sub(lambda m: _ROMAN_NUMERAL_MAP.get(m.group(1).lower(), m.group(1)), s)
 
 
 def _album_match_variants(title, artist_name=""):
     """
     Build harmonized normalized variants of an album title (handling case, accents,
-    '&' / 'and' / 'et', punctuation '.' / ',' / '-', multiple spaces, and folder-style
-    prefixes/suffixes like 'Alonzo - 2021 - Capo Dei Capi Vol. II & III - FLAC').
+    '&' / 'and' / 'et', punctuation '.' / ',' / '-', Roman/Arabic numerals, disc suffixes,
+    multiple spaces, and folder-style prefixes/suffixes like
+    'Alonzo - 2021 - Capo Dei Capi Vol. II & III - FLAC').
     """
     raw = str(title or "").strip()
     if not raw:
@@ -819,7 +839,7 @@ def _album_match_variants(title, artist_name=""):
 
     variants = {v for v in (base, amp_as_and, no_conn) if v}
 
-    # Strip optional folder-derived noise (leading artist name, year, trailing FLAC/MP3/etc.)
+    # Strip optional folder-derived noise (leading artist name, year, disc suffix, trailing FLAC/MP3/etc.)
     norm_artist = normalize_name(artist_name)
     for v in list(variants):
         cleaned = v
@@ -827,6 +847,7 @@ def _album_match_variants(title, artist_name=""):
             cleaned = cleaned[len(norm_artist):].strip()
         cleaned = _LEADING_YEAR_RE.sub("", cleaned).strip()
         cleaned = _TRAILING_YEAR_RE.sub("", cleaned).strip()
+        cleaned = _SPACE_RE.sub(" ", _ALBUM_DISC_SUFFIX_RE.sub(" ", cleaned)).strip()
         cleaned = _SPACE_RE.sub(" ", _ALBUM_QUALITY_SUFFIX_RE.sub(" ", cleaned)).strip()
         cleaned = _TRAILING_YEAR_RE.sub("", cleaned).strip()
         if cleaned:
@@ -835,15 +856,52 @@ def _album_match_variants(title, artist_name=""):
             if cleaned_no_conn:
                 variants.add(cleaned_no_conn)
 
+    # Also add Roman -> Arabic numeral variants (e.g. 'vol ii iii' <-> 'vol 2 3')
+    for v in list(variants):
+        arabic = _normalize_roman_to_arabic(v)
+        if arabic and arabic != v:
+            variants.add(arabic)
+
     return variants
+
+
+def _artist_local_folder_names(idx, artist_name="", artist_entry=None):
+    """Extract distinct local album folder names for an artist from index['files']."""
+    files = (idx or {}).get("files")
+    if not isinstance(files, dict) or not files:
+        return set()
+    target_norms = set()
+    if artist_name:
+        target_norms.add(normalize_name(artist_name))
+    if isinstance(artist_entry, dict) and artist_entry.get("name"):
+        target_norms.add(normalize_name(artist_entry["name"]))
+    target_norms.discard("")
+    if not target_norms:
+        return set()
+
+    folders = set()
+    for rel_path, meta in files.items():
+        if not isinstance(rel_path, str):
+            continue
+        norm_path = rel_path.replace("\\", "/")
+        parts = [p for p in norm_path.split("/") if p and p != "."]
+        if len(parts) < 3:
+            continue
+        folder_artist_norm = normalize_name(parts[0])
+        meta_artist_norm = normalize_name((meta or {}).get("artist_raw") or "") if isinstance(meta, dict) else ""
+        if folder_artist_norm in target_norms or meta_artist_norm in target_norms:
+            folders.add(parts[1])
+    return folders
 
 
 def is_album_in_library(artist_name, album_title, index=None, artist_id=None, tracks=None):
     """
     Check whether (artist_name, album_title) exists in the local library index.
     Uses harmonized album title matching (case, accents, '&'/'and', punctuation,
-    folder-style artist/year/FLAC prefixes/suffixes) and, when `tracks` are provided,
-    also considers the album present if the majority/all of its tracks exist locally.
+    Roman/Arabic numerals, folder-style artist/year/FLAC prefixes/suffixes, plus
+    actual album folder names in library_index['files']) and, when `tracks` are
+    provided, also considers the album present if the majority/all of its tracks
+    exist locally.
     """
     norm_album = normalize_name(album_title)
     if not norm_album and not tracks:
@@ -858,13 +916,19 @@ def is_album_in_library(artist_name, album_title, index=None, artist_id=None, tr
     if norm_album and norm_album in albums:
         return True
 
-    # Harmonized comparison against all local album keys & titles for this artist
+    # Harmonized comparison against all local album keys, titles, and folder names for this artist
     target_variants = _album_match_variants(album_title, artist_name=artist_name)
     if target_variants:
+        candidate_strings = []
         for local_key, local_entry in albums.items():
-            local_variants = _album_match_variants(local_key, artist_name=artist_name)
+            candidate_strings.append(local_key)
             if isinstance(local_entry, dict) and local_entry.get("title"):
-                local_variants |= _album_match_variants(local_entry.get("title"), artist_name=artist_name)
+                candidate_strings.append(local_entry.get("title"))
+        for folder_name in _artist_local_folder_names(idx, artist_name=artist_name, artist_entry=artist_entry):
+            candidate_strings.append(folder_name)
+
+        for cand in candidate_strings:
+            local_variants = _album_match_variants(cand, artist_name=artist_name)
             if target_variants & local_variants:
                 return True
             # Whole-word containment for folder-derived names (e.g. 'artist 2021 album flac')

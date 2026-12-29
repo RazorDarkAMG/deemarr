@@ -11,7 +11,7 @@
   
   /* === DOWNLOAD BUTTON HANDLER === */
   document.addEventListener('click', async function(e){
-    const btn = e.target.closest('.dl-btn, .btn-download, .track-download-btn, [data-download], [data-download-url], [data-deezer-url]');
+    const btn = e.target.closest('.dl-btn, .btn-download, .track-download-btn, [data-quick-download], [data-download], [data-download-url], [data-deezer-url]');
     if (!btn) return;
     if (
       btn.hasAttribute('data-monitor-button') ||
@@ -19,6 +19,12 @@
       btn.closest('#metadataRulesModal, #followArtistModal')
     ) {
       return;
+    }
+
+    const isQuickDl = btn.hasAttribute('data-quick-download') || btn.classList.contains('card-quick-dl-btn');
+    if (isQuickDl || btn.closest('a')) {
+      e.preventDefault();
+      e.stopPropagation();
     }
 
     // Prevent double-clicks
@@ -53,13 +59,17 @@
     // Check if DownloadQueue is available
     if (window.DownloadQueue) {
       window.DownloadQueue.add({ url, title, type });
+      if (isQuickDl && window.toast && typeof toast.success === 'function') {
+        toast.success(`Téléchargement ajouté : ${title}`);
+      }
       
       // Visual feedback on button
-      const originalText = btn.textContent;
       const originalHTML = btn.innerHTML;
       
       btn.classList.add('downloading');
-      btn.innerHTML = '<span class="loading-spinner"></span> Queued';
+      btn.innerHTML = isQuickDl
+        ? '✓'
+        : '<span class="loading-spinner"></span> Queued';
       
       setTimeout(() => {
         btn.classList.remove('downloading');
