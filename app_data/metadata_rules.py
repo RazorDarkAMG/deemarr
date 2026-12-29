@@ -9,6 +9,7 @@ cover art, other tags, or .lrc files.
 import json
 import os
 import re
+import shutil
 import threading
 import time
 import unicodedata
@@ -253,6 +254,9 @@ def apply_tags_to_file(filepath, album_artist=None, genre=None):
                 if audio.get("ALBUMARTIST") != [album_artist]:
                     audio["ALBUMARTIST"] = [album_artist]
                     changed = True
+                if "album artist" in audio:
+                    del audio["album artist"]
+                    changed = True
             if genre:
                 if audio.get("GENRE") != [genre]:
                     audio["GENRE"] = [genre]
@@ -290,6 +294,9 @@ def apply_tags_to_file(filepath, album_artist=None, genre=None):
         if album_artist:
             if audio.get("ALBUMARTIST") != [album_artist]:
                 audio["ALBUMARTIST"] = [album_artist]
+                changed = True
+            if "album artist" in audio:
+                del audio["album artist"]
                 changed = True
         if genre:
             if audio.get("GENRE") != [genre]:
@@ -423,17 +430,322 @@ def apply_rules_to_artist_files(artist_key, artist_name="", rule_override=None, 
     }
 
 
-def apply_rules_after_download(
-    artist_name="",
+_SANITIZE_FOLDER_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+
+
+def _sanitize_artist_folder(name):
+    """Sanitize an artist name for safe use as a single directory component."""
+    return _SANITIZE_FOLDER_RE.sub("", str(name or "")).strip().strip(".")
+
+
+def _replace_album_folder_artist_prefix(album_folder_name, old_artist_names, target_artist_name):
+    """
+    If a release folder starts with an old artist prefix (e.g.
+    'So La Lune - 2025 - Tout le temps - FLAC'), replace that prefix with
+    target_artist_name ('Rim'K - 2025 - Tout le temps - FLAC').
+    """
+    folder = str(album_folder_name or "").strip()
+    safe_target = _sanitize_artist_folder(target_artist_name)
+    target_norm = _norm_key(safe_target)
+    if not folder or not safe_target or not target_norm:
+        return folder
+
+    candidates = []
+    seen_norms = set()
+    for raw_old in (old_artist_names or []):
+        for variant in (str(raw_old or "").strip(), _sanitize_artist_folder(raw_old)):
+            v_norm = _norm_key(variant)
+            if variant and v_norm and v_norm != target_norm and v_norm not in seen_norms:
+                seen_norms.add(v_norm)
+                candidates.append((variant, v_norm))
+
+    if not candidates:
+        return folder
+
+    # 1. Exact case-insensitive prefix match before separator (-, –, —)
+    for old_name, _ in candidates:
+        pat = re.compile(r"^" + re.escape(old_name) + r"(\s*[-–—]\s*)", re.IGNORECASE)
+        m = pat.match(folder)
+        if m:
+            return f"{safe_target}{m.group(1)}{folder[m.end():]}"
+
+    # 2. Accent/punctuation-normalized prefix match before ' - ' / ' – ' / ' — '
+    sep_match = re.match(r"^(.+?)(\s+[-–—]\s+)(.+)$", folder)
+    if sep_match:
+        prefix_norm = _norm_key(sep_match.group(1))
+        if any(prefix_norm == old_norm for _, old_norm in candidates):
+            return f"{safe_target}{sep_match.group(2)}{sep_match.group(3)}"
+
+    return folder
+
+
+def _file_is_recent(fpath, cutoff):
+    """Return True if a file's mtime or ctime is at or after cutoff."""
+    try:
+        st = os.stat(fpath)
+        return max(st.st_mtime, st.st_ctime) >= cutoff
+    except OSError:
+        return False
+
+
+def _collect_audio_files_in_dir(dir_path):
+    """Return all taggable audio files recursively under dir_path."""
+    results = []
+    if not dir_path or not os.path.isdir(dir_path):
+        return results
+    for root, dirs, files in os.walk(dir_path):
+        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        for fname in files:
+            if fname.startswith("."):
+                continue
+            if os.path.splitext(fname)[1].lower() in TAGGABLE_EXTENSIONS:
+                results.append(os.path.join(root, fname))
+    return results
+
+
+def _merge_or_move_dir(src_dir, dst_dir):
+    """Move src_dir to dst_dir, merging contents cleanly if dst_dir already exists."""
+    if not os.path.exists(dst_dir):
+        shutil.move(src_dir, dst_dir)
+        return
+    for cur_root, _, cur_files in os.walk(src_dir):
+        rel_sub = os.path.relpath(cur_root, src_dir)
+        target_sub = dst_dir if rel_sub == "." else os.path.join(dst_dir, rel_sub)
+        os.makedirs(target_sub, exist_ok=True)
+        for fname in cur_files:
+            s_file = os.path.join(cur_root, fname)
+            d_file = os.path.join(target_sub, fname)
+            if os.path.exists(d_file):
+                try:
+                    os.remove(d_file)
+                except OSError:
+                    pass
+            shutil.move(s_file, d_file)
+    shutil.rmtree(src_dir, ignore_errors=True)
+
+
+def relocate_downloaded_release(
+    artist_name,
     artist_id=None,
-    target_paths=None,
     since_ts=None,
+    source_artist_name="",
     music_dir=None,
     cfg=None,
     path=None,
 ):
     """
-    Automatically apply metadata rules after a Deezer/Deemon download or local import.
+    When 'Force Album Artist' is enabled for the target artist:
+      - Move newly downloaded release folder(s) into /music/<target_artist>/
+        if Deemix created them under a different artist folder.
+      - Rename the release folder if its prefix starts with the old artist name
+        (e.g. 'So La Lune - 2025 - Tout le temps - FLAC' -> 'Rim'K - 2025 - Tout le temps - FLAC').
+      - Remove the old artist folder if it is empty after moving.
+
+    Returns a dict with 'moved', 'affected_dirs', 'affected_files', 'target_artist', 'target_folder'.
+    """
+    empty_result = {
+        "moved": [],
+        "affected_dirs": [],
+        "affected_files": [],
+        "target_artist": "",
+        "target_folder": "",
+    }
+    if since_ts is None:
+        return empty_result
+    try:
+        base_dir = _resolve_music_dir(music_dir=music_dir, cfg=cfg)
+        if not base_dir or not os.path.isdir(base_dir):
+            return empty_result
+
+        rule = get_artist_metadata_rule(
+            artist_id or artist_name,
+            artist_name=artist_name,
+            cfg=cfg,
+            path=path,
+        )
+        if not isinstance(rule, dict) or not rule.get("force_album_artist"):
+            return empty_result
+
+        raw_target = (
+            (rule.get("custom_album_artist") or "").strip()
+            or (artist_name or "").strip()
+            or (rule.get("artist_name") or "").strip()
+        )
+        target_folder = _sanitize_artist_folder(raw_target)
+        target_norm = _norm_key(target_folder)
+        if not target_folder or not target_norm:
+            return empty_result
+
+        # Reuse existing case/accent-equivalent artist folder in /music if present
+        try:
+            for entry in os.scandir(base_dir):
+                if entry.is_dir() and not entry.name.startswith(".") and _norm_key(entry.name) == target_norm:
+                    target_folder = entry.name
+                    break
+        except OSError:
+            pass
+
+        cutoff = float(since_ts) - 2.0
+        release_dirs = {}   # src_album_dir -> (src_artist_dir, src_artist_name, src_album_name)
+        loose_tracks = []   # (src_artist_dir, src_artist_name, full_path)
+
+        for root, dirs, files in os.walk(base_dir):
+            dirs[:] = [d for d in dirs if not d.startswith(".")]
+            for fname in files:
+                if fname.startswith("."):
+                    continue
+                if os.path.splitext(fname)[1].lower() not in TAGGABLE_EXTENSIONS:
+                    continue
+                full = os.path.join(root, fname)
+                if not _file_is_recent(full, cutoff):
+                    continue
+                try:
+                    rel = os.path.relpath(full, base_dir)
+                except ValueError:
+                    continue
+                parts = [p for p in rel.split(os.sep) if p and p != "."]
+                if len(parts) >= 3:
+                    src_artist_name, src_album_name = parts[0], parts[1]
+                    src_artist_dir = os.path.join(base_dir, src_artist_name)
+                    src_album_dir = os.path.join(src_artist_dir, src_album_name)
+                    release_dirs[src_album_dir] = (src_artist_dir, src_artist_name, src_album_name)
+                elif len(parts) == 2:
+                    src_artist_name = parts[0]
+                    src_artist_dir = os.path.join(base_dir, src_artist_name)
+                    loose_tracks.append((src_artist_dir, src_artist_name, full))
+
+        if not release_dirs and not loose_tracks:
+            return {
+                "moved": [],
+                "affected_dirs": [],
+                "affected_files": [],
+                "target_artist": raw_target,
+                "target_folder": target_folder,
+            }
+
+        dst_artist_dir = os.path.join(base_dir, target_folder)
+        moved = []
+        affected_dirs = []
+        affected_files = []
+
+        for src_album_dir, (src_artist_dir, src_artist_name, src_album_name) in release_dirs.items():
+            if not os.path.isdir(src_album_dir):
+                continue
+
+            old_candidates = [src_artist_name]
+            if source_artist_name:
+                old_candidates.append(source_artist_name)
+            dst_album_name = _replace_album_folder_artist_prefix(
+                src_album_name,
+                old_candidates,
+                target_folder,
+            )
+            dst_album_dir = os.path.join(dst_artist_dir, dst_album_name)
+
+            needs_move = os.path.normpath(src_album_dir) != os.path.normpath(dst_album_dir)
+            if not needs_move:
+                affected_dirs.append(src_album_dir)
+                continue
+
+            try:
+                os.makedirs(dst_artist_dir, exist_ok=True)
+                _merge_or_move_dir(src_album_dir, dst_album_dir)
+                moved.append((src_album_dir, dst_album_dir))
+                affected_dirs.append(dst_album_dir)
+                print(
+                    f"[metadata_rules] Relocated release folder '{src_album_dir}' -> '{dst_album_dir}' "
+                    f"(target artist: {target_folder})"
+                )
+
+                if (
+                    os.path.normpath(src_artist_dir) != os.path.normpath(dst_artist_dir)
+                    and os.path.isdir(src_artist_dir)
+                    and not os.listdir(src_artist_dir)
+                ):
+                    try:
+                        os.rmdir(src_artist_dir)
+                        print(f"[metadata_rules] Removed empty source artist folder '{src_artist_dir}'")
+                    except OSError:
+                        pass
+            except Exception as move_err:
+                print(f"[metadata_rules] Failed to relocate '{src_album_dir}' -> '{dst_album_dir}': {move_err}")
+                if os.path.isdir(src_album_dir):
+                    affected_dirs.append(src_album_dir)
+
+        for src_artist_dir, src_artist_name, src_file in loose_tracks:
+            if not os.path.isfile(src_file):
+                continue
+            if _norm_key(src_artist_name) == target_norm:
+                affected_files.append(src_file)
+                continue
+            try:
+                os.makedirs(dst_artist_dir, exist_ok=True)
+                dst_file = os.path.join(dst_artist_dir, os.path.basename(src_file))
+                if os.path.exists(dst_file):
+                    try:
+                        os.remove(dst_file)
+                    except OSError:
+                        pass
+                shutil.move(src_file, dst_file)
+                moved.append((src_file, dst_file))
+                affected_files.append(dst_file)
+
+                # Move matching .lrc sidecar if present
+                lrc_src = os.path.splitext(src_file)[0] + ".lrc"
+                if os.path.isfile(lrc_src):
+                    lrc_dst = os.path.splitext(dst_file)[0] + ".lrc"
+                    try:
+                        shutil.move(lrc_src, lrc_dst)
+                    except OSError:
+                        pass
+
+                if (
+                    os.path.normpath(src_artist_dir) != os.path.normpath(dst_artist_dir)
+                    and os.path.isdir(src_artist_dir)
+                    and not os.listdir(src_artist_dir)
+                ):
+                    try:
+                        os.rmdir(src_artist_dir)
+                        print(f"[metadata_rules] Removed empty source artist folder '{src_artist_dir}'")
+                    except OSError:
+                        pass
+            except Exception as move_err:
+                print(f"[metadata_rules] Failed to relocate loose track '{src_file}': {move_err}")
+                if os.path.isfile(src_file):
+                    affected_files.append(src_file)
+
+        return {
+            "moved": moved,
+            "affected_dirs": affected_dirs,
+            "affected_files": affected_files,
+            "target_artist": raw_target,
+            "target_folder": target_folder,
+        }
+    except Exception as e:
+        print(f"[metadata_rules] relocate_downloaded_release error: {e}")
+        return empty_result
+
+
+def apply_rules_after_download(
+    artist_name="",
+    artist_id=None,
+    target_paths=None,
+    since_ts=None,
+    source_artist_name="",
+    relocate=True,
+    music_dir=None,
+    cfg=None,
+    path=None,
+):
+    """
+    Unified post-download processing for both automatic (sync/deemon) and manual downloads:
+      1. If 'Force Album Artist' is enabled for the target artist and relocate=True,
+         moves the downloaded release folder into /music/<target_artist>/, renames
+         any leading old-artist prefix to the target artist, and removes the old
+         artist folder if empty.
+      2. Rewrites ALBUMARTIST (and GENRE if configured) via mutagen on ALL audio
+         tracks in the downloaded release folder(s) without touching ARTIST featurings.
+
     Never raises exceptions so it can never break a download or import.
     """
     try:
@@ -442,12 +754,43 @@ def apply_rules_after_download(
         global_force = get_global_force_album_artist(cfg=cfg, path=path)
 
         files_to_process = []
+        seen_real = set()
+
+        def _add_file(p):
+            if not p or not os.path.isfile(p):
+                return
+            if os.path.splitext(p)[1].lower() not in TAGGABLE_EXTENSIONS:
+                return
+            real = os.path.realpath(p)
+            if real not in seen_real:
+                seen_real.add(real)
+                files_to_process.append(p)
+
         if target_paths:
             for p in target_paths:
-                if p and os.path.isfile(p) and os.path.splitext(p)[1].lower() in TAGGABLE_EXTENSIONS:
-                    files_to_process.append(p)
+                _add_file(p)
         elif since_ts is not None and os.path.isdir(base_dir):
+            # Step 1: Relocate & rename folder if Force Album Artist is active for target artist
+            if relocate and (artist_name or artist_id):
+                reloc = relocate_downloaded_release(
+                    artist_name=artist_name,
+                    artist_id=artist_id,
+                    since_ts=since_ts,
+                    source_artist_name=source_artist_name,
+                    music_dir=base_dir,
+                    cfg=cfg,
+                    path=path,
+                )
+                for adir in reloc.get("affected_dirs") or []:
+                    for af in _collect_audio_files_in_dir(adir):
+                        _add_file(af)
+                for af in reloc.get("affected_files") or []:
+                    _add_file(af)
+
+            # Step 2: Also include any recently downloaded files (and all tracks in their release folders)
+            # in case Force Album Artist is off (genre-only rule) or no explicit artist was passed.
             cutoff = float(since_ts) - 2.0
+            recent_release_dirs = set()
             for root, dirs, files in os.walk(base_dir):
                 dirs[:] = [d for d in dirs if not d.startswith(".")]
                 for fname in files:
@@ -456,18 +799,27 @@ def apply_rules_after_download(
                     if os.path.splitext(fname)[1].lower() not in TAGGABLE_EXTENSIONS:
                         continue
                     full = os.path.join(root, fname)
-                    try:
-                        if os.path.getmtime(full) >= cutoff:
-                            files_to_process.append(full)
-                    except OSError:
+                    if not _file_is_recent(full, cutoff):
                         continue
+                    _add_file(full)
+                    try:
+                        rel = os.path.relpath(full, base_dir)
+                        parts = [p for p in rel.split(os.sep) if p and p != "."]
+                        if len(parts) >= 3:
+                            recent_release_dirs.add(os.path.join(base_dir, parts[0], parts[1]))
+                    except ValueError:
+                        pass
+
+            for rdir in recent_release_dirs:
+                for af in _collect_audio_files_in_dir(rdir):
+                    _add_file(af)
 
         if not files_to_process:
             return 0
 
         modified_count = 0
         for fpath in files_to_process:
-            # Determine primary artist name from argument or top-level /music/<Artist>/ folder
+            # Determine primary artist name from explicit target argument or top-level /music/<Artist>/ folder
             file_artist = (artist_name or "").strip()
             if not file_artist:
                 try:
@@ -481,7 +833,7 @@ def apply_rules_after_download(
             _, entry = _lookup_artist_entry(store, artist_key=artist_id or file_artist, artist_name=file_artist)
             if isinstance(entry, dict):
                 force_aa = bool(entry.get("force_album_artist", global_force))
-                aa_val = (entry.get("custom_album_artist") or file_artist).strip() if force_aa else ""
+                aa_val = (entry.get("custom_album_artist") or file_artist or entry.get("artist_name") or "").strip() if force_aa else ""
                 genre_val = str(entry.get("custom_genre") or "").strip()
             else:
                 aa_val = file_artist if (global_force and file_artist) else ""

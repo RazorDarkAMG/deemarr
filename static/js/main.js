@@ -99,6 +99,8 @@ const DownloadQueue = {
       url: item.url,
       title: item.title || 'Unknown',
       type: item.type || 'album',
+      artist_id: item.artist_id || item.artistId || '',
+      artist_name: item.artist_name || item.artistName || '',
       status: 'queued',
       progress: 0,
       startTime: null,
@@ -151,13 +153,16 @@ const DownloadQueue = {
   },
   
   async executeDownload(download) {
+    const payload = { url: download.url };
+    if (download.artist_id) payload.artist_id = String(download.artist_id);
+    if (download.artist_name) payload.artist_name = String(download.artist_name);
     const response = await fetch('/api/download', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         'X-CSRFToken': csrftoken()
       },
-      body: JSON.stringify({ url: download.url })
+      body: JSON.stringify(payload)
     });
     
     if (!response.ok) {
@@ -532,16 +537,21 @@ async function refreshCache() {
 async function downloadUrl(url, options = {}) {
   const title = options.title || 'Item';
   const type = options.type || 'album';
+  const artist_id = options.artist_id || options.artistId || '';
+  const artist_name = options.artist_name || options.artistName || '';
   
-  DownloadQueue.add({ url, title, type });
+  DownloadQueue.add({ url, title, type, artist_id, artist_name });
   
   // Legacy support for non-queue mode
   if (getNotifyMode() === 'advanced') {
     try {
+      const payload = { url };
+      if (artist_id) payload.artist_id = String(artist_id);
+      if (artist_name) payload.artist_name = String(artist_name);
       const r = await fetch('/api/download', {
         method:'POST',
         headers:{'Content-Type':'application/json', 'X-CSRFToken': csrftoken()},
-        body: JSON.stringify({url})
+        body: JSON.stringify(payload)
       });
       const j = await r.json();
       showAdvanced(j.stdout, j.stderr);

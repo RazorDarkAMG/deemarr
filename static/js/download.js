@@ -55,9 +55,10 @@
                 btn.getAttribute('data-download-url') ||
                 btn.dataset.url;
     
-    // Get metadata for better UI
+    // Get metadata for better UI & target artist context
     const rawTitle = (btn.dataset.title || btn.getAttribute('aria-label') || 'Item').trim();
     const artistName = (btn.dataset.artist || btn.getAttribute('data-artist') || '').trim();
+    const artistId = (btn.dataset.artistId || btn.getAttribute('data-artist-id') || '').trim();
     const title = (artistName && !rawTitle.toLowerCase().startsWith(artistName.toLowerCase()))
       ? `${artistName} — ${rawTitle}`
       : rawTitle;
@@ -86,7 +87,13 @@
     
     // Check if DownloadQueue is available
     if (window.DownloadQueue) {
-      window.DownloadQueue.add({ url, title, type });
+      window.DownloadQueue.add({
+        url,
+        title,
+        type,
+        artist_id: artistId,
+        artist_name: artistName
+      });
       if (isQuickDl && window.toast && typeof toast.success === 'function') {
         toast.success(tr('downloads.toast_added', 'Download added: {item}', title));
       }
@@ -108,12 +115,12 @@
     }
     
     // Fallback to direct download
-    directDownload(btn, url, title);
+    directDownload(btn, url, title, { artist_id: artistId, artist_name: artistName });
     
   }, false);
   
   /* === DIRECT DOWNLOAD (Fallback) === */
-  async function directDownload(btn, url, title) {
+  async function directDownload(btn, url, title, artistCtx = {}) {
     const originalText = btn.textContent;
     const originalHTML = btn.innerHTML;
     
@@ -126,13 +133,16 @@
     }
     
     try {
+      const payload = { url };
+      if (artistCtx && artistCtx.artist_id) payload.artist_id = String(artistCtx.artist_id);
+      if (artistCtx && artistCtx.artist_name) payload.artist_name = String(artistCtx.artist_name);
       const response = await fetch('/api/download', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'X-CSRFToken': getCSRFToken()
         },
-        body: JSON.stringify({ url })
+        body: JSON.stringify(payload)
       });
       
       if (!response.ok) {

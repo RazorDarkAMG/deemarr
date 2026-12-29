@@ -148,7 +148,7 @@
   </div>
   <div class="row row-scroll">
     {% for r in albums %}
-    <a class="card" href="{{ url_for('album_page', aid=r.id) }}" data-release-id="{{ r.id }}">
+    <a class="card" href="{{ url_for('album_page', aid=r.id, artist_id=meta.id, artist_name=meta.name) }}" data-release-id="{{ r.id }}">
       <div class="square">
         <img class="thumb" loading="lazy" src="{{ r.cover_xl or r.cover_big or r.cover }}" alt="{{ r.title }}"/>
         {% if not r.in_library %}
@@ -156,6 +156,7 @@
           class="card-quick-dl-btn"
           data-quick-download
           data-deezer-url="https://www.deezer.com/album/{{ r.id }}"
+          data-artist-id="{{ meta.id }}"
           data-artist="{{ meta.name }}"
           data-title="{{ r.title }}"
           data-type="album"
@@ -191,7 +192,7 @@
   </div>
   <div class="row row-scroll">
     {% for r in eps %}
-    <a class="card" href="{{ url_for('album_page', aid=r.id) }}" data-release-id="{{ r.id }}">
+    <a class="card" href="{{ url_for('album_page', aid=r.id, artist_id=meta.id, artist_name=meta.name) }}" data-release-id="{{ r.id }}">
       <div class="square">
         <img class="thumb" loading="lazy" src="{{ r.cover_xl or r.cover_big or r.cover }}" alt="{{ r.title }}"/>
         {% if not r.in_library %}
@@ -199,6 +200,7 @@
           class="card-quick-dl-btn"
           data-quick-download
           data-deezer-url="https://www.deezer.com/album/{{ r.id }}"
+          data-artist-id="{{ meta.id }}"
           data-artist="{{ meta.name }}"
           data-title="{{ r.title }}"
           data-type="album"
@@ -234,7 +236,7 @@
   </div>
   <div class="row row-scroll">
     {% for r in singles %}
-    <a class="card" href="{{ url_for('album_page', aid=r.id) }}" data-release-id="{{ r.id }}">
+    <a class="card" href="{{ url_for('album_page', aid=r.id, artist_id=meta.id, artist_name=meta.name) }}" data-release-id="{{ r.id }}">
       <div class="square">
         <img class="thumb" loading="lazy" src="{{ r.cover_xl or r.cover_big or r.cover }}" alt="{{ r.title }}"/>
         {% if not r.in_library %}
@@ -242,6 +244,7 @@
           class="card-quick-dl-btn"
           data-quick-download
           data-deezer-url="https://www.deezer.com/album/{{ r.id }}"
+          data-artist-id="{{ meta.id }}"
           data-artist="{{ meta.name }}"
           data-title="{{ r.title }}"
           data-type="album"
@@ -292,6 +295,7 @@
         {% else %}
         <button class="btn pill-btn" 
           data-deezer-url="https://www.deezer.com/track/{{ track.id }}"
+          data-artist-id="{{ meta.id }}"
           data-artist="{{ meta.name }}"
           data-title="{{ track.title }}"
           data-type="track">

@@ -133,6 +133,7 @@ from .metadata_rules import (
     save_artist_metadata_rule,
     apply_tags_to_file,
     apply_rules_to_artist_files,
+    relocate_downloaded_release,
     apply_rules_after_download,
     collect_library_genres,
     load_cached_library_genres,
@@ -291,6 +292,7 @@ __all__ = [
     'save_artist_metadata_rule',
     'apply_tags_to_file',
     'apply_rules_to_artist_files',
+    'relocate_downloaded_release',
     'apply_rules_after_download',
     'collect_library_genres',
     

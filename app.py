@@ -2062,6 +2062,10 @@ def album_page(aid):
     artist_obj = (meta or {}).get("artist") or {}
     artist_name = artist_obj.get("name", "")
     artist_id = artist_obj.get("id")
+    from_artist_id = (request.args.get("artist_id") or "").strip()
+    from_artist_name = (request.args.get("artist_name") or "").strip()
+    target_artist_id = from_artist_id or (str(artist_id) if artist_id is not None else "")
+    target_artist_name = from_artist_name or artist_name
     album_title = (meta or {}).get("title", "")
     tracks = ((meta or {}).get("tracks") or {}).get("data") or []
     if tracks:
@@ -2070,16 +2074,38 @@ def album_page(aid):
             cache_album_track_titles(aid, [t.get("title") for t in tracks if isinstance(t, dict)])
         except Exception:
             pass
-    annotate_tracks_with_library(artist_name, tracks, album_title=album_title, index=lib_idx, artist_id=artist_id)
+    annotate_tracks_with_library(
+        target_artist_name,
+        tracks,
+        album_title=album_title,
+        index=lib_idx,
+        artist_id=target_artist_id or artist_id,
+    )
     album_in_library = is_album_in_library(
-        artist_name,
+        target_artist_name,
         album_title,
         index=lib_idx,
-        artist_id=artist_id,
+        artist_id=target_artist_id or artist_id,
         tracks=tracks,
         album_id=aid,
     )
-    return render_template("album.html", meta=meta, similar_albums=similar, album_in_library=album_in_library)
+    if not album_in_library and from_artist_id and target_artist_name != artist_name:
+        album_in_library = is_album_in_library(
+            artist_name,
+            album_title,
+            index=lib_idx,
+            artist_id=artist_id,
+            tracks=tracks,
+            album_id=aid,
+        )
+    return render_template(
+        "album.html",
+        meta=meta,
+        similar_albums=similar,
+        album_in_library=album_in_library,
+        target_artist_id=target_artist_id,
+        target_artist_name=target_artist_name,
+    )
 
 @app.route("/playlist/<pid>")
 def playlist_page(pid):
@@ -2500,7 +2526,6 @@ def api_download():
     from app_data.monitoring import (
         _is_deemix_download_successful,
         _ANSI_ESCAPE_RE,
-        _relocate_release_to_monitored_artist,
         is_deemon_activity_active,
         begin_deemon_activity,
         update_deemon_activity_from_line,
@@ -2511,12 +2536,31 @@ def api_download():
     data = request.json or {}
     url = (data.get("url") or "").strip()
     force = bool(data.get("force", False))
+    target_artist_id = str(data.get("artist_id") or data.get("target_artist_id") or "").strip() or None
+    target_artist_name = (data.get("artist_name") or data.get("target_artist_name") or "").strip()
     if not url:
         return jsonify({"ok": False, "error": "Missing url"}), 400
 
+    cfg = load_cfg()
+    if target_artist_id and not target_artist_name:
+        try:
+            rule = get_artist_metadata_rule(target_artist_id, cfg=cfg)
+            if isinstance(rule, dict) and rule.get("artist_name") and str(rule["artist_name"]).strip() != target_artist_id:
+                target_artist_name = str(rule["artist_name"]).strip()
+        except Exception:
+            pass
+        if not target_artist_name:
+            try:
+                from app_data.deezer import deezer_get
+                a_meta = deezer_get(f"/artist/{target_artist_id}", timeout=6) or {}
+                target_artist_name = (a_meta.get("name") or "").strip()
+            except Exception:
+                pass
+
     label = url
-    resolved_artist_name = ""
-    resolved_artist_id = None
+    deezer_artist_name = ""
+    resolved_artist_name = target_artist_name
+    resolved_artist_id = target_artist_id
     resolved_title = ""
     resolved_cover_url = ""
     resolved_nb_tracks = 0
@@ -2529,8 +2573,12 @@ def api_download():
         try:
             album_meta = deezer_get_album(m_alb.group(1))
             artist_obj = (album_meta or {}).get("artist") or {}
-            resolved_artist_name = (artist_obj.get("name") or "").strip()
-            resolved_artist_id = artist_obj.get("id")
+            deezer_artist_name = (artist_obj.get("name") or "").strip()
+            deezer_artist_id = artist_obj.get("id")
+            if not resolved_artist_name:
+                resolved_artist_name = deezer_artist_name
+            if not resolved_artist_id and deezer_artist_id is not None:
+                resolved_artist_id = str(deezer_artist_id)
             resolved_title = ((album_meta or {}).get("title") or "").strip()
             resolved_cover_url = (
                 (album_meta or {}).get("cover_medium")
@@ -2569,8 +2617,12 @@ def api_download():
             tr_meta = deezer_get(f"/track/{m_trk.group(1)}", timeout=6) or {}
             artist_obj = tr_meta.get("artist") or {}
             alb_obj = tr_meta.get("album") or {}
-            resolved_artist_name = (artist_obj.get("name") or "").strip()
-            resolved_artist_id = artist_obj.get("id")
+            deezer_artist_name = (artist_obj.get("name") or "").strip()
+            deezer_artist_id = artist_obj.get("id")
+            if not resolved_artist_name:
+                resolved_artist_name = deezer_artist_name
+            if not resolved_artist_id and deezer_artist_id is not None:
+                resolved_artist_id = str(deezer_artist_id)
             resolved_title = (tr_meta.get("title") or "").strip()
             resolved_cover_url = (
                 alb_obj.get("cover_medium")
@@ -2589,7 +2641,6 @@ def api_download():
     if m_art and not resolved_artist_id:
         resolved_artist_id = m_art.group(1)
 
-    cfg = load_cfg()
     lang = get_current_language(cfg)
     start_ts = time.time()
     streamed_tracks = {"count": 0}
@@ -2740,19 +2791,11 @@ def api_download():
             apply_rules_after_download(
                 artist_name=resolved_artist_name,
                 artist_id=resolved_artist_id,
+                source_artist_name=deezer_artist_name,
                 since_ts=start_ts,
                 cfg=cfg,
             )
             if resolved_artist_name:
-                try:
-                    _relocate_release_to_monitored_artist(
-                        artist_name=resolved_artist_name,
-                        artist_id=resolved_artist_id,
-                        since_ts=start_ts,
-                        cfg=cfg,
-                    )
-                except Exception as e:
-                    print(f"[api_download] relocate warning: {e}")
                 try:
                     rescan_artist_folder(
                         resolved_artist_name,

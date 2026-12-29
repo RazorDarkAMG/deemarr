@@ -1127,136 +1127,25 @@ def _relocate_release_to_monitored_artist(
     artist_name,
     artist_id=None,
     since_ts=None,
+    source_artist_name="",
     cfg=None,
     music_dir=None,
 ):
     """
-    Move newly downloaded album folder(s) into /music/<target_artist>/<album_folder>
-    when Deemix placed them under a different primary Deezer artist folder
-    (e.g. /music/Tractopelle Musik/<album> -> /music/Alkpote/<album>).
-    Preserves Deemix's exact album folder naming and removes empty source artist dirs.
+    Delegate to the unified relocate_downloaded_release helper in metadata_rules.
     Returns list of (src_dir, dst_dir) moves performed.
     """
-    if since_ts is None:
-        return []
-    try:
-        from .constants import DEFAULT_MUSIC_DIR
-        from .metadata_rules import (
-            TAGGABLE_EXTENSIONS,
-            _norm_key,
-            get_artist_metadata_rule,
-        )
+    from .metadata_rules import relocate_downloaded_release
 
-        base_dir = (
-            music_dir
-            or ((cfg or {}).get("upload", {}).get("music_library_path") or "").strip()
-            or DEFAULT_MUSIC_DIR
-        )
-        if not base_dir or not os.path.isdir(base_dir):
-            return []
-
-        # Determine target artist name (honoring ALBUMARTIST override if configured)
-        rule = get_artist_metadata_rule(artist_id or artist_name, artist_name=artist_name, cfg=cfg)
-        if isinstance(rule, dict) and rule.get("force_album_artist") and (rule.get("custom_album_artist") or "").strip():
-            raw_target = rule["custom_album_artist"].strip()
-        else:
-            raw_target = (artist_name or "").strip()
-
-        target_folder = _sanitize_artist_folder(raw_target)
-        target_norm = _norm_key(target_folder)
-        if not target_folder or not target_norm:
-            return []
-
-        # Reuse existing case/accent-equivalent artist folder in /music if present
-        try:
-            for entry in os.scandir(base_dir):
-                if entry.is_dir() and not entry.name.startswith(".") and _norm_key(entry.name) == target_norm:
-                    target_folder = entry.name
-                    break
-        except OSError:
-            pass
-
-        cutoff = float(since_ts) - 2.0
-        album_dirs_to_move = {}
-
-        for root, dirs, files in os.walk(base_dir):
-            dirs[:] = [d for d in dirs if not d.startswith(".")]
-            for fname in files:
-                if fname.startswith("."):
-                    continue
-                if os.path.splitext(fname)[1].lower() not in TAGGABLE_EXTENSIONS:
-                    continue
-                full = os.path.join(root, fname)
-                try:
-                    if os.path.getmtime(full) < cutoff:
-                        continue
-                except OSError:
-                    continue
-                try:
-                    rel = os.path.relpath(full, base_dir)
-                except ValueError:
-                    continue
-                parts = [p for p in rel.split(os.sep) if p and p != "."]
-                if len(parts) < 3:
-                    continue
-                src_artist_name, src_album_name = parts[0], parts[1]
-                if _norm_key(src_artist_name) == target_norm:
-                    continue
-                src_artist_dir = os.path.join(base_dir, src_artist_name)
-                src_album_dir = os.path.join(src_artist_dir, src_album_name)
-                album_dirs_to_move[src_album_dir] = (src_artist_dir, src_album_name)
-
-        if not album_dirs_to_move:
-            return []
-
-        dst_artist_dir = os.path.join(base_dir, target_folder)
-        os.makedirs(dst_artist_dir, exist_ok=True)
-        moved = []
-
-        for src_album_dir, (src_artist_dir, src_album_name) in album_dirs_to_move.items():
-            if not os.path.isdir(src_album_dir):
-                continue
-            dst_album_dir = os.path.join(dst_artist_dir, src_album_name)
-            try:
-                if not os.path.exists(dst_album_dir):
-                    shutil.move(src_album_dir, dst_album_dir)
-                else:
-                    # Merge files cleanly into existing destination album folder
-                    for cur_root, cur_dirs, cur_files in os.walk(src_album_dir):
-                        rel_sub = os.path.relpath(cur_root, src_album_dir)
-                        target_sub = dst_album_dir if rel_sub == "." else os.path.join(dst_album_dir, rel_sub)
-                        os.makedirs(target_sub, exist_ok=True)
-                        for f in cur_files:
-                            s_file = os.path.join(cur_root, f)
-                            d_file = os.path.join(target_sub, f)
-                            if os.path.exists(d_file):
-                                try:
-                                    os.remove(d_file)
-                                except OSError:
-                                    pass
-                            shutil.move(s_file, d_file)
-                    shutil.rmtree(src_album_dir, ignore_errors=True)
-
-                moved.append((src_album_dir, dst_album_dir))
-                print(
-                    f"[sync] Relocated release folder '{src_album_dir}' -> '{dst_album_dir}' "
-                    f"(monitored artist: {target_folder})"
-                )
-
-                # Clean up source artist directory if now empty
-                if os.path.isdir(src_artist_dir) and not os.listdir(src_artist_dir):
-                    try:
-                        os.rmdir(src_artist_dir)
-                        print(f"[sync] Removed empty source artist folder '{src_artist_dir}'")
-                    except OSError:
-                        pass
-            except Exception as move_err:
-                print(f"[sync] Failed to relocate '{src_album_dir}' -> '{dst_album_dir}': {move_err}")
-
-        return moved
-    except Exception as e:
-        print(f"[sync] _relocate_release_to_monitored_artist error: {e}")
-        return []
+    res = relocate_downloaded_release(
+        artist_name=artist_name,
+        artist_id=artist_id,
+        since_ts=since_ts,
+        source_artist_name=source_artist_name,
+        music_dir=music_dir,
+        cfg=cfg,
+    )
+    return list((res or {}).get("moved") or [])
 
 
 def run_deemon_refresh_job(cfg=None):
@@ -1459,15 +1348,6 @@ def run_deemon_refresh_job(cfg=None):
                     except Exception as e:
                         print(f"[sync] apply_rules_after_download warning ({rel_label}): {e}")
                     try:
-                        _relocate_release_to_monitored_artist(
-                            artist_name=rel["artist"],
-                            artist_id=rel["artist_id"],
-                            since_ts=rel_start_ts,
-                            cfg=cfg,
-                        )
-                    except Exception as e:
-                        print(f"[sync] relocate release warning ({rel_label}): {e}")
-                    try:
                         from .library_scanner import rescan_artist_folder
                         rescan_artist_folder(
                             rel["artist"],
@@ -1527,7 +1407,7 @@ def run_deemon_refresh_job(cfg=None):
         if effective_ok:
             try:
                 from .metadata_rules import apply_rules_after_download
-                apply_rules_after_download(since_ts=start_ts, cfg=cfg)
+                apply_rules_after_download(since_ts=start_ts, relocate=False, cfg=cfg)
             except Exception as e:
                 print(f"[cron] apply_rules_after_download warning: {e}")
 

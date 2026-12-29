@@ -65,7 +65,8 @@
         <span class="album-in-library-pill">✓ {{ t('album.already_in_library') }}</span>
         <button class="btn album-redownload-btn"
           data-deezer-url="https://www.deezer.com/album/{{ meta.id }}"
-          data-artist="{{ meta.artist.name }}"
+          data-artist-id="{{ target_artist_id or (meta.artist.id if meta.artist else '') }}"
+          data-artist="{{ target_artist_name or (meta.artist.name if meta.artist else '') }}"
           data-title="{{ meta.title }}"
           data-type="album"
           type="button">
@@ -74,7 +75,8 @@
         {% else %}
         <button class="btn btn-red" 
           data-deezer-url="https://www.deezer.com/album/{{ meta.id }}"
-          data-artist="{{ meta.artist.name }}"
+          data-artist-id="{{ target_artist_id or (meta.artist.id if meta.artist else '') }}"
+          data-artist="{{ target_artist_name or (meta.artist.name if meta.artist else '') }}"
           data-title="{{ meta.title }}"
           data-type="album"
           type="button">
@@ -108,7 +110,8 @@
           {% else %}
           <button class="track-download-btn" 
             data-deezer-url="https://www.deezer.com/track/{{ track.id }}"
-            data-artist="{{ meta.artist.name }}"
+            data-artist-id="{{ target_artist_id or (meta.artist.id if meta.artist else '') }}"
+            data-artist="{{ target_artist_name or (meta.artist.name if meta.artist else '') }}"
             data-title="{{ track.title }}"
             data-type="track"
             type="button" 
