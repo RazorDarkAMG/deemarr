@@ -11,28 +11,23 @@
   
   /* === DOWNLOAD BUTTON HANDLER === */
   document.addEventListener('click', async function(e){
-    console.log('[DOWNLOAD.JS] Click event captured', {
-      target: e.target.tagName,
-      classList: e.target.className
-    });
-    
-    const btn = e.target.closest('.dl-btn, .pill-btn, [data-download], [data-deezer-url], .btn-red, .track-download-btn');
-    
-    if (btn) {
-      console.log('[DOWNLOAD.JS] Download button matched!', {
-        classList: btn.className,
-        hasUrl: !!btn.dataset.deezerUrl,
-        url: btn.dataset.deezerUrl || btn.getAttribute('data-deezer-url')
-      });
+    const btn = e.target.closest('.dl-btn, .btn-download, .track-download-btn, [data-download], [data-download-url], [data-deezer-url]');
+    if (!btn) return;
+    if (
+      btn.hasAttribute('data-monitor-button') ||
+      btn.hasAttribute('data-edit-follow-types') ||
+      btn.closest('#metadataRulesModal, #followArtistModal')
+    ) {
+      return;
     }
-    
-    if(!btn) return;
-    
+
     // Prevent double-clicks
     if (btn.classList.contains('downloading')) return;
-    
-    const url = btn.dataset.deezerUrl || 
-                btn.getAttribute('data-deezer-url') || 
+
+    const url = btn.dataset.deezerUrl ||
+                btn.getAttribute('data-deezer-url') ||
+                btn.dataset.downloadUrl ||
+                btn.getAttribute('data-download-url') ||
                 btn.dataset.url;
     
     // Get metadata for better UI
