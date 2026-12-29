@@ -996,14 +996,21 @@ def _save_artist_name_cache(cache_dict):
 
 
 @app.route("/monitoring")
+def monitoring_redirect():
+    """Preserve legacy /monitoring bookmarks with a permanent redirect to /library."""
+    return redirect(url_for("library_dashboard"), code=301)
+
+
+@app.route("/library")
 @login_required
-def monitoring_dashboard():
-    """Monitor Dashboard - manage monitored artists, playlists, and scanned local library artists"""
+def library_dashboard():
+    """Library Dashboard - manage local library artists, monitored artists, playlists, and metadata rules"""
     if not config_exists():
         return redirect(url_for("welcome"))
 
     from app_data.deezer import deezer_get
     from app_data.library_scanner import normalize_name
+    from app_data.metadata_rules import load_metadata_rules_store, _lookup_artist_entry
 
     csv_artists, playlists = load_artists_from_csv()
     monitored_artists_raw, monitored_playlists_raw = load_monitored()
@@ -1058,6 +1065,7 @@ def monitoring_dashboard():
         _save_artist_name_cache(name_cache)
 
     overrides = load_artist_overrides()
+    rules_store = load_metadata_rules_store()
     monitored_ids = set(artists_by_id.keys())
     monitored_names_norm = {normalize_name(a.get("name", "")) for a in artists if a.get("name")}
 
@@ -1076,6 +1084,8 @@ def monitoring_dashboard():
         deezer_id = override_id or str(entry.get("deezer_id") or "").strip()
         manual_override = bool(override_id)
         is_mon = (bool(deezer_id) and deezer_id in monitored_ids) or (not deezer_id and norm_name in monitored_names_norm)
+        _, rule_entry = _lookup_artist_entry(rules_store, artist_key=deezer_id or display_name, artist_name=display_name)
+        custom_genre = str((rule_entry or {}).get("custom_genre") or "").strip()
         item = {
             "norm_name": norm_name,
             "name": display_name,
@@ -1085,6 +1095,7 @@ def monitoring_dashboard():
             "is_monitored": is_mon,
             "monitored": is_mon,
             "manual_override": manual_override,
+            "custom_genre": custom_genre,
         }
         library_artists.append(item)
         unified_artists.append(item)
@@ -1100,15 +1111,19 @@ def monitoring_dashboard():
         if (aid and aid in seen_deezer_ids) or (anorm in seen_norm_names):
             continue
         override_id = str(overrides.get(anorm) or "").strip()
+        resolved_did = override_id or aid
+        _, rule_entry = _lookup_artist_entry(rules_store, artist_key=resolved_did or aname, artist_name=aname)
+        custom_genre = str((rule_entry or {}).get("custom_genre") or "").strip()
         unified_artists.append({
             "norm_name": anorm,
             "name": aname,
             "albums_count": 0,
             "in_library": False,
-            "deezer_id": override_id or aid,
+            "deezer_id": resolved_did,
             "is_monitored": True,
             "monitored": True,
             "manual_override": bool(override_id),
+            "custom_genre": custom_genre,
         })
         if aid:
             seen_deezer_ids.add(aid)

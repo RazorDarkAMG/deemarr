@@ -52,6 +52,7 @@ JS_KEYS = (
     "settings.notif_no_service",
     "settings.notif_show_secret",
     "settings.notif_hide_secret",
+    "metadata.local_metadata",
     "metadata.saved",
     "metadata.save_error",
     "metadata.applying",

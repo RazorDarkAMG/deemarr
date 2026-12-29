@@ -128,6 +128,10 @@
         ? tr('monitoring.albums_count', '{count} albums', { count: a.albums_count || 0 })
         : tr('monitoring.not_in_library', 'Monitored only');
 
+      const genreBadgeHtml = a.custom_genre
+        ? `<span class="library-genre-badge" title="${escHtml(tr('metadata.local_metadata', 'Local Metadata'))}">${escHtml(a.custom_genre)}</span>`
+        : '';
+
       const idHtml = hasId
         ? `<a class="library-artist-id-link" href="${artistUrl}">ID : ${escHtml(a.deezer_id)}</a>${a.manual_override ? `<span class="library-id-verified" title="${escHtml(tr('monitoring.manual_verified', 'Verified'))}">✓</span>` : ''}`
         : `<span>${escHtml(tr('monitoring.id_unresolved', 'ID unresolved'))}</span>`;
@@ -137,10 +141,15 @@
           ${thumbHtml}
           <div class="library-artist-meta">
             ${nameHtml}
-            <div class="library-artist-sub">${escHtml(subText)}</div>
+            <div class="library-artist-sub">${escHtml(subText)}${genreBadgeHtml}</div>
             <div class="library-artist-id-row">${idHtml}</div>
           </div>
           <div class="library-artist-actions">
+            <button type="button"
+                    class="lib-meta-btn"
+                    data-meta-norm="${escHtml(a.norm_name)}"
+                    title="${escHtml(tr('metadata.local_metadata', 'Local Metadata'))}"
+                    aria-label="${escHtml(tr('metadata.local_metadata', 'Local Metadata'))}">🏷️</button>
             <button type="button"
                     class="lib-fix-btn"
                     data-fix-norm="${escHtml(a.norm_name)}"
@@ -155,6 +164,25 @@
         </div>
       `;
     }).join('');
+
+    list.querySelectorAll('.lib-meta-btn').forEach(btn => {
+      const norm = btn.getAttribute('data-meta-norm');
+      const item = unifiedArtists.find(x => x.norm_name === norm);
+      if (item) {
+        btn.addEventListener('click', () => {
+          if (typeof window.openMetadataRulesModal === 'function') {
+            window.openMetadataRulesModal({
+              artistKey: item.deezer_id || item.name,
+              artistName: item.name,
+              onSaved: (rule) => {
+                item.custom_genre = (rule && rule.custom_genre) ? String(rule.custom_genre).trim() : '';
+                renderUnifiedArtists();
+              }
+            });
+          }
+        });
+      }
+    });
 
     list.querySelectorAll('.lib-fix-btn').forEach(btn => {
       const norm = btn.getAttribute('data-fix-norm');

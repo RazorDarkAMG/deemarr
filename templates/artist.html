@@ -216,45 +216,7 @@
 {% endif %}
 </div>
 
-<!-- Compact Local Metadata Rules Modal -->
-<div class="meta-modal-backdrop" id="metadataRulesModal" hidden role="dialog" aria-modal="true" aria-labelledby="metaModalTitle">
-  <div class="meta-modal-card">
-    <div class="meta-modal-header">
-      <h3 id="metaModalTitle">{{ t('metadata.local_metadata') }} — {{ meta.name }}</h3>
-      <button type="button" class="meta-modal-close" id="closeMetadataRulesBtn" aria-label="Close">×</button>
-    </div>
-
-    <p class="meta-modal-hint">{{ t('metadata.modal_hint') }}</p>
-
-    <div class="meta-field">
-      <label for="metaCustomGenre">{{ t('metadata.custom_genre') }}</label>
-      <input type="text" id="metaCustomGenre" class="meta-input" list="localGenresDatalist"
-             placeholder="{{ t('metadata.custom_genre_placeholder') }}" autocomplete="off">
-      <datalist id="localGenresDatalist"></datalist>
-      <small class="meta-help">{{ t('metadata.custom_genre_help') }}</small>
-    </div>
-
-    <div class="meta-field">
-      <label class="meta-checkbox-row">
-        <input type="checkbox" id="metaForceAlbumArtist" checked>
-        <span>{{ t('metadata.force_album_artist') }}</span>
-      </label>
-      <input type="text" id="metaCustomAlbumArtist" class="meta-input"
-             value="{{ meta.name }}" placeholder="{{ meta.name }}">
-      <small class="meta-help">{{ t('metadata.force_album_artist_help') }}</small>
-    </div>
-
-    <div id="metaRulesStatus" class="meta-status" hidden></div>
-
-    <div class="meta-modal-actions">
-      <button type="button" id="saveMetaRuleBtn" class="btn btn-red">{{ t('metadata.save_btn') }}</button>
-      <button type="button" id="applyMetaRuleBtn" class="btn meta-btn-secondary">{{ t('metadata.apply_btn') }}</button>
-    </div>
-  </div>
-</div>
-
-<link rel="stylesheet" href="{{ url_for('static', filename='css/metadata-rules.css') }}">
-<script defer src="{{ url_for('static', filename='js/metadata-rules.js') }}"></script>
+{% include "partials/metadata_rules_modal.html" %}
 
 <script>
 // Bio expand/collapse
