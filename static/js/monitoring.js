@@ -379,6 +379,8 @@
       if (ownedSet.has(rid)) {
         badge.classList.remove("missing-badge");
         badge.textContent = inLibLabel;
+        const quickBtn = card.querySelector(".card-quick-dl-btn");
+        if (quickBtn) quickBtn.remove();
       } else {
         badge.classList.add("missing-badge");
         badge.textContent = missingLabel;

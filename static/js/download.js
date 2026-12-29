@@ -9,6 +9,25 @@
   console.log('[DOWNLOAD.JS] Script loaded and initializing...');
   console.log('[DOWNLOAD.JS] Document ready state:', document.readyState);
   
+  // Prevent sticky focus / hover state on release cards after browser Back (bfcache)
+  document.addEventListener('click', function(e) {
+    const cardLink = e.target.closest('a.card[data-release-id]');
+    if (cardLink && !e.target.closest('.card-quick-dl-btn')) {
+      cardLink.blur();
+    }
+  }, true);
+
+  window.addEventListener('pageshow', function() {
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      if (document.activeElement.matches('a.card, .card-quick-dl-btn')) {
+        document.activeElement.blur();
+      }
+    }
+    document.querySelectorAll('.card-quick-dl-btn.downloading').forEach(function(b) {
+      b.classList.remove('downloading');
+    });
+  });
+
   /* === DOWNLOAD BUTTON HANDLER === */
   document.addEventListener('click', async function(e){
     const btn = e.target.closest('.dl-btn, .btn-download, .track-download-btn, [data-quick-download], [data-download], [data-download-url], [data-deezer-url]');
