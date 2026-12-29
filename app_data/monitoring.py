@@ -746,18 +746,33 @@ def finish_deemon_activity(
     history_entries = []
     downloaded_items_count = int(already_recorded_count or 0)
     if isinstance(dl_info, dict) and dl_info.get("has_downloads"):
-        items = dl_info.get("releases") or dl_info.get("tracks") or []
-        downloaded_items_count += len(items)
-        for label in items:
-            artist, title = _split_artist_title(label)
-            history_entries.append({
-                "timestamp": now_iso,
-                "artist": artist or "Deemon",
-                "title": title or label,
-                "status": "ok",
-                "error": "",
-                "action": action_str,
-            })
+        releases = dl_info.get("releases") or []
+        if releases:
+            downloaded_items_count += len(releases)
+            for label in releases:
+                artist, title = _split_artist_title(label)
+                history_entries.append({
+                    "timestamp": now_iso,
+                    "artist": artist or "Deemon",
+                    "title": title or label,
+                    "status": "ok",
+                    "error": "",
+                    "action": action_str,
+                })
+        else:
+            # Never create one row per track: collapse track-only downloads into one summary entry
+            t_count = int(dl_info.get("track_count") or len(dl_info.get("tracks") or []))
+            if t_count > 0:
+                downloaded_items_count += 1
+                history_entries.append({
+                    "timestamp": now_iso,
+                    "artist": "Deemon",
+                    "title": f"{t_count} piste(s) téléchargée(s)",
+                    "status": "ok",
+                    "error": "",
+                    "action": action_str,
+                    "track_count": t_count,
+                })
 
     if final_status == "error" and error:
         history_entries.append({
@@ -933,14 +948,14 @@ def parse_deemon_refresh_downloads(stdout_text="", log_slice=""):
 
 
 def format_deemon_download_summary(dl_info, max_items=8):
-    """Format a concise, informative notification message listing downloaded releases/tracks."""
+    """Format a concise, informative notification message listing downloaded releases (one line per release)."""
     if not isinstance(dl_info, dict) or not dl_info.get("has_downloads"):
         return ""
 
     releases = dl_info.get("releases") or []
     tracks = dl_info.get("tracks") or []
     r_count = len(releases)
-    t_count = len(tracks)
+    t_count = int(dl_info.get("track_count") or len(tracks))
 
     if r_count > 0:
         header = f"{r_count} nouvelle(s) sortie(s) téléchargée(s)"
@@ -952,11 +967,9 @@ def format_deemon_download_summary(dl_info, max_items=8):
             lines.append(f"… et {r_count - max_items} autre(s)")
         return "\n".join(lines)
 
-    header = f"{t_count} nouvelle(s) piste(s) téléchargée(s) :"
-    lines = [header] + [f"• {name}" for name in tracks[:max_items]]
-    if t_count > max_items:
-        lines.append(f"… et {t_count - max_items} autre(s)")
-    return "\n".join(lines)
+    if t_count > 0:
+        return f"{t_count} nouvelle(s) piste(s) téléchargée(s)."
+    return ""
 
 
 def run_deemon_refresh_job(cfg=None):
@@ -1047,7 +1060,9 @@ def run_deemon_refresh_job(cfg=None):
         missing_releases = find_missing_monitored_releases(cfg=cfg)
         downloaded_releases = []
         downloaded_labels_lower = set()
+        total_tracks_downloaded = 0
         arl_aborted = False
+        refresh_out = ""
 
         # Phase 2: Download every missing release via deemix with live activity tracking
         if missing_releases:
@@ -1114,15 +1129,23 @@ def run_deemon_refresh_job(cfg=None):
                         "action": "sync missing releases",
                     }])
                 else:
+                    rel_track_count = combined_dl_output.lower().count("track downloaded.")
+                    total_tracks_downloaded += rel_track_count
+                    title_display = (
+                        f"{rel['title']} ({rel_track_count} pistes)"
+                        if rel_track_count > 0
+                        else rel["title"]
+                    )
                     downloaded_releases.append(rel_label)
                     downloaded_labels_lower.add(rel_label.lower())
                     append_downloads_history([{
                         "timestamp": now_iso,
                         "artist": rel["artist"],
-                        "title": rel["title"],
+                        "title": title_display,
                         "status": "ok",
                         "error": "",
                         "action": "sync missing releases",
+                        "track_count": rel_track_count,
                     }])
                     try:
                         from .metadata_rules import apply_rules_after_download
@@ -1146,6 +1169,11 @@ def run_deemon_refresh_job(cfg=None):
                 downloaded_count=len(downloaded_releases),
             )
             log_deemon_config_debug(run_env, action="deemon refresh")
+            refresh_log_offset = (
+                os.path.getsize(active_log_path)
+                if active_log_path and os.path.isfile(active_log_path)
+                else log_start_offset
+            )
             c, o, e_out = run_cmd(
                 "deemon refresh",
                 env=run_env,
@@ -1153,6 +1181,7 @@ def run_deemon_refresh_job(cfg=None):
                 cwd=workdir,
                 on_line=update_deemon_activity_from_line,
             )
+            refresh_out = o or ""
             if o:
                 all_out.append(o)
             if e_out:
@@ -1161,6 +1190,8 @@ def run_deemon_refresh_job(cfg=None):
             if analysis is None or refresh_analysis.get("status") == "error":
                 analysis = refresh_analysis
                 code = c
+        else:
+            refresh_log_offset = log_start_offset
 
         out = "\n".join(all_out)
         err = "\n".join(all_err)
@@ -1213,19 +1244,20 @@ def run_deemon_refresh_job(cfg=None):
             except Exception as e:
                 print(f"[cron] Failed to persist last_run status: {e}")
 
-        # Parse any additional releases/tracks downloaded by deemon refresh itself
-        log_slice = _read_log_slice(active_log_path, log_start_offset)
-        refresh_dl_info = parse_deemon_refresh_downloads(stdout_text=out or "", log_slice=log_slice)
+        # Parse ONLY additional releases downloaded by Phase 3 (deemon refresh),
+        # never re-parsing Phase 2 deemix outputs or logging per-track rows.
+        log_slice = _read_log_slice(active_log_path, refresh_log_offset)
+        refresh_dl_info = parse_deemon_refresh_downloads(stdout_text=refresh_out, log_slice=log_slice)
         extra_releases = [
             r for r in (refresh_dl_info.get("releases") or [])
             if r.lower() not in downloaded_labels_lower
         ]
         extra_dl_info = {
             "releases": extra_releases,
-            "tracks": [] if downloaded_releases else (refresh_dl_info.get("tracks") or []),
+            "tracks": [],
             "release_count": len(extra_releases),
-            "track_count": 0 if downloaded_releases else len(refresh_dl_info.get("tracks") or []),
-            "has_downloads": bool(extra_releases or (not downloaded_releases and refresh_dl_info.get("tracks"))),
+            "track_count": 0,
+            "has_downloads": bool(extra_releases),
         }
         finish_deemon_activity(
             status="idle" if effective_ok else "error",
@@ -1236,15 +1268,15 @@ def run_deemon_refresh_job(cfg=None):
             record_empty_scan=True,
         )
 
-        # Combine Phase 2 + Phase 3 downloads for Gotify notification (never notify on 0 downloads)
+        # Combine Phase 2 + Phase 3 release-level downloads for a single Gotify notification
         combined_releases = list(downloaded_releases) + extra_releases
-        combined_tracks = refresh_dl_info.get("tracks") or []
+        combined_track_count = total_tracks_downloaded + len(refresh_dl_info.get("tracks") or [])
         combined_dl_info = {
             "releases": combined_releases,
-            "tracks": combined_tracks,
+            "tracks": [],
             "release_count": len(combined_releases),
-            "track_count": len(combined_tracks),
-            "has_downloads": bool(combined_releases or combined_tracks),
+            "track_count": combined_track_count,
+            "has_downloads": bool(combined_releases),
         }
 
         # Notify on cron updates or failures (non-blocking, silent on errors)
