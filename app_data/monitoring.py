@@ -4,6 +4,7 @@ Artist and playlist monitoring management for Deemon Remote application.
 import os
 import re
 import json
+import time
 import shutil
 import threading
 from datetime import datetime, timezone
@@ -120,6 +121,30 @@ _WARNING_MARKERS = (
     "[!] ",
     "warning:",
 )
+
+_TRANSIENT_NETWORK_ERROR_MARKERS = (
+    "connectionerror",
+    "readtimeout",
+    "connecttimeout",
+    "max retries exceeded",
+    "dzcdn.net",
+    "remotedisconnected",
+    "connection reset by peer",
+    "connection aborted",
+    "timed out",
+    "chunkedencodingerror",
+    "sslerror",
+)
+
+_SYNC_RETRY_BACKOFFS = (2, 5)
+
+
+def _is_transient_network_error(text):
+    """Return True if output text indicates a transient network / Deezer CDN error."""
+    low = _ANSI_ESCAPE_RE.sub("", str(text or "")).lower()
+    if not low:
+        return False
+    return any(marker in low for marker in _TRANSIENT_NETWORK_ERROR_MARKERS)
 
 
 def _default_deemon_status():
@@ -673,7 +698,7 @@ def begin_deemon_activity(action="deemon refresh", initial_status="scanning"):
         })
 
 
-def update_deemon_activity_from_line(raw_line, allow_progress_override=True):
+def update_deemon_activity_from_line(raw_line, allow_progress_override=True, allow_error_override=True):
     """Stream-parse a single stdout/stderr line from deemon and update _ACTIVE_JOB."""
     cleaned = _ANSI_ESCAPE_RE.sub("", str(raw_line or "")).strip()
     if not cleaned:
@@ -741,9 +766,13 @@ def update_deemon_activity_from_line(raw_line, allow_progress_override=True):
                 _ACTIVE_JOB["item"] = cleaned[:180]
             return
 
-        # Error marker line
-        if any(marker in low for marker in _ARL_ERROR_MARKERS) or any(
-            marker in low for marker in _RUNTIME_ERROR_MARKERS
+        # Error marker line (only fatal/blocking errors; never transient network warnings)
+        if any(marker in low for marker in _ARL_ERROR_MARKERS):
+            _ACTIVE_JOB["error"] = cleaned[:240]
+        elif (
+            allow_error_override
+            and any(marker in low for marker in _RUNTIME_ERROR_MARKERS)
+            and not _is_transient_network_error(cleaned)
         ):
             _ACTIVE_JOB["error"] = cleaned[:240]
 
@@ -1417,36 +1446,70 @@ def run_deemon_refresh_job(cfg=None):
                 streamed_tracks = {"count": 0}
 
                 def _on_rel_line(line):
-                    update_deemon_activity_from_line(line, allow_progress_override=False)
+                    update_deemon_activity_from_line(
+                        line,
+                        allow_progress_override=False,
+                        allow_error_override=False,
+                    )
                     low_ln = _ANSI_ESCAPE_RE.sub("", str(line or "")).lower()
                     if "track downloaded." in low_ln:
                         streamed_tracks["count"] += 1
 
-                c_dl, o_dl, e_dl = deemix_download(
-                    rel["url"],
-                    effective_arl,
-                    cfg,
-                    on_line=_on_rel_line,
-                )
+                max_retries = len(_SYNC_RETRY_BACKOFFS)
+                c_dl, o_dl, e_dl = 1, "", ""
+                dl_analysis = {}
+                combined_dl_output = ""
+                dl_succeeded = False
+
+                for attempt in range(max_retries + 1):
+                    streamed_tracks["count"] = 0
+                    c_dl, o_dl, e_dl = deemix_download(
+                        rel["url"],
+                        effective_arl,
+                        cfg,
+                        on_line=_on_rel_line,
+                    )
+                    dl_analysis = analyze_deemon_output(
+                        c_dl,
+                        stdout=o_dl,
+                        stderr=e_dl,
+                        action=f"download {rel_label}",
+                    )
+                    combined_dl_output = _ANSI_ESCAPE_RE.sub(
+                        "",
+                        "\n".join(part.strip() for part in (o_dl, e_dl) if part and part.strip()),
+                    ).strip()
+                    dl_succeeded = _is_deemix_download_successful(c_dl, combined_dl_output, dl_analysis)
+                    if dl_succeeded or dl_analysis.get("error_type") == "arl":
+                        break
+                    if attempt < max_retries and _is_transient_network_error(combined_dl_output):
+                        backoff = _SYNC_RETRY_BACKOFFS[attempt]
+                        print(
+                            f"[sync] Transient network error for {rel_label} "
+                            f"(attempt {attempt + 1}/{max_retries + 1}), retrying in {backoff}s..."
+                        )
+                        update_deemon_activity_progress(
+                            status="downloading",
+                            artist=rel["artist"],
+                            title=rel["title"],
+                            item=f"{rel_label} ({idx}/{total_missing}) — nouvelle tentative {attempt + 2}/{max_retries + 1}…",
+                            error=None,
+                        )
+                        time.sleep(backoff)
+                        continue
+                    break
+
                 if o_dl:
                     all_out.append(o_dl)
                 if e_dl:
                     all_err.append(e_dl)
-                dl_analysis = analyze_deemon_output(
-                    c_dl,
-                    stdout=o_dl,
-                    stderr=e_dl,
-                    action=f"download {rel_label}",
-                )
                 now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-                combined_dl_output = _ANSI_ESCAPE_RE.sub(
-                    "",
-                    "\n".join(part.strip() for part in (o_dl, e_dl) if part and part.strip()),
-                ).strip()
-                dl_succeeded = _is_deemix_download_successful(c_dl, combined_dl_output, dl_analysis)
+                final_rel_error = None
                 if not dl_succeeded and dl_analysis.get("error_type") == "arl":
                     failed_releases_count += 1
                     err_detail = combined_dl_output[-600:] if combined_dl_output else (dl_analysis.get("message") or "ARL error")
+                    final_rel_error = dl_analysis.get("message") or err_detail
+                    update_deemon_activity_progress(error=final_rel_error)
                     append_downloads_history([{
                         "timestamp": now_iso,
                         "artist": rel["artist"],
@@ -1464,6 +1527,7 @@ def run_deemon_refresh_job(cfg=None):
                 elif not dl_succeeded:
                     failed_releases_count += 1
                     err_detail = combined_dl_output[-600:] if combined_dl_output else (dl_analysis.get("message") or f"Download failed (exit {c_dl})")
+                    final_rel_error = dl_analysis.get("message") or f"Échec du téléchargement : {rel_label}"
                     print(f"[sync] Download failed for {rel_label} (exit={c_dl}): {err_detail}")
                     append_downloads_history([{
                         "timestamp": now_iso,
@@ -1522,11 +1586,12 @@ def run_deemon_refresh_job(cfg=None):
 
                 completed_releases += 1
                 update_deemon_activity_progress(
+                    item=f"{rel_label} ({idx}/{total_missing})",
                     progress=round((completed_releases / total_missing) * 100),
                     completed_releases=completed_releases,
                     total_releases=total_missing,
                     downloaded_count=total_tracks_downloaded,
-                    error=None if dl_succeeded else _UNSET,
+                    error=None if dl_succeeded else final_rel_error,
                 )
 
         # Phase 3: Run deemon refresh afterward to keep Deemon DB aligned (unless ARL already failed)
