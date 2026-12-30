@@ -910,6 +910,115 @@
     });
   }
 
+  // --- Followed Playlists Modal ---
+  const playlistsKpiBtn = document.getElementById('playlistsKpiBtn');
+  const playlistsModalOverlay = document.getElementById('playlistsModalOverlay');
+  const playlistsModalClose = document.getElementById('playlistsModalClose');
+  const playlistsModalList = document.getElementById('playlistsModalList');
+  const playlistCountEl = document.getElementById('playlist-count');
+  let followedPlaylists = [];
+
+  function closePlaylistsModal() {
+    if (!playlistsModalOverlay) return;
+    playlistsModalOverlay.classList.remove('open');
+    playlistsModalOverlay.setAttribute('aria-hidden', 'true');
+  }
+
+  function renderPlaylistsModalList() {
+    if (!playlistsModalList) return;
+    if (!followedPlaylists.length) {
+      playlistsModalList.innerHTML = `<div class="playlists-modal-empty">${escHtml(tr('monitoring.playlists_empty', 'No followed playlists yet.'))}</div>`;
+      return;
+    }
+    const openLabel = tr('monitoring.playlist_open_deezer', 'Deezer');
+    const unfollowLabel = tr('monitoring.playlist_unfollow', 'Unfollow');
+    playlistsModalList.innerHTML = followedPlaylists.map(pl => {
+      const pid = String(pl.id || '').trim();
+      const pname = String(pl.name || `Playlist #${pid}`).trim();
+      const purl = String(pl.url || `https://www.deezer.com/playlist/${encodeURIComponent(pid)}`);
+      return `
+        <div class="playlist-row-item" data-playlist-id="${escHtml(pid)}">
+          <div class="playlist-row-info">
+            <div class="playlist-row-name" title="${escHtml(pname)}">${escHtml(pname)}</div>
+            <div class="playlist-row-id">ID: ${escHtml(pid)}</div>
+          </div>
+          <div class="playlist-row-actions">
+            <a class="playlist-deezer-link" href="${escHtml(purl)}" target="_blank" rel="noopener">
+              ${escHtml(openLabel)} ↗
+            </a>
+            <button type="button" class="playlist-unfollow-btn" data-unfollow-playlist="${escHtml(pid)}">
+              ${escHtml(unfollowLabel)}
+            </button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  async function openPlaylistsModal() {
+    if (!playlistsModalOverlay || !playlistsModalList) return;
+    playlistsModalOverlay.classList.add('open');
+    playlistsModalOverlay.setAttribute('aria-hidden', 'false');
+    playlistsModalList.innerHTML = `<div class="playlists-modal-empty">${escHtml(tr('monitoring.playlists_loading', 'Loading playlists…'))}</div>`;
+    try {
+      const res = await fetch('/api/monitoring/playlists', { credentials: 'same-origin' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) {
+        throw new Error((data && data.error) || tr('monitoring.error_occurred', 'An error occurred'));
+      }
+      followedPlaylists = Array.isArray(data.playlists) ? data.playlists : [];
+      if (playlistCountEl) playlistCountEl.textContent = String(followedPlaylists.length);
+      renderPlaylistsModalList();
+    } catch (err) {
+      playlistsModalList.innerHTML = `<div class="playlists-modal-empty">${escHtml(err.message || tr('monitoring.error_occurred', 'An error occurred'))}</div>`;
+    }
+  }
+
+  if (playlistsKpiBtn) {
+    playlistsKpiBtn.addEventListener('click', openPlaylistsModal);
+  }
+  if (playlistsModalClose) {
+    playlistsModalClose.addEventListener('click', closePlaylistsModal);
+  }
+  if (playlistsModalOverlay) {
+    playlistsModalOverlay.addEventListener('click', (e) => {
+      if (e.target === playlistsModalOverlay) closePlaylistsModal();
+    });
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && playlistsModalOverlay && playlistsModalOverlay.classList.contains('open')) {
+      closePlaylistsModal();
+    }
+  });
+  if (playlistsModalList) {
+    playlistsModalList.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-unfollow-playlist]');
+      if (!btn || btn.disabled) return;
+      const pid = btn.getAttribute('data-unfollow-playlist');
+      if (!pid) return;
+      btn.disabled = true;
+      try {
+        const res = await fetch('/api/monitor', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrftoken() },
+          body: JSON.stringify({ kind: 'playlist', target: pid, action: 'remove' })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.ok) {
+          throw new Error((data && data.error) || tr('monitoring.error_occurred', 'An error occurred'));
+        }
+        followedPlaylists = followedPlaylists.filter(p => String(p.id) !== String(pid));
+        if (playlistCountEl) playlistCountEl.textContent = String(followedPlaylists.length);
+        renderPlaylistsModalList();
+        showToast(tr('monitoring.playlist_unfollowed', 'Playlist unfollowed'), 'success');
+      } catch (err) {
+        btn.disabled = false;
+        showToast(err.message || tr('monitoring.error_occurred', 'An error occurred'), 'error');
+      }
+    });
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
     renderCronUI(cronState, deemonStatus);
     renderUnifiedArtists();

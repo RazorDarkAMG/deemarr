@@ -53,6 +53,7 @@ from app_data import (
     MONITOR_CACHE, CRON_PRESETS, DEFAULT_RELEASE_TYPES,
     initialize_monitor_cache, refresh_monitors_cache, refresh_monitors_job,
     load_monitored, save_monitored, get_monitored_sets,
+    get_monitored_playlists_details,
     normalize_release_types, load_monitored_release_types,
     get_artist_release_types, set_artist_release_types, remove_artist_release_types,
     normalize_cron_config, validate_cron_expression,
@@ -1370,6 +1371,23 @@ def api_downloads_status():
         limit = 1000
     limit = max(1, min(1000, limit))
     return jsonify(get_downloads_status(limit=limit))
+
+
+@app.route("/api/monitoring/playlists", methods=["GET"])
+@login_required
+def api_monitoring_playlists():
+    """Return followed playlists from Deemon DB/config with ID, name, and Deezer URL."""
+    try:
+        cfg = load_cfg() if config_exists() else {}
+        playlists = get_monitored_playlists_details(cfg=cfg)
+        return jsonify({
+            "ok": True,
+            "playlists": playlists,
+            "count": len(playlists),
+        })
+    except Exception as e:
+        print(f"[api_monitoring_playlists] Error: {e}")
+        return jsonify({"ok": False, "error": str(e), "playlists": [], "count": 0}), 500
 
 
 @app.route("/api/artist/<artist_id>/rescan", methods=["POST"])

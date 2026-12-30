@@ -1918,6 +1918,120 @@ def get_monitored_sets():
     return set(artists), set(playlists)
 
 
+_PLAYLIST_NAME_CACHE = {}
+
+
+def _extract_playlist_id(raw):
+    text = str(raw or "").strip()
+    if not text:
+        return ""
+    m = re.search(r"/playlist/(\d+)", text)
+    if m:
+        return m.group(1)
+    m2 = re.search(r"(\d+)", text)
+    return m2.group(1) if m2 else text
+
+
+def _read_deemon_db_playlists(cfg=None):
+    """
+    Read monitored playlists directly from Deemon's SQLite database (deemon.db) if present.
+    Returns dict {playlist_id: playlist_title_or_empty}.
+    """
+    import sqlite3
+
+    found = {}
+    workdir = ((cfg or {}).get("paths", {}).get("deemon_workdir") or "").strip()
+    candidates = []
+    for base in (workdir, DATA_DIR):
+        if base:
+            p = os.path.join(base, "deemon.db")
+            if p not in candidates:
+                candidates.append(p)
+
+    for db_path in candidates:
+        if not os.path.isfile(db_path):
+            continue
+        conn = None
+        try:
+            conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=2.0)
+            cur = conn.cursor()
+            cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND lower(name)='playlists'")
+            row = cur.fetchone()
+            if not row:
+                continue
+            table_name = row[0]
+            cur.execute(f"PRAGMA table_info({table_name})")
+            cols = [c[1] for c in cur.fetchall()]
+            if not cols:
+                continue
+            cols_low = {c.lower(): c for c in cols}
+            id_col = cols_low.get("id") or cols_low.get("playlist_id") or cols_low.get("url")
+            title_col = cols_low.get("title") or cols_low.get("name")
+            if not id_col:
+                continue
+            if title_col:
+                cur.execute(f"SELECT {id_col}, {title_col} FROM {table_name}")
+                for r in cur.fetchall():
+                    pid = _extract_playlist_id(r[0])
+                    if pid:
+                        found[pid] = str(r[1] or "").strip()
+            else:
+                cur.execute(f"SELECT {id_col} FROM {table_name}")
+                for r in cur.fetchall():
+                    pid = _extract_playlist_id(r[0])
+                    if pid:
+                        found.setdefault(pid, "")
+            break
+        except Exception as e:
+            print(f"[monitoring] Could not read playlists from {db_path}: {e}")
+        finally:
+            if conn is not None:
+                try:
+                    conn.close()
+                except Exception:
+                    pass
+    return found
+
+
+def get_monitored_playlists_details(cfg=None):
+    """
+    Return the list of followed playlists from Deemon DB / monitored.json / MONITOR_CACHE
+    with id, name (resolved from deemon.db or Deezer API with lightweight cache), and Deezer URL.
+    """
+    db_playlists = _read_deemon_db_playlists(cfg=cfg)
+    _, json_playlists = load_monitored()
+
+    ordered_ids = []
+    seen = set()
+    for raw in list(db_playlists.keys()) + list(json_playlists or []) + list(MONITOR_CACHE.get("playlists") or []):
+        pid = _extract_playlist_id(raw)
+        if pid and pid not in seen:
+            seen.add(pid)
+            ordered_ids.append(pid)
+
+    results = []
+    for pid in ordered_ids:
+        name = (db_playlists.get(pid) or _PLAYLIST_NAME_CACHE.get(pid) or "").strip()
+        if not name and pid.isdigit():
+            try:
+                from .deezer import deezer_get
+                meta = deezer_get(f"/playlist/{pid}", timeout=4) or {}
+                fetched_title = str(meta.get("title") or "").strip()
+                if fetched_title:
+                    name = fetched_title
+                    _PLAYLIST_NAME_CACHE[pid] = fetched_title
+            except Exception:
+                pass
+        results.append({
+            "id": pid,
+            "name": name or f"Playlist #{pid}",
+            "url": f"https://www.deezer.com/playlist/{pid}",
+        })
+
+    results.sort(key=lambda item: (item["name"].lower(), item["id"]))
+    return results
+
+
 def run_deemon_show(kind: str, cfg):
     """Run 'deemon show' command to get monitored items"""
     workdir = (cfg.get("paths", {}).get("deemon_workdir") or "").strip()

@@ -19,10 +19,15 @@
           <div class="stat-subtitle">{{ t('monitoring.monitoring_active') }}</div>
         </div>
 
-        <div class="stat-item">
+        <button type="button"
+                class="stat-item stat-item--clickable"
+                id="playlistsKpiBtn"
+                aria-haspopup="dialog"
+                aria-controls="playlistsModalOverlay"
+                title="{{ t('monitoring.playlists_modal_title') }}">
           <div class="stat-value" id="playlist-count">{{ playlists|length }}</div>
-          <div class="stat-label">{{ t('monitoring.playlists_monitored') }}</div>
-        </div>
+          <div class="stat-label">{{ t('monitoring.playlists_monitored') }} <span class="stat-chevron" aria-hidden="true">↗</span></div>
+        </button>
 
         <div class="stat-item">
           <div class="stat-value" id="library-albums-count">{{ library_stats.albums }}</div>
@@ -168,6 +173,17 @@
 
   <div class="library-artists-list" id="unified-artists-list"></div>
   {% endif %}
+</div>
+
+<!-- Followed Playlists Modal -->
+<div class="override-modal-overlay" id="playlistsModalOverlay" aria-hidden="true">
+  <div class="override-modal playlists-modal" role="dialog" aria-modal="true" aria-labelledby="playlistsModalTitle">
+    <div class="override-modal-head">
+      <h3 id="playlistsModalTitle">{{ t('monitoring.playlists_modal_title') }}</h3>
+      <button type="button" class="override-close-btn" id="playlistsModalClose" aria-label="Close">×</button>
+    </div>
+    <div class="playlists-modal-list" id="playlistsModalList"></div>
+  </div>
 </div>
 
 <!-- Manual Deezer Artist ID Override Modal -->
