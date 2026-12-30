@@ -29,14 +29,15 @@
 
 ---
 
-## What's New / Key Differences from Upstream
+## ✨ Key Features
 
-- **Hardened & Non-Root Docker Image**: multi-arch (`linux/amd64`, `linux/arm64`), non-root execution (`1000:1000`), `0` Trivy `CRITICAL`/`HIGH` vulnerabilities, and automated CI with runtime smoke tests (including `deemon` CLI verification).
-- **Simplified Docker-Native Setup**: clean container volumes (`/data`, `/logs`, `/music`), no redundant manual path prompts in `/welcome`, encrypted Deezer ARL storage in `/data`, and automatic `APP_SECRET_KEY` generation/persistence in `/data/.secret_key` (`0600`) when not provided.
-- **Zero External Paid Dependencies (Last.fm Removed)**: Last.fm integration has been completely removed (no paid Pro API required); 100% of artist and album metadata comes directly from Deemix / Deezer.
-- **Lightweight Local Library Scanner & Anti-Duplicate Protection**: read-only `/music` indexing via `mutagen` (never modifies existing audio files), `"In library"` badge on artist album cards, manual **Scan Library** control in Settings, and automatic skip of already-owned albums during downloads.
-- **Unified Modern Dark UI**: consistent dark design system across `/welcome`, `/login`, dashboard, artist pages, and Settings, with the official Deemarr banner logo and a standalone login page (header and footer hidden before authentication).
-- **Better Monitoring UX**: idempotent handling of already-monitored artists and real backend error reporting via integrated dark-themed toast notifications (no native browser `alert()` popups).
+- 🔄 **Smart Monitoring & Sync (`deemon` + `deemix`)**: Follow artists and automatically download missing releases (albums, EPs, singles) using your existing Deemix configuration and ARL stored securely in `/data`.
+- 🔍 **Track-by-Track Local Library Matching**: Indexes your `/music` library via `mutagen` (`library_index.json`) to accurately mark releases as **In Library**, skip already-owned tracks, and avoid duplicates.
+- 🏷️ **Metadata Rules & `Force Album Artist`**: Override `GENRE` and force `ALBUMARTIST` per artist (while preserving featuring credits in `ARTIST`). Automatically moves credited releases into the target artist's folder, renames folder prefixes, and applies the same rules to both automatic and manual downloads.
+- 📊 **Live Activity & Paginated History**: Real-time **Downloads / Activity** dashboard showing global batch progress (`X / Y releases`, total tracks) and full support for manual downloads, backed by a 1,000-entry history paginated by 25 items with direct links to artist pages.
+- 🔔 **Rich Notifications (Web & Gotify)**: In-app notification center and structured Gotify summaries with release breakdown (albums, EPs, singles), track count, total downloaded size (`MB`/`GB`/`TB`), and artist-prefixed alerts.
+- 🌙 **Modern Dark UI**: Unified dark interface across dashboard, artist pages, album modals, and settings, featuring strict single-row dashboard grids, quick-download hover actions on missing releases, and toast notifications.
+- 🐳 **Self-Hosted & Ready for Docker**: Multi-arch image (`linux/amd64`, `linux/arm64`) with clean volumes (`/data`, `/logs`, `/music`), non-root execution (`1000:1000`), automatic `APP_SECRET_KEY` persistence, and zero paid third-party dependencies (Last.fm removed).
 
 ---
 
