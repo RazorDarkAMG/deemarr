@@ -16,6 +16,8 @@
   "downloads.last_check_none": "Dernière vérification : {time} — aucune nouvelle sortie trouvée",
   "downloads.last_check_downloaded": "Dernière vérification : {time} — {count} sortie(s) téléchargée(s)",
   "downloads.tracks_downloaded": "{count} piste(s) téléchargée(s)",
+  "downloads.tracks_progress": "{count} / {total} pistes téléchargées",
+  "downloads.releases_progress": "{done} / {total} sorties",
   "downloads.history_empty": "Aucun téléchargement ou événement Deemon enregistré pour le moment.",
   "downloads.clear_history": "Effacer",
   "downloads.history_cleared": "Historique effacé",

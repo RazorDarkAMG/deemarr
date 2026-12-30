@@ -16,6 +16,8 @@
   "downloads.last_check_none": "Last check: {time} — no new releases found",
   "downloads.last_check_downloaded": "Last check: {time} — {count} release(s) downloaded",
   "downloads.tracks_downloaded": "{count} track(s) downloaded",
+  "downloads.tracks_progress": "{count} / {total} tracks downloaded",
+  "downloads.releases_progress": "{done} / {total} releases",
   "downloads.history_empty": "No Deemon downloads or events recorded yet.",
   "downloads.clear_history": "Clear",
   "downloads.history_cleared": "History cleared",

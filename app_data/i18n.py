@@ -124,6 +124,8 @@ JS_KEYS = (
     "downloads.status_downloading",
     "downloads.status_error",
     "downloads.tracks_downloaded",
+    "downloads.tracks_progress",
+    "downloads.releases_progress",
     "downloads.idle_message",
     "downloads.last_check_none",
     "downloads.last_check_downloaded",

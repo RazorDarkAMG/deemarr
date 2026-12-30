@@ -446,6 +446,9 @@ def _default_active_job():
         "item": "",
         "progress": None,
         "downloaded_count": 0,
+        "total_releases": 0,
+        "completed_releases": 0,
+        "total_tracks": None,
         "started_at": None,
         "updated_at": None,
         "last_completed_at": None,
@@ -656,6 +659,9 @@ def begin_deemon_activity(action="deemon refresh", initial_status="scanning"):
             "item": "",
             "progress": None,
             "downloaded_count": 0,
+            "total_releases": 0,
+            "completed_releases": 0,
+            "total_tracks": None,
             "started_at": now_iso,
             "updated_at": now_iso,
             "last_completed_at": prev_completed,
@@ -666,7 +672,7 @@ def begin_deemon_activity(action="deemon refresh", initial_status="scanning"):
         })
 
 
-def update_deemon_activity_from_line(raw_line):
+def update_deemon_activity_from_line(raw_line, allow_progress_override=True):
     """Stream-parse a single stdout/stderr line from deemon and update _ACTIVE_JOB."""
     cleaned = _ANSI_ESCAPE_RE.sub("", str(raw_line or "")).strip()
     if not cleaned:
@@ -689,7 +695,8 @@ def update_deemon_activity_from_line(raw_line):
             return
         _ACTIVE_JOB["updated_at"] = now_iso
         _ACTIVE_JOB["last_line"] = cleaned[:240]
-        if pct is not None:
+        is_batch = int(_ACTIVE_JOB.get("total_releases") or 0) > 0
+        if pct is not None and allow_progress_override and not is_batch:
             _ACTIVE_JOB["progress"] = pct
 
         # Track downloaded confirmation
@@ -699,12 +706,13 @@ def update_deemon_activity_from_line(raw_line):
             artist, title = _split_artist_title(label)
             _ACTIVE_JOB["status"] = "downloading"
             _ACTIVE_JOB["downloaded_count"] = int(_ACTIVE_JOB.get("downloaded_count") or 0) + 1
-            if artist:
-                _ACTIVE_JOB["artist"] = artist
-            if title:
-                _ACTIVE_JOB["title"] = title
-            if label:
-                _ACTIVE_JOB["item"] = label
+            if not is_batch:
+                if artist:
+                    _ACTIVE_JOB["artist"] = artist
+                if title:
+                    _ACTIVE_JOB["title"] = title
+                if label:
+                    _ACTIVE_JOB["item"] = label
             return
 
         # Release download line
@@ -716,18 +724,20 @@ def update_deemon_activity_from_line(raw_line):
                     if label:
                         artist, title = _split_artist_title(label)
                         _ACTIVE_JOB["status"] = "downloading"
-                        if artist:
-                            _ACTIVE_JOB["artist"] = artist
-                        if title:
-                            _ACTIVE_JOB["title"] = title
-                        _ACTIVE_JOB["item"] = label
+                        if not is_batch:
+                            if artist:
+                                _ACTIVE_JOB["artist"] = artist
+                            if title:
+                                _ACTIVE_JOB["title"] = title
+                            _ACTIVE_JOB["item"] = label
                     return
 
         # Scanning / checking progress line
         if any(marker in low for marker in _SCANNING_MARKERS):
             if _ACTIVE_JOB.get("status") != "downloading":
                 _ACTIVE_JOB["status"] = "scanning"
-            _ACTIVE_JOB["item"] = cleaned[:180]
+            if not is_batch:
+                _ACTIVE_JOB["item"] = cleaned[:180]
             return
 
         # Error marker line
@@ -745,6 +755,9 @@ def update_deemon_activity_progress(
     progress=None,
     downloaded_count=None,
     action=None,
+    total_releases=None,
+    completed_releases=None,
+    total_tracks=None,
 ):
     """Update live _ACTIVE_JOB fields directly during multi-step missing-releases sync."""
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -762,8 +775,18 @@ def update_deemon_activity_progress(
             _ACTIVE_JOB["title"] = str(title)
         if item is not None:
             _ACTIVE_JOB["item"] = str(item)
+        if total_releases is not None:
+            _ACTIVE_JOB["total_releases"] = max(0, int(total_releases))
+        if completed_releases is not None:
+            _ACTIVE_JOB["completed_releases"] = max(0, int(completed_releases))
+        if total_tracks is not None:
+            _ACTIVE_JOB["total_tracks"] = max(0, int(total_tracks)) if int(total_tracks) > 0 else None
         if progress is not None:
             _ACTIVE_JOB["progress"] = max(0, min(100, int(progress)))
+        elif int(_ACTIVE_JOB.get("total_releases") or 0) > 0 and completed_releases is not None:
+            tot = int(_ACTIVE_JOB["total_releases"])
+            done = int(_ACTIVE_JOB.get("completed_releases") or 0)
+            _ACTIVE_JOB["progress"] = max(0, min(100, round((done / tot) * 100)))
         if downloaded_count is not None:
             _ACTIVE_JOB["downloaded_count"] = int(downloaded_count)
 
@@ -953,6 +976,9 @@ def finish_deemon_activity(
             "last_downloaded_count": downloaded_items_count,
             "last_action": action_str,
             "progress": None,
+            "total_releases": 0,
+            "completed_releases": 0,
+            "total_tracks": None,
             "error": str(error)[:260] if (final_status == "error" and error) else None,
         })
 
@@ -1241,26 +1267,42 @@ def run_deemon_refresh_job(cfg=None):
         refresh_out = ""
 
         # Phase 2: Download every missing release via deemix with live activity tracking
+        total_missing = len(missing_releases)
+        completed_releases = 0
+        estimated_total_tracks = None
         if missing_releases:
             from .deemix import deemix_download
-            total_missing = len(missing_releases)
+            known_track_counts = [int(r.get("nb_tracks") or 0) for r in missing_releases]
+            if known_track_counts and all(c > 0 for c in known_track_counts):
+                estimated_total_tracks = sum(known_track_counts)
             print(f"[sync] Found {total_missing} missing release(s) across monitored artists")
+            update_deemon_activity_progress(
+                status="downloading",
+                progress=0,
+                downloaded_count=0,
+                total_releases=total_missing,
+                completed_releases=0,
+                total_tracks=estimated_total_tracks,
+                action="sync missing releases",
+            )
             for idx, rel in enumerate(missing_releases, start=1):
                 rel_label = f"{rel['artist']} - {rel['title']}"
-                pct = int(((idx - 1) / total_missing) * 100)
+                pct = round((completed_releases / total_missing) * 100)
                 update_deemon_activity_progress(
                     status="downloading",
                     artist=rel["artist"],
                     title=rel["title"],
                     item=f"{rel_label} ({idx}/{total_missing})",
                     progress=pct,
-                    downloaded_count=len(downloaded_releases),
+                    total_releases=total_missing,
+                    completed_releases=completed_releases,
+                    total_tracks=estimated_total_tracks,
                 )
                 rel_start_ts = datetime.now(timezone.utc).timestamp()
                 streamed_tracks = {"count": 0}
 
                 def _on_rel_line(line):
-                    update_deemon_activity_from_line(line)
+                    update_deemon_activity_from_line(line, allow_progress_override=False)
                     low_ln = _ANSI_ESCAPE_RE.sub("", str(line or "")).lower()
                     if "track downloaded." in low_ln:
                         streamed_tracks["count"] += 1
@@ -1357,6 +1399,14 @@ def run_deemon_refresh_job(cfg=None):
                     except Exception as e:
                         print(f"[sync] rescan_artist_folder warning ({rel_label}): {e}")
 
+                completed_releases += 1
+                update_deemon_activity_progress(
+                    progress=round((completed_releases / total_missing) * 100),
+                    completed_releases=completed_releases,
+                    total_releases=total_missing,
+                    downloaded_count=total_tracks_downloaded,
+                )
+
         # Phase 3: Run deemon refresh afterward to keep Deemon DB aligned (unless ARL already failed)
         if not arl_aborted:
             update_deemon_activity_progress(
@@ -1365,7 +1415,10 @@ def run_deemon_refresh_job(cfg=None):
                 title="",
                 item="Synchronisation de la base Deemon (deemon refresh)…",
                 action="deemon refresh",
-                downloaded_count=len(downloaded_releases),
+                progress=100 if total_missing > 0 else None,
+                completed_releases=completed_releases,
+                total_releases=total_missing,
+                downloaded_count=total_tracks_downloaded,
             )
             log_deemon_config_debug(run_env, action="deemon refresh")
             refresh_log_offset = (

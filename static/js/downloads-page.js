@@ -140,11 +140,41 @@
       }
     }
 
+    const totalReleases = Number(state.total_releases || 0);
+    const completedReleases = Number(state.completed_releases || 0);
+    const totalTracks = state.total_tracks != null ? Number(state.total_tracks) : 0;
+    const downloadedCount = Number(state.downloaded_count || 0);
+    const hasBatch = totalReleases > 0;
+    const effectiveProgress = hasBatch
+      ? Math.max(0, Math.min(100, Math.round((completedReleases / totalReleases) * 100)))
+      : (typeof state.progress === 'number' && state.progress >= 0 && state.progress <= 100
+          ? Math.round(state.progress)
+          : null);
+
     if (subEl) {
       const parts = [];
       if (state.action) parts.push(state.action);
-      if (state.downloaded_count > 0) {
-        parts.push(tr('downloads.tracks_downloaded', '{count} track(s) downloaded', { count: state.downloaded_count }));
+      if (hasBatch) {
+        parts.push(
+          tr('downloads.releases_progress', '{done} / {total} releases', {
+            done: completedReleases,
+            total: totalReleases
+          })
+        );
+      }
+      if (totalTracks > 0 && downloadedCount <= totalTracks && (downloadedCount > 0 || hasBatch)) {
+        parts.push(
+          tr('downloads.tracks_progress', '{count} / {total} tracks downloaded', {
+            count: downloadedCount,
+            total: totalTracks
+          })
+        );
+      } else if (downloadedCount > 0) {
+        parts.push(
+          tr('downloads.tracks_downloaded', '{count} track(s) downloaded', {
+            count: downloadedCount
+          })
+        );
       }
       if (state.updated_at) {
         parts.push(formatDateTime(state.updated_at));
@@ -156,10 +186,10 @@
       if (isActive) {
         progressWrapEl.hidden = false;
         progressWrapEl.style.display = '';
-        if (typeof state.progress === 'number' && state.progress >= 0 && state.progress <= 100) {
+        if (effectiveProgress !== null) {
           progressFillEl.classList.remove('indeterminate');
-          progressFillEl.style.width = `${state.progress}%`;
-          progressPctEl.textContent = `${state.progress}%`;
+          progressFillEl.style.width = `${effectiveProgress}%`;
+          progressPctEl.textContent = `${effectiveProgress}%`;
         } else {
           progressFillEl.style.width = '';
           progressFillEl.classList.add('indeterminate');
