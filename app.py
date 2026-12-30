@@ -2543,6 +2543,8 @@ def api_download():
     from datetime import timezone
     from app_data.monitoring import (
         _is_deemix_download_successful,
+        _find_downloaded_audio_files,
+        _NO_AUDIO_DOWNLOADED_ERROR,
         _ANSI_ESCAPE_RE,
         is_deemon_activity_active,
         begin_deemon_activity,
@@ -2770,11 +2772,26 @@ def api_download():
             "",
             "\n".join(part.strip() for part in (out, err) if part and part.strip()),
         ).strip()
+        disk_audio_count, _, _ = _find_downloaded_audio_files(start_ts, cfg=cfg)
         dl_analysis = analyze_deemon_output(code, stdout=out, stderr=err, action=f"manual download {label}")
-        dl_ok = _is_deemix_download_successful(code, combined_out, dl_analysis)
+        dl_ok = _is_deemix_download_successful(
+            code,
+            combined_out,
+            dl_analysis,
+            downloaded_files_count=disk_audio_count,
+        )
         now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-        tracks_count = streamed_tracks["count"] or resolved_nb_tracks
-        err_detail = "" if dl_ok else (combined_out[-600:] if combined_out else f"exit {code}")
+        tracks_count = (disk_audio_count or streamed_tracks["count"] or resolved_nb_tracks) if dl_ok else 0
+        if dl_ok:
+            err_detail = ""
+        elif dl_analysis.get("error_type") == "arl":
+            err_detail = dl_analysis.get("message") or (combined_out[-600:] if combined_out else _NO_AUDIO_DOWNLOADED_ERROR)
+        elif disk_audio_count <= 0 and (
+            code == 0 or _is_deemix_download_successful(code, combined_out, dl_analysis)
+        ):
+            err_detail = _NO_AUDIO_DOWNLOADED_ERROR
+        else:
+            err_detail = combined_out[-600:] if combined_out else (dl_analysis.get("message") or f"exit {code}")
 
         # Persist manual download entry in /data/downloads_history.json
         base_title = resolved_title or label

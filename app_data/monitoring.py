@@ -86,6 +86,14 @@ _ARL_ERROR_MARKERS = (
     "arl is invalid",
     "only allows low quality",
     "deezer account only allows low quality",
+    "free account",
+    "account is free",
+    "deezer free",
+    "subscription required",
+    "cannot download in flac",
+    "cannot download high quality",
+    "your account can't stream",
+    "can't stream at",
     "check_account_status",
     "arl not set",
     "no arl",
@@ -1053,17 +1061,119 @@ _DEEMIX_SUCCESS_MARKERS = (
     "track tagged.",
 )
 
+_AUDIO_FILE_EXTENSIONS = (
+    ".flac",
+    ".mp3",
+    ".m4a",
+    ".mp4",
+    ".ogg",
+    ".opus",
+    ".wav",
+    ".aac",
+    ".wma",
+    ".alac",
+)
 
-def _is_deemix_download_successful(exit_code, combined_output="", dl_analysis=None):
+_NO_AUDIO_DOWNLOADED_ERROR = (
+    "Aucun fichier audio téléchargé (compte Free, ARL limité ou sortie indisponible)"
+)
+
+
+def _resolve_music_dir(cfg=None, music_dir=None):
+    """Resolve the target music directory where deemix writes downloaded audio files."""
+    from .constants import DEFAULT_MUSIC_DIR
+
+    if music_dir and str(music_dir).strip():
+        return str(music_dir).strip()
+
+    deemix_cmd = ((cfg or {}).get("paths", {}).get("deemix_cmd") or "").strip()
+    if deemix_cmd:
+        try:
+            import shlex
+            parts = shlex.split(deemix_cmd)
+            for idx, token in enumerate(parts):
+                if token in ("-p", "--path") and idx + 1 < len(parts):
+                    candidate = parts[idx + 1].strip()
+                    if candidate:
+                        return candidate
+        except Exception:
+            pass
+
+    return (
+        ((cfg or {}).get("upload", {}).get("music_library_path") or "").strip()
+        or ((cfg or {}).get("youtube", {}).get("base_music_dir") or "").strip()
+        or DEFAULT_MUSIC_DIR
+    )
+
+
+def _find_downloaded_audio_files(since_ts, cfg=None, music_dir=None, exclude_paths=None):
+    """
+    Scan the target music directory for real audio files (> 0 bytes) created or modified
+    since since_ts, excluding any paths already accounted for in exclude_paths.
+    Returns (file_count, total_bytes, new_paths_set).
+    """
+    if since_ts is None:
+        return 0, 0, set()
+    try:
+        base_dir = _resolve_music_dir(cfg=cfg, music_dir=music_dir)
+        if not base_dir or not os.path.isdir(base_dir):
+            return 0, 0, set()
+
+        cutoff = float(since_ts) - 0.5
+        excluded = set(exclude_paths) if exclude_paths else set()
+        found_paths = set()
+        total_bytes = 0
+        for root, dirs, files in os.walk(base_dir):
+            dirs[:] = [d for d in dirs if not d.startswith(".")]
+            for fname in files:
+                if fname.startswith("."):
+                    continue
+                if os.path.splitext(fname)[1].lower() not in _AUDIO_FILE_EXTENSIONS:
+                    continue
+                full = os.path.join(root, fname)
+                try:
+                    st = os.stat(full)
+                    size = int(st.st_size or 0)
+                    if size <= 0:
+                        continue
+                    if max(st.st_mtime, st.st_ctime) < cutoff:
+                        continue
+                    real = os.path.realpath(full)
+                    if real in excluded or real in found_paths:
+                        continue
+                    found_paths.add(real)
+                    total_bytes += size
+                except OSError:
+                    continue
+        return len(found_paths), total_bytes, found_paths
+    except Exception as e:
+        print(f"[monitoring] _find_downloaded_audio_files error: {e}")
+        return 0, 0, set()
+
+
+def _is_deemix_download_successful(
+    exit_code,
+    combined_output="",
+    dl_analysis=None,
+    downloaded_files_count=None,
+):
     """
     Determine whether a deemix download succeeded.
-    Treats exit_code == 0 or explicit deemix completion markers ('Finished downloading',
-    'All done!', 'Completed download of', 'Track downloaded.') as success, ignoring
-    benign stderr/warnings, while still failing on pure ARL errors with no downloads.
+    Requires at least 1 real audio file written to disk when downloaded_files_count is provided,
+    and always fails on ARL/account-limitation errors when no audio file was actually downloaded.
     """
     low = (combined_output or "").lower()
     has_success_marker = any(marker in low for marker in _DEEMIX_SUCCESS_MARKERS)
-    if (dl_analysis or {}).get("error_type") == "arl" and not has_success_marker:
+    is_arl_error = (dl_analysis or {}).get("error_type") == "arl" or bool(
+        detect_deemon_arl_error(combined_output)
+    )
+    if downloaded_files_count is not None:
+        if int(downloaded_files_count) <= 0:
+            return False
+        if is_arl_error:
+            return False
+        return True
+    if is_arl_error:
         return False
     if exit_code == 0 or has_success_marker:
         return True
@@ -1431,6 +1541,7 @@ def run_deemon_refresh_job(cfg=None):
         total_missing = len(missing_releases)
         completed_releases = 0
         estimated_total_tracks = None
+        batch_seen_audio_paths = set()
         if missing_releases:
             from .deemix import deemix_download
             known_track_counts = [int(r.get("nb_tracks") or 0) for r in missing_releases]
@@ -1478,6 +1589,8 @@ def run_deemon_refresh_job(cfg=None):
                 dl_analysis = {}
                 combined_dl_output = ""
                 dl_succeeded = False
+                disk_audio_count = 0
+                new_audio_paths = set()
 
                 for attempt in range(max_retries + 1):
                     streamed_tracks["count"] = 0
@@ -1497,8 +1610,21 @@ def run_deemon_refresh_job(cfg=None):
                         "",
                         "\n".join(part.strip() for part in (o_dl, e_dl) if part and part.strip()),
                     ).strip()
-                    dl_succeeded = _is_deemix_download_successful(c_dl, combined_dl_output, dl_analysis)
-                    if dl_succeeded or dl_analysis.get("error_type") == "arl":
+                    disk_audio_count, _, new_audio_paths = _find_downloaded_audio_files(
+                        rel_start_ts,
+                        cfg=cfg,
+                        exclude_paths=batch_seen_audio_paths,
+                    )
+                    dl_succeeded = _is_deemix_download_successful(
+                        c_dl,
+                        combined_dl_output,
+                        dl_analysis,
+                        downloaded_files_count=disk_audio_count,
+                    )
+                    if dl_succeeded:
+                        batch_seen_audio_paths.update(new_audio_paths)
+                        break
+                    if dl_analysis.get("error_type") == "arl":
                         break
                     if attempt < max_retries and _is_transient_network_error(combined_dl_output):
                         backoff = _SYNC_RETRY_BACKOFFS[attempt]
@@ -1525,7 +1651,9 @@ def run_deemon_refresh_job(cfg=None):
                 final_rel_error = None
                 if not dl_succeeded and dl_analysis.get("error_type") == "arl":
                     failed_releases_count += 1
-                    err_detail = combined_dl_output[-600:] if combined_dl_output else (dl_analysis.get("message") or "ARL error")
+                    err_detail = dl_analysis.get("message") or (
+                        combined_dl_output[-600:] if combined_dl_output else "ARL error"
+                    )
                     final_rel_error = dl_analysis.get("message") or err_detail
                     update_deemon_activity_progress(error=final_rel_error)
                     append_downloads_history([{
@@ -1544,9 +1672,20 @@ def run_deemon_refresh_job(cfg=None):
                     break
                 elif not dl_succeeded:
                     failed_releases_count += 1
-                    err_detail = combined_dl_output[-600:] if combined_dl_output else (dl_analysis.get("message") or f"Download failed (exit {c_dl})")
-                    final_rel_error = dl_analysis.get("message") or f"Échec du téléchargement : {rel_label}"
-                    print(f"[sync] Download failed for {rel_label} (exit={c_dl}): {err_detail}")
+                    if disk_audio_count <= 0 and (
+                        c_dl == 0
+                        or _is_deemix_download_successful(c_dl, combined_dl_output, dl_analysis)
+                    ):
+                        err_detail = _NO_AUDIO_DOWNLOADED_ERROR
+                        final_rel_error = _NO_AUDIO_DOWNLOADED_ERROR
+                    else:
+                        err_detail = (
+                            combined_dl_output[-600:]
+                            if combined_dl_output
+                            else (dl_analysis.get("message") or _NO_AUDIO_DOWNLOADED_ERROR)
+                        )
+                        final_rel_error = dl_analysis.get("message") or _NO_AUDIO_DOWNLOADED_ERROR
+                    print(f"[sync] Download failed for {rel_label} (exit={c_dl}, files={disk_audio_count}): {err_detail}")
                     append_downloads_history([{
                         "timestamp": now_iso,
                         "artist": rel["artist"],
@@ -1558,7 +1697,7 @@ def run_deemon_refresh_job(cfg=None):
                         "action": "sync missing releases",
                     }])
                 else:
-                    rel_track_count = streamed_tracks["count"] or int(rel.get("nb_tracks") or 0)
+                    rel_track_count = disk_audio_count or streamed_tracks["count"] or int(rel.get("nb_tracks") or 0)
                     total_tracks_downloaded += rel_track_count
                     rtype = str(rel.get("record_type") or "album").strip().lower()
                     if rtype not in type_counts:
