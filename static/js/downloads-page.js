@@ -1,6 +1,9 @@
 (function() {
   const POLL_INTERVAL_MS = 3000;
+  const PAGE_SIZE = 25;
   let pollTimer = null;
+  let historyItems = [];
+  let currentPage = 1;
 
   const initialEl = document.getElementById('downloads-initial-data');
   let initialData = { active_job: { active: false, status: 'idle' }, recent_downloads: [] };
@@ -24,6 +27,10 @@
   const historyEmptyEl = document.getElementById('downloadsHistoryEmpty');
   const tableWrapEl = document.getElementById('downloadsTableWrap');
   const historyBodyEl = document.getElementById('downloadsHistoryBody');
+  const paginationEl = document.getElementById('downloadsPagination');
+  const prevPageBtn = document.getElementById('downloadsPrevPageBtn');
+  const nextPageBtn = document.getElementById('downloadsNextPageBtn');
+  const pageInfoEl = document.getElementById('downloadsPageInfo');
 
   const refreshBtn = document.getElementById('downloadsRefreshBtn');
   const checkNowBtn = document.getElementById('downloadsCheckNowBtn');
@@ -213,22 +220,44 @@
   }
 
   function renderHistory(items) {
-    const list = Array.isArray(items) ? items : [];
-    if (historyCountEl) historyCountEl.textContent = String(list.length);
-    if (clearHistoryBtn) clearHistoryBtn.disabled = list.length === 0;
+    historyItems = Array.isArray(items) ? items : [];
+    const totalCount = historyItems.length;
+    if (historyCountEl) historyCountEl.textContent = String(totalCount);
+    if (clearHistoryBtn) clearHistoryBtn.disabled = totalCount === 0;
 
-    if (list.length === 0) {
+    if (totalCount === 0) {
+      currentPage = 1;
       if (historyEmptyEl) historyEmptyEl.hidden = false;
       if (tableWrapEl) tableWrapEl.hidden = true;
+      if (paginationEl) paginationEl.hidden = true;
       if (historyBodyEl) historyBodyEl.innerHTML = '';
       return;
     }
 
+    const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+    if (currentPage > totalPages) currentPage = totalPages;
+    if (currentPage < 1) currentPage = 1;
+
+    const startIdx = (currentPage - 1) * PAGE_SIZE;
+    const pageItems = historyItems.slice(startIdx, startIdx + PAGE_SIZE);
+
     if (historyEmptyEl) historyEmptyEl.hidden = true;
     if (tableWrapEl) tableWrapEl.hidden = false;
 
+    if (paginationEl) {
+      paginationEl.hidden = totalPages <= 1;
+      if (pageInfoEl) {
+        pageInfoEl.textContent = tr('downloads.page_of', 'Page {page} / {total}', {
+          page: currentPage,
+          total: totalPages
+        });
+      }
+      if (prevPageBtn) prevPageBtn.disabled = currentPage <= 1;
+      if (nextPageBtn) nextPageBtn.disabled = currentPage >= totalPages;
+    }
+
     if (historyBodyEl) {
-      historyBodyEl.innerHTML = list.map(entry => {
+      historyBodyEl.innerHTML = pageItems.map(entry => {
         const st = entry.status || 'ok';
         const isOk = st === 'ok';
         const isInfo = st === 'info';
@@ -310,6 +339,25 @@
     } finally {
       if (showSpinner && refreshBtn) refreshBtn.disabled = false;
     }
+  }
+
+  if (prevPageBtn) {
+    prevPageBtn.addEventListener('click', () => {
+      if (currentPage > 1) {
+        currentPage -= 1;
+        renderHistory(historyItems);
+      }
+    });
+  }
+
+  if (nextPageBtn) {
+    nextPageBtn.addEventListener('click', () => {
+      const totalPages = Math.max(1, Math.ceil(historyItems.length / PAGE_SIZE));
+      if (currentPage < totalPages) {
+        currentPage += 1;
+        renderHistory(historyItems);
+      }
+    });
   }
 
   if (refreshBtn) {

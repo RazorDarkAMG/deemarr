@@ -1356,7 +1356,7 @@ def downloads_page():
     """Live downloads and Deemon activity page."""
     if not config_exists():
         return redirect(url_for("welcome"))
-    initial_status = get_downloads_status(limit=50)
+    initial_status = get_downloads_status(limit=1000)
     return render_template("downloads.html", initial_status=initial_status)
 
 
@@ -1365,10 +1365,10 @@ def downloads_page():
 def api_downloads_status():
     """Return current live Deemon activity and recent downloads history."""
     try:
-        limit = int(request.args.get("limit", 50))
+        limit = int(request.args.get("limit", 1000))
     except (TypeError, ValueError):
-        limit = 50
-    limit = max(1, min(200, limit))
+        limit = 1000
+    limit = max(1, min(1000, limit))
     return jsonify(get_downloads_status(limit=limit))
 
 

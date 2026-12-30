@@ -432,8 +432,9 @@ _SCANNING_MARKERS = (
     "monitoring ",
     "fetching ",
 )
-_DOWNLOAD_HISTORY_MAX_ITEMS = 200
+_DOWNLOAD_HISTORY_MAX_ITEMS = 1000
 _ACTIVITY_LOCK = threading.Lock()
+_UNSET = object()
 
 
 def _default_active_job():
@@ -583,7 +584,7 @@ def _enrich_history_with_artist_ids(entries):
     return enriched
 
 
-def load_downloads_history(limit=50):
+def load_downloads_history(limit=_DOWNLOAD_HISTORY_MAX_ITEMS):
     """Load persisted Deemon download activity entries from /data/downloads_history.json."""
     if not os.path.exists(DOWNLOADS_HISTORY_PATH):
         return []
@@ -758,6 +759,7 @@ def update_deemon_activity_progress(
     total_releases=None,
     completed_releases=None,
     total_tracks=None,
+    error=_UNSET,
 ):
     """Update live _ACTIVE_JOB fields directly during multi-step missing-releases sync."""
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -789,6 +791,8 @@ def update_deemon_activity_progress(
             _ACTIVE_JOB["progress"] = max(0, min(100, round((done / tot) * 100)))
         if downloaded_count is not None:
             _ACTIVE_JOB["downloaded_count"] = int(downloaded_count)
+        if error is not _UNSET:
+            _ACTIVE_JOB["error"] = str(error)[:240] if error else None
 
 
 def find_missing_monitored_releases(cfg=None, lib_idx=None):
@@ -983,7 +987,7 @@ def finish_deemon_activity(
         })
 
 
-def get_downloads_status(limit=50):
+def get_downloads_status(limit=_DOWNLOAD_HISTORY_MAX_ITEMS):
     """Return live active_job state and recent_downloads history."""
     recent = load_downloads_history(limit=limit)
     with _ACTIVITY_LOCK:
@@ -1407,6 +1411,7 @@ def run_deemon_refresh_job(cfg=None):
                     total_releases=total_missing,
                     completed_releases=completed_releases,
                     total_tracks=estimated_total_tracks,
+                    error=None,
                 )
                 rel_start_ts = datetime.now(timezone.utc).timestamp()
                 streamed_tracks = {"count": 0}
@@ -1521,6 +1526,7 @@ def run_deemon_refresh_job(cfg=None):
                     completed_releases=completed_releases,
                     total_releases=total_missing,
                     downloaded_count=total_tracks_downloaded,
+                    error=None if dl_succeeded else _UNSET,
                 )
 
         # Phase 3: Run deemon refresh afterward to keep Deemon DB aligned (unless ARL already failed)
@@ -1535,6 +1541,7 @@ def run_deemon_refresh_job(cfg=None):
                 completed_releases=completed_releases,
                 total_releases=total_missing,
                 downloaded_count=total_tracks_downloaded,
+                error=None,
             )
             log_deemon_config_debug(run_env, action="deemon refresh")
             refresh_log_offset = (

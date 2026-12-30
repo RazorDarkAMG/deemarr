@@ -77,6 +77,12 @@
         <tbody id="downloadsHistoryBody"></tbody>
       </table>
     </div>
+
+    <div class="downloads-pagination" id="downloadsPagination" hidden>
+      <button type="button" id="downloadsPrevPageBtn" class="downloads-page-btn">← {{ t('downloads.prev_page') }}</button>
+      <span class="downloads-page-info" id="downloadsPageInfo">Page 1 / 1</span>
+      <button type="button" id="downloadsNextPageBtn" class="downloads-page-btn">{{ t('downloads.next_page') }} →</button>
+    </div>
   </section>
 </div>
 
