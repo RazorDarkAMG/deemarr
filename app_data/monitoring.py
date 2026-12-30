@@ -1115,29 +1115,137 @@ def parse_deemon_refresh_downloads(stdout_text="", log_slice=""):
     }
 
 
+def format_download_size(num_bytes):
+    """Format byte count into Mo (< 1 Go), Go (< 1 To), or To (>= 1 To) with 2 decimals."""
+    try:
+        val = float(num_bytes or 0)
+    except (TypeError, ValueError):
+        val = 0.0
+    if val < 0:
+        val = 0.0
+
+    tb = 1024 ** 4
+    gb = 1024 ** 3
+    mb = 1024 ** 2
+
+    if val >= tb:
+        return f"{val / tb:.2f}".replace(".", ",") + " To"
+    if val >= gb:
+        return f"{val / gb:.2f}".replace(".", ",") + " Go"
+    return f"{val / mb:.2f}".replace(".", ",") + " Mo"
+
+
+def _format_int_fr(value):
+    """Format an integer with French space thousand separators (e.g. 2 041)."""
+    try:
+        n = int(value or 0)
+    except (TypeError, ValueError):
+        n = 0
+    return f"{n:,}".replace(",", " ")
+
+
+def _measure_downloaded_audio_bytes(since_ts, cfg=None, music_dir=None):
+    """
+    Compute total size in bytes of audio files created/modified/moved under music_dir
+    since since_ts (using max(mtime, ctime) so relocated files are always included).
+    """
+    if since_ts is None:
+        return 0
+    try:
+        from .constants import DEFAULT_MUSIC_DIR
+        from .metadata_rules import TAGGABLE_EXTENSIONS
+
+        base_dir = (
+            music_dir
+            or ((cfg or {}).get("upload", {}).get("music_library_path") or "").strip()
+            or DEFAULT_MUSIC_DIR
+        )
+        if not base_dir or not os.path.isdir(base_dir):
+            return 0
+
+        cutoff = float(since_ts) - 2.0
+        total_bytes = 0
+        seen = set()
+        for root, dirs, files in os.walk(base_dir):
+            dirs[:] = [d for d in dirs if not d.startswith(".")]
+            for fname in files:
+                if fname.startswith("."):
+                    continue
+                if os.path.splitext(fname)[1].lower() not in TAGGABLE_EXTENSIONS:
+                    continue
+                full = os.path.join(root, fname)
+                try:
+                    st = os.stat(full)
+                    if max(st.st_mtime, st.st_ctime) < cutoff:
+                        continue
+                    real = os.path.realpath(full)
+                    if real in seen:
+                        continue
+                    seen.add(real)
+                    total_bytes += int(st.st_size or 0)
+                except OSError:
+                    continue
+        return total_bytes
+    except Exception as e:
+        print(f"[monitoring] _measure_downloaded_audio_bytes error: {e}")
+        return 0
+
+
 def format_deemon_download_summary(dl_info, max_items=8):
-    """Format a concise, informative notification message listing downloaded releases (one line per release)."""
-    if not isinstance(dl_info, dict) or not dl_info.get("has_downloads"):
+    """
+    Format a structured Markdown summary notification (Gotify / Discord / Webhook)
+    with emojis, per-type release breakdown (Albums/EPs/Singles), total tracks,
+    total downloaded size, preview list (max 8 items), and optional error count.
+    """
+    if not isinstance(dl_info, dict):
         return ""
 
     releases = dl_info.get("releases") or []
     tracks = dl_info.get("tracks") or []
     r_count = len(releases)
     t_count = int(dl_info.get("track_count") or len(tracks))
+    total_bytes = int(dl_info.get("total_bytes") or 0)
+    error_count = int(dl_info.get("error_count") or 0)
+    type_counts = dl_info.get("type_counts") if isinstance(dl_info.get("type_counts"), dict) else None
 
+    if not dl_info.get("has_downloads") and r_count == 0 and t_count == 0 and error_count == 0:
+        return ""
+
+    blocks = []
+
+    # Top metrics block
+    metric_lines = []
     if r_count > 0:
-        header = f"{r_count} nouvelle(s) sortie(s) téléchargée(s)"
-        if t_count > 0:
-            header += f" ({t_count} piste(s))"
-        header += " :"
-        lines = [header] + [f"• {name}" for name in releases[:max_items]]
-        if r_count > max_items:
-            lines.append(f"… et {r_count - max_items} autre(s)")
-        return "\n".join(lines)
-
+        sortie_word = "sortie téléchargée" if r_count == 1 else "sorties téléchargées"
+        metric_lines.append(f"✅ **{_format_int_fr(r_count)} {sortie_word}**")
+        if type_counts and sum(int(type_counts.get(k) or 0) for k in ("album", "ep", "single")) > 0:
+            metric_lines.append(f"• 💿 Albums : {_format_int_fr(type_counts.get('album', 0))}")
+            metric_lines.append(f"• 📀 EPs : {_format_int_fr(type_counts.get('ep', 0))}")
+            metric_lines.append(f"• 🎵 Singles : {_format_int_fr(type_counts.get('single', 0))}")
     if t_count > 0:
-        return f"{t_count} nouvelle(s) piste(s) téléchargée(s)."
-    return ""
+        piste_word = "piste" if t_count == 1 else "pistes"
+        metric_lines.append(f"🎶 **{_format_int_fr(t_count)} {piste_word}** au total")
+    if total_bytes > 0:
+        metric_lines.append(f"💾 **{format_download_size(total_bytes)}** téléchargés")
+
+    if metric_lines:
+        blocks.append("  \n".join(metric_lines))
+
+    # Release preview block (max 8 examples)
+    if r_count > 0:
+        preview_lines = ["📋 Aperçu :"]
+        for name in releases[:max_items]:
+            pretty_name = name.replace(" - ", " — ", 1) if " - " in name else name
+            preview_lines.append(f"• {pretty_name}")
+        if r_count > max_items:
+            preview_lines.append(f"... et {_format_int_fr(r_count - max_items)} autre(s)")
+        blocks.append("  \n".join(preview_lines))
+
+    # Optional error footer
+    if error_count > 0:
+        blocks.append(f"⚠️ {_format_int_fr(error_count)} sortie(s) en erreur")
+
+    return "\n\n".join(blocks)
 
 
 _SANITIZE_FOLDER_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
@@ -1263,6 +1371,8 @@ def run_deemon_refresh_job(cfg=None):
         downloaded_releases = []
         downloaded_labels_lower = set()
         total_tracks_downloaded = 0
+        type_counts = {"album": 0, "ep": 0, "single": 0}
+        failed_releases_count = 0
         arl_aborted = False
         refresh_out = ""
 
@@ -1330,6 +1440,7 @@ def run_deemon_refresh_job(cfg=None):
                 ).strip()
                 dl_succeeded = _is_deemix_download_successful(c_dl, combined_dl_output, dl_analysis)
                 if not dl_succeeded and dl_analysis.get("error_type") == "arl":
+                    failed_releases_count += 1
                     err_detail = combined_dl_output[-600:] if combined_dl_output else (dl_analysis.get("message") or "ARL error")
                     append_downloads_history([{
                         "timestamp": now_iso,
@@ -1346,6 +1457,7 @@ def run_deemon_refresh_job(cfg=None):
                     arl_aborted = True
                     break
                 elif not dl_succeeded:
+                    failed_releases_count += 1
                     err_detail = combined_dl_output[-600:] if combined_dl_output else (dl_analysis.get("message") or f"Download failed (exit {c_dl})")
                     print(f"[sync] Download failed for {rel_label} (exit={c_dl}): {err_detail}")
                     append_downloads_history([{
@@ -1361,6 +1473,10 @@ def run_deemon_refresh_job(cfg=None):
                 else:
                     rel_track_count = streamed_tracks["count"] or int(rel.get("nb_tracks") or 0)
                     total_tracks_downloaded += rel_track_count
+                    rtype = str(rel.get("record_type") or "album").strip().lower()
+                    if rtype not in type_counts:
+                        rtype = "album"
+                    type_counts[rtype] += 1
                     title_display = (
                         f"{rel['title']} ({rel_track_count} pistes)"
                         if rel_track_count > 0
@@ -1529,11 +1645,19 @@ def run_deemon_refresh_job(cfg=None):
         # Combine Phase 2 + Phase 3 release-level downloads for a single Gotify notification
         combined_releases = list(downloaded_releases) + extra_releases
         combined_track_count = total_tracks_downloaded + len(refresh_dl_info.get("tracks") or [])
+        total_bytes_downloaded = (
+            _measure_downloaded_audio_bytes(start_ts, cfg=cfg)
+            if (combined_releases or combined_track_count > 0)
+            else 0
+        )
         combined_dl_info = {
             "releases": combined_releases,
             "tracks": [],
             "release_count": len(combined_releases),
             "track_count": combined_track_count,
+            "type_counts": type_counts,
+            "total_bytes": total_bytes_downloaded,
+            "error_count": failed_releases_count,
             "has_downloads": bool(combined_releases),
         }
 
@@ -1541,10 +1665,10 @@ def run_deemon_refresh_job(cfg=None):
         try:
             from .notifications import notify_event, notify_deemon_failure
             if effective_ok:
-                if combined_dl_info["has_downloads"]:
+                if combined_dl_info["has_downloads"] or failed_releases_count > 0:
                     summary = format_deemon_download_summary(combined_dl_info)
                     if summary:
-                        notify_event("cron_updates", "Deemarr — Nouvelles sorties", summary)
+                        notify_event("cron_updates", "Deemarr — Synchro terminée", summary)
                 else:
                     print("[cron] No new releases downloaded; skipping notification dispatch.")
             else:

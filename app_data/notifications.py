@@ -177,6 +177,11 @@ def _send_gotify(gotify_cfg, title, message):
         "title": title,
         "message": message,
         "priority": _clamp_priority(gotify_cfg.get("priority", 5)),
+        "extras": {
+            "client::display": {
+                "contentType": "text/markdown",
+            }
+        },
     }
     return _post_json(endpoint, payload, headers={"X-Gotify-Key": token})
 
