@@ -347,9 +347,13 @@ def notify_deemon_failure(status_dict, async_send=True, path=None):
 
     if error_type == "arl":
         title = "Deemarr — Échec du scan Deemon (ARL)"
-        summary = "Échec du scan Deemon : ARL expiré ou qualité limitée"
-        if raw_msg and raw_msg not in summary:
-            summary = f"{summary}\n{raw_msg[:260]}"
+        arl_prefix = "ARL expiré ou qualité limitée"
+        if raw_msg and raw_msg.lower().startswith(arl_prefix.lower()):
+            summary = f"Échec du scan Deemon : {raw_msg[:260]}"
+        elif raw_msg:
+            summary = f"Échec du scan Deemon : {arl_prefix}\n{raw_msg[:260]}"
+        else:
+            summary = f"Échec du scan Deemon : {arl_prefix}"
     elif error_type == "cli":
         title = "Deemarr — Échec du scan Deemon (CLI)"
         summary = f"Échec du scan Deemon : {raw_msg[:260] or 'erreur de commande CLI'}"

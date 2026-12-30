@@ -205,10 +205,16 @@ def analyze_deemon_output(exit_code, stdout="", stderr="", action="deemon refres
     # 1. ARL / Deezer account errors (highest priority)
     arl_line = detect_deemon_arl_error(combined)
     if arl_line:
+        arl_prefix = "ARL expiré ou qualité limitée"
+        arl_msg = (
+            arl_line[:260]
+            if arl_line.lower().startswith(arl_prefix.lower())
+            else f"{arl_prefix} : {arl_line}"
+        )
         return {
             "status": "error",
             "error_type": "arl",
-            "message": f"ARL expiré ou qualité limitée : {arl_line}",
+            "message": arl_msg,
             "log_excerpt": _extract_log_excerpt(combined, focus_line=arl_line),
             "exit_code": int(exit_code) if exit_code is not None else 1,
             "action": action,
@@ -1240,8 +1246,9 @@ def format_deemon_download_summary(dl_info, max_items=8):
     total_bytes = int(dl_info.get("total_bytes") or 0)
     error_count = int(dl_info.get("error_count") or 0)
     type_counts = dl_info.get("type_counts") if isinstance(dl_info.get("type_counts"), dict) else None
+    refresh_error = str(dl_info.get("refresh_error") or "").strip()
 
-    if not dl_info.get("has_downloads") and r_count == 0 and t_count == 0 and error_count == 0:
+    if not dl_info.get("has_downloads") and r_count == 0 and t_count == 0 and error_count == 0 and not refresh_error:
         return ""
 
     blocks = []
@@ -1275,8 +1282,13 @@ def format_deemon_download_summary(dl_info, max_items=8):
         blocks.append("  \n".join(preview_lines))
 
     # Optional error footer
+    footer_lines = []
     if error_count > 0:
-        blocks.append(f"⚠️ {_format_int_fr(error_count)} sortie(s) en erreur")
+        footer_lines.append(f"⚠️ {_format_int_fr(error_count)} sortie(s) en erreur")
+    if refresh_error:
+        footer_lines.append(f"⚠️ Refresh Deemon en échec : {refresh_error[:240]}")
+    if footer_lines:
+        blocks.append("  \n".join(footer_lines))
 
     return "\n\n".join(blocks)
 
@@ -1334,6 +1346,12 @@ def run_deemon_refresh_job(cfg=None):
         _REFRESH_STATE["started_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         _REFRESH_STATE["last_error"] = None
         _REFRESH_STATE["last_error_type"] = None
+
+    start_ts = None
+    downloaded_releases = []
+    total_tracks_downloaded = 0
+    type_counts = {"album": 0, "ep": 0, "single": 0}
+    failed_releases_count = 0
 
     try:
         if cfg is None and config_exists():
@@ -1730,6 +1748,7 @@ def run_deemon_refresh_job(cfg=None):
             "type_counts": type_counts,
             "total_bytes": total_bytes_downloaded,
             "error_count": failed_releases_count,
+            "refresh_error": (error_msg or "erreur inconnue").strip() if not effective_ok else "",
             "has_downloads": bool(combined_releases),
         }
 
@@ -1743,6 +1762,10 @@ def run_deemon_refresh_job(cfg=None):
                         notify_event("cron_updates", "Deemarr — Synchro terminée", summary)
                 else:
                     print("[cron] No new releases downloaded; skipping notification dispatch.")
+            elif combined_dl_info["has_downloads"]:
+                summary = format_deemon_download_summary(combined_dl_info)
+                if summary:
+                    notify_event("cron_updates", "Deemarr — Synchro terminée", summary)
             else:
                 notify_deemon_failure(analysis)
         except Exception as e:
@@ -1769,8 +1792,24 @@ def run_deemon_refresh_job(cfg=None):
             _REFRESH_STATE["last_error"] = str(e)
             _REFRESH_STATE["last_error_type"] = "runtime"
         try:
-            from .notifications import notify_deemon_failure
-            notify_deemon_failure(exc_status)
+            from .notifications import notify_event, notify_deemon_failure
+            if downloaded_releases:
+                total_bytes_downloaded = _measure_downloaded_audio_bytes(start_ts, cfg=cfg)
+                summary = format_deemon_download_summary({
+                    "releases": list(downloaded_releases),
+                    "tracks": [],
+                    "release_count": len(downloaded_releases),
+                    "track_count": total_tracks_downloaded,
+                    "type_counts": type_counts,
+                    "total_bytes": total_bytes_downloaded,
+                    "error_count": failed_releases_count,
+                    "refresh_error": str(e)[:240],
+                    "has_downloads": True,
+                })
+                if summary:
+                    notify_event("cron_updates", "Deemarr — Synchro terminée", summary)
+            else:
+                notify_deemon_failure(exc_status)
         except Exception:
             pass
         print(f"[cron] run_deemon_refresh_job exception: {e}")
