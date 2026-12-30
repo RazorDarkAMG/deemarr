@@ -57,22 +57,31 @@
   const markReadBtn = document.getElementById('notifMarkReadBtn');
   const clearBtn = document.getElementById('notifClearBtn');
 
-  function updateBadge() {
-    if (!badgeEl) return;
+  function updateActionButtons() {
     const unread = items.reduce((acc, it) => acc + (it && !it.read ? 1 : 0), 0);
-    if (unread > 0) {
-      badgeEl.hidden = false;
-      badgeEl.textContent = unread > 99 ? '99+' : String(unread);
-    } else {
-      badgeEl.hidden = true;
-      badgeEl.textContent = '0';
+    if (markReadBtn) markReadBtn.disabled = unread === 0;
+    if (clearBtn) clearBtn.disabled = items.length === 0;
+  }
+
+  function updateBadge() {
+    if (badgeEl) {
+      const unread = items.reduce((acc, it) => acc + (it && !it.read ? 1 : 0), 0);
+      if (unread > 0) {
+        badgeEl.hidden = false;
+        badgeEl.textContent = unread > 99 ? '99+' : String(unread);
+      } else {
+        badgeEl.hidden = true;
+        badgeEl.textContent = '0';
+      }
     }
+    updateActionButtons();
   }
 
   function renderList() {
+    updateActionButtons();
     if (!listEl) return;
     if (!items.length) {
-      listEl.innerHTML = `<div class="notif-empty">${escHtml(tr('notifications_ui.empty', 'No recent notifications'))}</div>`;
+      listEl.innerHTML = `<div class="notif-empty">${escHtml(tr('notifications_ui.empty', 'No recent notifications.'))}</div>`;
       return;
     }
     listEl.innerHTML = items.map(it => {
